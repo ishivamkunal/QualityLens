@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>QualityLens · Component inventory</title>
+    <link rel="stylesheet" href="/assets/tokens.css" />
+    <link rel="stylesheet" href="/assets/components.css" />
+    <style>
+      .doc {
+        max-width: 1100px;
+        margin-inline: auto;
+        padding: var(--space-8) var(--space-6) var(--space-10);
+      }
+      .doc > header {
+        margin-bottom: var(--space-8);
+      }
+      .doc h1 {
+        font-size: var(--text-display);
+        letter-spacing: var(--tracking-tight);
+        margin: var(--space-2) 0;
+      }
+      .doc h2 {
+        font-size: var(--text-2xl);
+        letter-spacing: var(--tracking-tight);
+        margin: var(--space-10) 0 var(--space-2);
+      }
+      .doc h3 {
+        font-size: var(--text-lg);
+        margin: var(--space-6) 0 var(--space-3);
+      }
+      .doc section > p {
+        color: var(--text-muted);
+        margin: 0 0 var(--space-5);
+        max-width: 70ch;
+      }
+      .row {
+        display: flex;
+        gap: var(--space-3);
+        flex-wrap: wrap;
+        align-items: center;
+        margin-bottom: var(--space-5);
+      }
+      .swatches {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: var(--space-3);
+      }
+      .swatch {
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        overflow: hidden;
+      }
+      .swatch span {
+        display: block;
+        height: var(--space-10);
+        background: var(--swatch);
+      }
+      .swatch code {
+        display: block;
+        font-size: var(--text-xs);
+        padding: var(--space-2) var(--space-3);
+        background: var(--surface);
+        color: var(--text-muted);
+      }
+      .scale {
+        display: grid;
+        gap: var(--space-2);
+      }
+      .scale .bar {
+        height: var(--space-4);
+        background: var(--accent-soft);
+        border-left: 3px solid var(--accent);
+      }
+      .scale code {
+        font-size: var(--text-xs);
+        color: var(--text-muted);
+      }
+      .type-row {
+        display: flex;
+        align-items: baseline;
+        gap: var(--space-4);
+        padding: var(--space-2) 0;
+        border-bottom: 1px solid var(--border);
+      }
+      .type-row code {
+        margin-left: auto;
+        font-size: var(--text-xs);
+        color: var(--text-muted);
+      }
+      .elev {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+        gap: var(--space-5);
+      }
+      .elev div {
+        background: var(--surface);
+        border-radius: var(--radius-lg);
+        padding: var(--space-6) var(--space-4);
+        text-align: center;
+        font-size: var(--text-xs);
+        color: var(--text-muted);
+      }
+      .e1 {
+        box-shadow: var(--shadow-xs);
+      }
+      .e2 {
+        box-shadow: var(--shadow-sm);
+      }
+      .e3 {
+        box-shadow: var(--shadow-md);
+      }
+      .e4 {
+        box-shadow: var(--shadow-lg);
+      }
+      dialog[open] {
+        margin: 0;
+      }
+      .demo-nav {
+        background: var(--nav-bg);
+        border-radius: var(--radius-lg);
+        padding: var(--space-4);
+        max-width: 260px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="doc">
+      <header>
+        <span class="eyebrow">Design system</span>
+        <h1>Component inventory</h1>
+        <p class="muted">
+          Every quality workspace surface is assembled from these tokens and
+          components. Variants are listed once here and reused everywhere — no
+          one edits a monolithic page to change a control.
+        </p>
+      </header>
+
+      <section aria-labelledby="tokens">
+        <h2 id="tokens">Tokens</h2>
+        <p>
+          The scale in <code>tokens.css</code> is the single source of truth: a
+          4px spacing grid, a modular type scale, four radii, four shadows, and
+          semantic colour roles with a dark set.
+        </p>
+
+        <h3>Colour roles</h3>
+        <div class="swatches">
+          <div class="swatch" style="--swatch: var(--accent)">
+            <span></span><code>--accent</code>
+          </div>
+          <div class="swatch" style="--swatch: var(--surface)">
+            <span></span><code>--surface</code>
+          </div>
+          <div class="swatch" style="--swatch: var(--surface-inset)">
+            <span></span><code>--surface-inset</code>
+          </div>
+          <div class="swatch" style="--swatch: var(--success-bg)">
+            <span></span><code>--success-bg</code>
+          </div>
+          <div class="swatch" style="--swatch: var(--danger-bg)">
+            <span></span><code>--danger-bg</code>
+          </div>
+          <div class="swatch" style="--swatch: var(--warning-bg)">
+            <span></span><code>--warning-bg</code>
+          </div>
+          <div class="swatch" style="--swatch: var(--info-bg)">
+            <span></span><code>--info-bg</code>
+          </div>
+          <div class="swatch" style="--swatch: var(--nav-bg)">
+            <span></span><code>--nav-bg</code>
+          </div>
+        </div>
+
+        <h3>Spacing</h3>
+        <div class="scale">
+          <div>
+            <div class="bar" style="width: var(--space-1)"></div>
+            <code>--space-1 · 4px</code>
+          </div>
+          <div>
+            <div class="bar" style="width: var(--space-2)"></div>
+            <code>--space-2 · 8px</code>
+          </div>
+          <div>
+            <div class="bar" style="width: var(--space-4)"></div>
+            <code>--space-4 · 16px</code>
+          </div>
+          <div>
+            <div class="bar" style="width: var(--space-6)"></div>
+            <code>--space-6 · 24px</code>
+          </div>
+          <div>
+            <div class="bar" style="width: var(--space-8)"></div>
+            <code>--space-8 · 40px</code>
+          </div>
+          <div>
+            <div class="bar" style="width: var(--space-10)"></div>
+            <code>--space-10 · 64px</code>
+          </div>
+        </div>
+
+        <h3>Type</h3>
+        <div class="type-row">
+          <span style="font-size: var(--text-3xl)">Display</span>
+          <code>--text-3xl</code>
+        </div>
+        <div class="type-row">
+          <span style="font-size: var(--text-xl)">Heading</span>
+          <code>--text-xl</code>
+        </div>
+        <div class="type-row">
+          <span style="font-size: var(--text-md)">Subheading</span>
+          <code>--text-md</code>
+        </div>
+        <div class="type-row">
+          <span style="font-size: var(--text-base)">Body text</span>
+          <code>--text-base</code>
+        </div>
+        <div class="type-row">
+          <span style="font-size: var(--text-xs)">Meta / caption</span>
+          <code>--text-xs</code>
+        </div>
+
+        <h3>Elevation</h3>
+        <div class="elev">
+          <div class="e1">--shadow-xs</div>
+          <div class="e2">--shadow-sm</div>
+          <div class="e3">--shadow-md</div>
+          <div class="e4">--shadow-lg</div>
+        </div>
+      </section>
+
+      <section aria-labelledby="buttons">
+        <h2 id="buttons">Button</h2>
+        <p>
+          Default, primary, ghost and small variants, plus a disabled state.
+        </p>
+        <div class="row">
+          <button class="button">Default</button>
+          <button class="button primary">Primary</button>
+          <button class="button ghost">Ghost</button>
+          <button class="button sm">Small</button>
+          <button class="button" disabled>Disabled</button>
+          <button class="icon-button" aria-label="Refresh">⟳</button>
+        </div>
+      </section>
+
+      <section aria-labelledby="badges">
+        <h2 id="badges">Badge</h2>
+        <p>Status colours map to the semantic colour roles.</p>
+        <div class="row">
+          <span class="badge passed">passed</span>
+          <span class="badge failed">failed</span>
+          <span class="badge running">running</span>
+          <span class="badge needs-review">needs review</span>
+          <span class="badge">neutral</span>
+        </div>
+      </section>
+
+      <section aria-labelledby="cards">
+        <h2 id="cards">Card</h2>
+        <p>Head and body structure with an optional action area.</p>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Accessibility run</h3>
+              <p class="muted">Chromium · 1440×900</p>
+            </div>
+            <span class="badge failed">failed</span>
+          </div>
+          <div class="card-body">
+            <p class="muted">
+              Three serious findings were recorded. Review the evidence before
+              approving the run.
+            </p>
+            <div class="card-actions">
+              <button class="button primary">Review findings</button>
+              <button class="button">Export</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="table">
+        <h2 id="table">Table</h2>
+        <p>Default and dense densities share the same markup.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Run</th>
+                <th scope="col">Type</th>
+                <th scope="col">Status</th>
+                <th scope="col">Findings</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Checkout journey</td>
+                <td>visual</td>
+                <td><span class="badge passed">passed</span></td>
+                <td>0</td>
+              </tr>
+              <tr>
+                <td>Marketing home</td>
+                <td>accessibility</td>
+                <td><span class="badge failed">failed</span></td>
+                <td>12</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Dense</h3>
+        <div class="table-wrap">
+          <table class="is-dense">
+            <thead>
+              <tr>
+                <th scope="col">Run</th>
+                <th scope="col">Status</th>
+                <th scope="col">Findings</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Checkout journey</td>
+                <td><span class="badge passed">passed</span></td>
+                <td>0</td>
+              </tr>
+              <tr>
+                <td>Marketing home</td>
+                <td><span class="badge failed">failed</span></td>
+                <td>12</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section aria-labelledby="nav">
+        <h2 id="nav">Sidebar navigation</h2>
+        <p>Active and hover states, plus the engine-studio entry.</p>
+        <div class="demo-nav">
+          <nav aria-label="Example workspace navigation">
+            <a class="nav-item active" href="#nav" aria-current="page"
+              >Overview</a
+            >
+            <a class="nav-item" href="#nav">Runs</a>
+            <a class="nav-item" href="#nav">Accessibility</a>
+            <a class="nav-item" href="#nav">Engine studio</a>
+          </nav>
+        </div>
+      </section>
+
+      <section aria-labelledby="form">
+        <h2 id="form">Form</h2>
+        <p>Labelled fields, checkbox groups and inline validation.</p>
+        <form class="card">
+          <div class="card-body">
+            <div class="form-grid">
+              <label
+                >Website URL
+                <input type="url" value="https://example.com" />
+              </label>
+              <label
+                >Test type
+                <select>
+                  <option>accessibility</option>
+                  <option>visual</option>
+                </select>
+              </label>
+            </div>
+            <fieldset class="checks" style="border: 0; padding: 0; margin: 0">
+              <legend class="form-note">Include engines</legend>
+              <label><input type="checkbox" checked /> Link validation</label>
+              <label><input type="checkbox" /> Console errors</label>
+            </fieldset>
+            <p class="form-error">Enter a reachable URL to continue.</p>
+          </div>
+        </form>
+      </section>
+
+      <section aria-labelledby="dialog">
+        <h2 id="dialog">Dialog</h2>
+        <p>Modal surface with a head, body and action row.</p>
+        <dialog open aria-label="New run">
+          <div class="dialog-head">
+            <div>
+              <span class="eyebrow">New run</span>
+              <h2>Start a test</h2>
+            </div>
+            <button class="icon-button" aria-label="Close">×</button>
+          </div>
+          <p class="muted">
+            Choose a website and test type. Findings appear once the run
+            completes.
+          </p>
+          <div class="dialog-actions">
+            <button class="button">Cancel</button>
+            <button class="button primary">Start run</button>
+          </div>
+        </dialog>
+      </section>
+
+      <section aria-labelledby="feedback">
+        <h2 id="feedback">Feedback states</h2>
+        <p>Loading, skeleton, empty, error and stale states.</p>
+
+        <h3>Skeleton</h3>
+        <div class="skeleton-stack" role="status">
+          <span class="sr-only">Loading</span>
+          <span class="skeleton title"></span>
+          <span class="skeleton text"></span>
+          <span class="skeleton text"></span>
+          <span class="skeleton block"></span>
+        </div>
+
+        <h3>Empty</h3>
+        <div class="empty">
+          <h3>No runs recorded yet</h3>
+          <p>Start your first run to collect evidence.</p>
+          <button class="button primary">New run</button>
+        </div>
+
+        <h3>Error</h3>
+        <div class="error-state" role="alert">
+          <h3>Workspace unavailable</h3>
+          <p>The request could not be completed.</p>
+          <button class="button">Try again</button>
+        </div>
+
+        <h3>Stale</h3>
+        <p>
+          <span class="stale">Reconnecting · showing last loaded data</span>
+        </p>
+
+        <h3>Callout &amp; toast</h3>
+        <div class="callout">
+          <strong>Quality gate requires attention</strong>
+          Two serious findings exceeded the configured budget.
+        </div>
+        <div class="toast" style="position: static">Run completed.</div>
+      </section>
+    </main>
+  </body>
+</html>

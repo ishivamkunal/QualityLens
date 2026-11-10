@@ -1,0 +1,78 @@
+{
+  "providers": {
+    "sso-provider": {
+      "signIn": "#SignIn",
+      "register": "#SignUp",
+      "username": "#email",
+      "password": "#password",
+      "submit": "#continue",
+      "rememberMe": "#rememberMe_true"
+    }
+  },
+  "sites": {
+    "example.com": {
+      "cookie": "#onetrust-accept-btn-handler",
+      "gateType": "cookie-only"
+    },
+    "gated.example.com": {
+      "cookie": "#onetrust-accept-btn-handler",
+      "gateType": "gate-popup",
+      "selectors": {
+        "confirm": "button.ui-button.ui-corner-all.ui-widget"
+      }
+    },
+    "staging.example.com": {
+      "cookie": "#onetrust-accept-btn-handler",
+      "gateType": "cookie-only"
+    },
+    "ca.example.com": {
+      "cookie": "#onetrust-accept-btn-handler",
+      "gateType": "self-auth-form",
+      "selectors": {
+        "role": "#edit-role",
+        "region": "#edit-region",
+        "submit": "#edit-actions"
+      }
+    },
+    "portal.example.com": {
+      "cookie": "#onetrust-accept-btn-handler",
+      "gateType": "country-form",
+      "selectors": {
+        "country": ".ms-dd-header",
+        "submit": "#edit-submit"
+      }
+    },
+    "secure.example.com": {
+      "cookie": "#onetrust-accept-btn-handler",
+      "gateType": "gate-form",
+      "selectors": {
+        "openTrigger": "[data-modal-open='login-popup']",
+        "role": "#edit-role",
+        "region": "#edit-region",
+        "license": "#edit-access-code",
+        "submit": "#edit-actions"
+      }
+    },
+    "partner.example.com": {
+      "cookie": "#onetrust-accept-btn-handler",
+      "gateType": "password-wall",
+      "requiresCredentials": true,
+      "selectors": {
+        "password": "#edit-pass",
+        "submit": "#edit-submit"
+      }
+    },
+    "login.example.com": {
+      "cookie": "#onetrust-accept-btn-handler",
+      "gateType": "sso-login",
+      "requiresCredentials": true,
+      "selectors": {
+        "signIn": "a.btn-green"
+      }
+    },
+    "sso.example.com": {
+      "gateType": "external-sso-redirect",
+      "requiresCredentials": true
+    }
+  }
+}

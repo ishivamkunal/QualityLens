@@ -1,0 +1,69 @@
+/* The existing capture form inside the workspace uses the shared colour roles.
+   Only presentation changes here; controls, saved setups and execution persist. */
+html { color-scheme: light dark; scroll-behavior: auto; }
+body.simple-studio.workspace-embedded {
+  --bg-matte:var(--bg); --panel-matte:var(--surface);
+  --panel-header:var(--surface-2); --panel-border:var(--border);
+  --panel-border-hover:var(--border-strong); --input-bg:var(--surface);
+  --text-primary:var(--text); --text-secondary:var(--text-muted);
+  --text-muted:inherit;
+  --accent-blue:var(--accent); --button-white-bg:var(--accent);
+  --button-white-text:var(--accent-contrast); --button-dark-bg:var(--surface);
+  --button-dark-border:var(--border);
+  min-height:0; padding:0; background:var(--bg); color:var(--text);
+}
+.workspace-embedded > header { padding:0; border:0; margin-bottom:var(--space-4); background:transparent; }
+.workspace-embedded > header .brand,
+.workspace-embedded #back-workspace,
+.workspace-embedded .nav-tabs,
+.workspace-embedded .setup-heading { display:none; }
+.workspace-embedded .main-wrapper { max-width:none; margin:0; padding:0; }
+.workspace-embedded .card { background:var(--surface); border-color:var(--border); padding:var(--space-5); margin-bottom:var(--space-5); }
+.workspace-embedded .card-title, .workspace-embedded .option-title,
+.workspace-embedded .form-label { color:var(--text); }
+.workspace-embedded .option-desc, .workspace-embedded .simple-note,
+.workspace-embedded .history-row p { color:var(--text-muted); }
+.workspace-embedded .option-tile { background:var(--surface-2); border-color:var(--border-strong); }
+.workspace-embedded .option-tile.active { background:var(--accent-soft); border-color:var(--accent); }
+.workspace-embedded .btn { color:var(--text); background:var(--surface); border-color:var(--border-strong); }
+.workspace-embedded .btn-primary { color:var(--accent-contrast); background:var(--accent); border-color:var(--accent); }
+.workspace-embedded .btn:hover { color:var(--text); background:var(--surface-inset); }
+.workspace-embedded .btn-primary:hover { color:var(--accent-contrast); background:var(--accent-hover); }
+.workspace-embedded :is(input,textarea,select) { color:var(--text); background:var(--surface); border-color:var(--border-strong); }
+.workspace-embedded .chip { color:var(--text); border-color:var(--border-strong); }
+.workspace-embedded .chip.active { color:var(--accent-soft-text); background:var(--accent-soft); border-color:var(--accent); }
+.workspace-embedded .run-dock { position:static; transform:none; width:100%; max-width:none; margin:0 0 var(--space-5); border:1px solid var(--border); border-radius:var(--radius-md); background:var(--surface); }
+.workspace-embedded #runBtn { display:none; }
+.workspace-embedded .option-tile, .workspace-embedded .chip { box-shadow:none; }
+.workspace-embedded .history-row a { color:var(--accent); }
+.workspace-embedded #input-feedback { color:var(--danger-text); }
+.workspace-embedded #baselineText { color:var(--text)!important; }
+.workspace-embedded .status-success { color:var(--success-text); background:var(--success-bg); border-color:var(--success-text); }
+.workspace-embedded .status-issues { color:var(--warning-text); background:var(--warning-bg); border-color:var(--warning-text); }
+.workspace-embedded .status-error { color:var(--danger-text); background:var(--danger-bg); border-color:var(--danger-text); }
+.workspace-embedded .modal-backdrop { align-items:flex-start; padding-top:var(--space-5); }
+.workspace-embedded .modal-title { color:var(--text); }
+.workspace-embedded .modal-body { max-height:calc(var(--workspace-viewport-height, 100vh) - var(--space-10) * 3); }
+@media(max-width:700px) { .workspace-embedded .run-dock { width:100%; padding:var(--space-3); } .workspace-embedded .header-actions { width:100%; } }
+
+/* One reading surface, grouped by space and type rather than nested cards. */
+.workspace-embedded .card { background:transparent; border:0; border-radius:0; padding:var(--space-6) 0; margin-bottom:var(--space-6); border-top:1px solid var(--border); }
+.workspace-embedded .card-title { font-size:var(--text-xl); font-weight:var(--weight-medium); border:0; padding-bottom:var(--space-3); }
+.workspace-embedded .option-tile { border-radius:var(--radius-xl); background:var(--surface-2); padding:var(--space-4); }
+.workspace-embedded .option-title { font-weight:var(--weight-medium); }
+.workspace-embedded .option-desc { font-size:var(--text-base); line-height:var(--leading-normal); }
+.workspace-embedded .btn, .workspace-embedded .chip { border-radius:var(--radius-full); min-height:var(--space-9); font-weight:var(--weight-medium); }
+.workspace-embedded :is(input:not([type=checkbox]):not([type=radio]),textarea,select) { border-radius:var(--radius-xl); background:var(--surface-2); min-height:var(--space-9); }
+.workspace-embedded .site-auth { border:0; border-radius:0; padding:var(--space-3) 0; }
+.workspace-embedded .run-dock { border:0; border-radius:var(--radius-xl); background:var(--surface-inset); }
+.workspace-embedded .form-label { font-weight:var(--weight-medium); }
+.workspace-embedded summary { line-height:var(--leading-normal); }
+.workspace-embedded .modal-content { border-radius:var(--radius-2xl); }
+.workspace-embedded :is(.input-text,.input-select,.chip,.btn,.option-tile) { transition:border-color var(--duration-fast) var(--ease-out); }
+.workspace-embedded .option-tile:not(.active) { border-color:transparent; }
+.workspace-embedded .option-tile:hover { border-color:var(--border-strong); }
+.workspace-embedded .option-tile input { accent-color:var(--accent); }
+.workspace-embedded :is(h2,h3,.option-title,.card-title) { font-weight:var(--weight-medium); }
+.workspace-embedded .card > .card-title { border-bottom:0; }
+.workspace-embedded #workflowHint { border:0!important; background:var(--surface-inset)!important; border-radius:var(--radius-xl)!important; }
+.workspace-embedded .preset-select-wrap { background:transparent; border:0; }

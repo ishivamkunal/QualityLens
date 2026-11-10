@@ -1,0 +1,19 @@
+node_modules/
+.env
+runtime-config.json
+runtime-backstop.json
+
+# All backstop output data (generated at runtime)
+backstop_data/
+docs/
+
+# User-specific saved run presets (ship examples only)
+studio/saved-configs/*
+!studio/saved-configs/example-*.json
+
+*.log
+
+# Local model weights and workspace execution data
+models/*.gguf
+qualitylens-data/
+test-results/
