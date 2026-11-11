@@ -103,14 +103,14 @@ module.exports = async (page, scenario, viewport, isReference) => {
     }
   } catch (_) { /* cookies file missing or invalid — no session, capture proceeds */ }
 
-  // ── Console error collection ────────────────────────────────────────────
-  // Set up listeners before navigation so all page-load errors are captured.
-  if (cfg.checkConsole) {
+  // ── Network profile ────────────────────────────────────────────────────
+  // Applied before navigation so the page load itself is shaped.
+  if (cfg.networkProfile && cfg.networkProfile !== 'none') {
     try {
-      const { attachConsoleCapture } = require('../../console/console-errors');
-      attachConsoleCapture(page);
-    } catch (err) {
-      // fallback if require fails
+      const { applyNetworkThrottling } = require('../../../src/network-profiles');
+      await applyNetworkThrottling(page, cfg.networkProfile);
+    } catch (e) {
+      console.log(`[runtime-before] Network profile not applied: ${e.message}`);
     }
   }
 };

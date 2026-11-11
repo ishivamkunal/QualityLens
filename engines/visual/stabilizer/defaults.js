@@ -56,10 +56,11 @@ const DEFAULTS = {
   postInteractionWait: 2000,
 
   // ── Fonts ──────────────────────────────────────────────────────────────
-  fontTimeoutMs: 2000,
+  fontTimeoutMs: Math.min(15000, Math.max(250, envNum('VQA_FONT_TIMEOUT_MS', 2000))),
 
   // ── Lazy loads ─────────────────────────────────────────────────────────
-  lazyLoadTimeoutMs: 3000,
+  // Budget for the bounded top-to-bottom scroll that wakes lazy content.
+  lazyLoadTimeoutMs: Math.min(45000, Math.max(500, envNum('VQA_LAZYLOAD_TIMEOUT_MS', 12000))),
   lazyScrollStepPct: 0.9,
 
   // ── Unstable zones ─────────────────────────────────────────────────────

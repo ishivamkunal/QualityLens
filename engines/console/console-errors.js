@@ -3,13 +3,21 @@
 /**
  * engines/console/console-errors.js
  *
- * Captures GENUINE browser errors per page during the visual capture pass:
- * uncaught JS exceptions, the site's own console.error() calls, and unhandled
- * promise rejections. Tuned to cut environment/proxy noise so results match what
- * a developer would call a real bug.
+ * Captures the browser problems a developer would call a real bug, per page:
+ *
+ *   js-exception       uncaught JavaScript exception
+ *   promise-rejection  unhandled promise rejection
+ *   console.error      the site's own console.error() calls
+ *   http-error         a first-party request answered 4xx / 5xx
+ *   network-failure    a first-party request that never completed
+ *
+ * Third-party analytics / consent noise is dropped so the result stays
+ * actionable. Attach BEFORE navigation: load-time errors fire during the
+ * initial document load.
  */
 
-/** Message patterns that are noise, not real JS errors (network / CORS / warnings). */
+/** Message patterns that are noise, not real JS errors. Failed requests are
+ *  reported from the network layer with a status and URL instead. */
 const NOISE = [
   /Failed to load resource/i,
   /blocked by CORS/i,
@@ -24,12 +32,25 @@ const NOISE = [
 
 /** Third-party / analytics / consent hosts whose errors are environment noise. */
 const THIRD_PARTY =
-  /zscloud\.net|zscaler|code\.jquery\.com|googletagmanager|google-analytics|doubleclick|facebook\.net|hotjar|cookielaw|onetrust/i;
+  /zscloud\.net|zscaler|code\.jquery\.com|googletagmanager|google-analytics|analytics\.google|doubleclick|googlesyndication|facebook\.net|facebook\.com\/tr|hotjar|cookielaw|onetrust|clarity\.ms|linkedin\.com\/px|bat\.bing|segment\.(io|com)|sentry\.io|newrelic|nr-data|datadoghq|fullstory|optimizely|adobedtm|demdex|omtrdc/i;
 
-/**
- * App error messages to ignore. EMPTY by default.
- */
+/** App error messages to ignore. EMPTY by default. */
 const IGNORE_MESSAGES = [];
+
+/** Aborted requests are normal (navigation, cancelled prefetch, beacons). */
+const BENIGN_NETWORK = /ERR_ABORTED|NS_BINDING_ABORTED|ERR_BLOCKED_BY_CLIENT|ERR_CACHE_MISS|frame was detached/i;
+
+const CC_SLD = new Set(['co', 'com', 'org', 'net', 'gov', 'edu', 'ac', 'me']);
+
+function registrableDomain(host) {
+  if (!host) return '';
+  const parts = String(host).toLowerCase().replace(/\.$/, '').split('.');
+  if (parts.length <= 2) return parts.join('.');
+  const last = parts[parts.length - 1];
+  const secondLast = parts[parts.length - 2];
+  if (last.length === 2 && CC_SLD.has(secondLast)) return parts.slice(-3).join('.');
+  return parts.slice(-2).join('.');
+}
 
 const isNoise = (text) =>
   NOISE.some((re) => re.test(text)) || IGNORE_MESSAGES.some((re) => re.test(text));
@@ -44,24 +65,44 @@ function firstFrame(stack) {
   return '';
 }
 
+function hostOf(url) {
+  try { return new URL(url).hostname; } catch (_) { return ''; }
+}
+
 /**
  * Attach the capture listeners to a page. Call BEFORE navigation.
  * Errors accumulate on page.__vqaConsoleErrors as [type, message, location].
  * Fully defensive — never throws.
+ *
+ * @param {object} page
+ * @param {{pageUrl?:string, network?:boolean}} options
+ *   pageUrl   the page being tested; decides what counts as first-party
+ *   network   set false to skip request-level capture
  */
-function attachConsoleCapture(page) {
+function attachConsoleCapture(page, options = {}) {
   if (!page || page.__vqaConsoleAttached) return;
   page.__vqaConsoleAttached = true;
   const errors = [];
+  const seen = new Set();
   page.__vqaConsoleErrors = errors;
+  const firstPartyDomain = registrableDomain(hostOf(options.pageUrl || ''));
 
   const add = (type, message, location = '') => {
     const text = (message || '').trim();
-    if (!text || isNoise(text)) return;
-    errors.push([type, text.slice(0, 1000), location]);
+    if (!text) return;
+    if (type !== 'http-error' && type !== 'network-failure' && isNoise(text)) return;
+    const key = `${type}\n${text}\n${location}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    if (errors.length < 500) errors.push([type, text.slice(0, 1000), location]);
   };
 
-  // Surface unhandled promise rejections via page.addInitScript (Playwright-compatible)
+  const isFirstParty = (url) => {
+    if (!firstPartyDomain) return true;
+    return registrableDomain(hostOf(url)) === firstPartyDomain;
+  };
+
+  // Unhandled promise rejections, surfaced through console.error.
   try {
     if (typeof page.addInitScript === 'function') {
       page.addInitScript(() => {
@@ -74,20 +115,23 @@ function attachConsoleCapture(page) {
     }
   } catch (_) { /* ignore */ }
 
-  // 1) Uncaught JS exceptions — with source from the stack.
+  // 1) Uncaught JS exceptions, with a source location from the stack.
   try {
     page.on('pageerror', (err) => {
-      try { add('js-exception', (err && err.message) || String(err), firstFrame(err && err.stack)); } catch (_) {}
+      try {
+        const location = firstFrame(err && err.stack);
+        if (location && THIRD_PARTY.test(location)) return;
+        add('js-exception', (err && err.message) || String(err), location);
+      } catch (_) { /* ignore */ }
     });
   } catch (_) { /* ignore */ }
 
-  // 2) console.error() from the site's OWN code + promise rejections.
+  // 2) console.error() from the site's own code, and promise rejections.
   try {
     page.on('console', (msg) => {
       try {
         if (msg.type() !== 'error') return;
         const text = msg.text() || '';
-        // Playwright's location() returns a JSHandle — use it directly
         let location = '';
         try {
           const loc = msg.location();
@@ -102,9 +146,38 @@ function attachConsoleCapture(page) {
           add('promise-rejection', text, location);
           return;
         }
-        // Ordinary console.error — drop third-party / analytics / consent origins.
         if (THIRD_PARTY.test(location) || THIRD_PARTY.test(text)) return;
         add('console.error', text, location);
+      } catch (_) { /* ignore */ }
+    });
+  } catch (_) { /* ignore */ }
+
+  if (options.network === false) return;
+
+  // 3) First-party requests answered with an error status.
+  try {
+    page.on('response', (response) => {
+      try {
+        const status = response.status();
+        if (status < 400) return;
+        const url = response.url();
+        if (THIRD_PARTY.test(url) || !isFirstParty(url) || /favicon\.ico/i.test(url)) return;
+        let kind = '';
+        try { kind = response.request().resourceType(); } catch (_) { /* ignore */ }
+        add('http-error', `HTTP ${status} ${kind ? '(' + kind + ') ' : ''}${url.slice(0, 400)}`, url.slice(0, 250));
+      } catch (_) { /* ignore */ }
+    });
+  } catch (_) { /* ignore */ }
+
+  // 4) First-party requests that never completed (DNS, TLS, refused, reset).
+  try {
+    page.on('requestfailed', (request) => {
+      try {
+        const url = request.url();
+        const failure = (request.failure() && request.failure().errorText) || 'request failed';
+        if (BENIGN_NETWORK.test(failure) || /^(data|blob|chrome-extension):/i.test(url)) return;
+        if (THIRD_PARTY.test(url) || !isFirstParty(url)) return;
+        add('network-failure', `${failure} ${url.slice(0, 400)}`, url.slice(0, 250));
       } catch (_) { /* ignore */ }
     });
   } catch (_) { /* ignore */ }
@@ -119,12 +192,17 @@ function collectConsoleErrors(page) {
   return raw.map(([type, message, location]) => ({ type, message, location }));
 }
 
+/** Types that mean the page is functionally broken, not merely noisy. */
+const BLOCKING_TYPES = new Set(['js-exception', 'promise-rejection', 'http-error']);
+
 module.exports = {
   attachConsoleCapture,
   collectConsoleErrors,
   isNoise,
   firstFrame,
+  registrableDomain,
   NOISE,
   THIRD_PARTY,
   IGNORE_MESSAGES,
+  BLOCKING_TYPES,
 };

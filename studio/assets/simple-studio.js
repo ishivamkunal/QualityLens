@@ -90,18 +90,19 @@
   const help = document.createElement('details'); help.className='simple-help';
   help.innerHTML='<summary>Do I need Qwen?</summary><p>No. All website checks run without AI. Qwen is an optional local assistant in the separate experimental workspace: it can summarize a completed run and suggest tests. It does not run the checks, fix the website, or decide whether a test passes. Your downloaded model can stay where it is.</p>';
   settings.append(help);
-  const checks = ['checkVisual','checkLinks','checkImages','checkConsole','checkLayout','runAudit'];
+  const checks = ['checkVisual','checkLinks','checkImages','checkConsole','checkLayout','checkHealth','runAudit'];
   const descriptions = {
     checkVisual:['Visual changes','Compare screenshots with a saved baseline.'],
-    checkLinks:['Broken links','Find links that return an error.'],
-    checkImages:['Images','Find broken images and missing alternative text.'],
+    checkLinks:['Broken links','Find dead links and links to staging or test sites.'],
+    checkImages:['Images','Find broken images, soft 404s and missing alternative text.'],
     checkConsole:['Browser errors','Find JavaScript errors and failed requests.'],
     checkLayout:['Layout','Find overlaps, clipped text and small touch targets.'],
+    checkHealth:['Page health','Check every page loads with a heading and content, and how fast.'],
     runAudit:['Performance & accessibility','Run Lighthouse. Takes longer than the other checks.']
   };
   checks.forEach(id => { const tile=el(id).closest('.option-tile'); tile.querySelector('.option-title').textContent=descriptions[id][0]; tile.querySelector('.option-desc').textContent=descriptions[id][1]; });
   // First-run defaults provide useful findings without asking for a baseline.
-  checks.forEach(id => { el(id).checked=['checkLinks','checkImages','checkConsole','checkLayout'].includes(id); });
+  checks.forEach(id => { el(id).checked=['checkLinks','checkImages','checkConsole','checkLayout','checkHealth'].includes(id); });
   el('templateSelect').value='minimal';
   const draftKey='qualitylens.studio.draft.v1';
   const fields=['siteNameInput','refUrlInput','testUrlInput','templateSelect',...checks];
@@ -177,10 +178,9 @@
     else if(!e.target.closest('#captureBaselineBtn') && !checks.some(id=>el(id).checked)) message='Choose at least one check.';
     el('input-feedback').textContent=message;
     if(message){e.preventDefault();e.stopImmediatePropagation();tab('tab-control').click();el('refUrlInput').focus();return;}
-    if(!el('checkVisual').checked && !e.target.closest('#captureBaselineBtn')) {
-      document.querySelector('input[name=action][value=test]').checked=true;
-      document.querySelector('input[name=compareMode][value=baseline]').checked=true;
-    }
+    // The baseline action and comparison mode only matter to the visual
+    // check; the server ignores them when it is off, so the user's choice is
+    // left alone for the next time visual checks are turned on.
     saveDraft();
   },true);
 
@@ -194,7 +194,7 @@
       const r=await fetch('/api/history'); if(!r.ok) throw new Error('Could not load previous checks.');
       const runs=await r.json(); history.replaceChildren(); const title=document.createElement('h2');title.textContent='Previous checks';history.append(title);
       if(!runs.length){const p=document.createElement('p');p.textContent='No completed checks yet. Reports appear here after your first run.';history.append(p);}
-      runs.forEach(run=>{const row=document.createElement('article');row.className='history-row';const h=document.createElement('h3');h.textContent=run.siteName||run.slug||'Website'; const p=document.createElement('p');p.textContent=`${new Date(run.finishedAt).toLocaleString()} · ${run.outcome==='issues-found'?'Issues found':'Completed'}`;row.append(h,p);Object.entries(run.reports||{}).forEach(([kind,url])=>{if(!url||!url.startsWith('/backstop_data/'))return;const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.textContent=({comparison:'Visual changes',link:'Links',image:'Images',console:'Browser errors',layout:'Layout',audit:'Lighthouse',consoleExcel:'Download spreadsheet'})[kind]||kind;row.append(a);});history.append(row);});
+      runs.forEach(run=>{const row=document.createElement('article');row.className='history-row';const h=document.createElement('h3');h.textContent=run.siteName||run.slug||'Website'; const p=document.createElement('p');p.textContent=`${new Date(run.finishedAt).toLocaleString()} · ${({'issues-found':'Issues found',completed:'Completed',failed:'Failed'+(run.error?': '+run.error:''),stopped:'Stopped'})[run.outcome]||'Completed'}`;row.append(h,p);Object.entries(run.reports||{}).forEach(([kind,url])=>{if(!url||!url.startsWith('/backstop_data/'))return;const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.textContent=({comparison:'Visual changes',link:'Links',image:'Images',console:'Browser errors',layout:'Layout',health:'Page health',audit:'Lighthouse',consoleExcel:'Download spreadsheet'})[kind]||kind;row.append(a);});history.append(row);});
     }catch(e){history.textContent=e.message;}
   }
   async function restoreStatus() {
@@ -202,7 +202,7 @@
       const response=await fetch('/api/status'); if(!response.ok) throw new Error('Could not read check status.');
       const status=await response.json();
       updateState(status.state==='done'?'success':status.state);
-      Object.keys(status.reports||{}).forEach(kind=>revealReportButton(kind));
+      revealReports(status.reports);
       if(status.error) el('runSummary').textContent=status.error;
       if(['success','issues','done'].includes(status.state)) el('runSummary').textContent=status.state==='issues'?'Checks completed with findings. Open Results.':'Checks completed. Open Results.';
     }catch(e){el('runSummary').textContent=e.message;}

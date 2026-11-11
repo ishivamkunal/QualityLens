@@ -232,6 +232,11 @@ const runState = {
   auditReportPath: null,
   consoleReportPath: null,
   consoleExcelPath: null,
+  imageReportPath: null,
+  layoutReportPath: null,
+  healthReportPath: null,
+  findings: {},
+  stage: "",
   cancelRequested: false,
 };
 let activeChild = null;
@@ -367,7 +372,12 @@ function expectedReferenceFiles(cfg, scenario) {
     Array.isArray(scenario.selectors) && scenario.selectors.length
       ? scenario.selectors
       : ["document"];
-  const viewports = Array.isArray(cfg.viewports) ? cfg.viewports : [];
+  const viewports =
+    Array.isArray(scenario.viewports) && scenario.viewports.length
+      ? scenario.viewports
+      : Array.isArray(cfg.viewports)
+        ? cfg.viewports
+        : [];
   const files = [];
   viewports.forEach((vp, vIndex) => {
     const vpLabel = bsMakeSafe(vp.label != null ? vp.label : vp.name || "");
@@ -399,8 +409,16 @@ function scenarioFullyCaptured(cfg, scenario, refDirAbs) {
 }
 
 function logLine(line) {
-  const trimmed = line.replace(/\s+$/, "");
+  // Child processes colour their output for terminals; the dashboard shows text.
+  const trimmed = line.replace(/\u001b\[[0-9;]*m/g, "").replace(/\s+$/, "");
   if (!trimmed) return;
+  if (!DEBUG && trimmed.startsWith("[stealth-patch]")) return;
+  if (trimmed.startsWith("@@progress ")) {
+    try {
+      sseSend("progress", JSON.parse(trimmed.slice(11)));
+    } catch (_) {}
+    return;
+  }
   if (!DEBUG && NOISE_RE.test(trimmed)) return;
   if (!DEBUG && BENIGN_EPERM_RE.test(trimmed)) return;
   sseSend("log", { line: trimmed });
@@ -519,6 +537,10 @@ function resolveBackstopBin() {
 
 function spawnStreaming(cmd, args, cwd, extraEnv, opts = {}) {
   return new Promise((resolve) => {
+    if (runState.cancelRequested) {
+      resolve({ code: 1, lastError: "", cancelled: true });
+      return;
+    }
     const useShell = !!opts.shell && process.platform === "win32";
     logger.debug(`spawn: ${cmd} ${args.join(" ")} (shell=${useShell})`);
 
@@ -624,55 +646,6 @@ function runCli(subcommand, shieldEnv) {
   });
 }
 
-function writeAuditInput(formData) {
-  const urls = parseUrls(formData.urlsRaw || "");
-  let auditUrls = urls;
-  if (
-    formData.compareMode === "cross-env" &&
-    formData.crossEnvPairMode === "different-sites"
-  ) {
-    const testUrls = parseUrls(formData.testUrlsRaw || "");
-    if (testUrls.length) auditUrls = testUrls;
-  } else if (formData.compareMode === "cross-env") {
-    auditUrls = urls.map((u) =>
-      resolveTestUrl(u, formData.siteGroups, formData.testBaseUrl),
-    );
-  }
-  const categories =
-    Array.isArray(formData.auditCategories) && formData.auditCategories.length
-      ? formData.auditCategories
-      : ["performance", "accessibility", "best-practices", "seo"];
-  let output = {};
-  try {
-    output =
-      JSON.parse(
-        fs.readFileSync(path.join(PROJECT_ROOT, "runtime-config.json"), "utf8"),
-      ).output || {};
-  } catch (_) {
-    output = {};
-  }
-  const input = {
-    urls: auditUrls,
-    categories,
-    formFactor: formData.auditFormFactor === "mobile" ? "mobile" : "desktop",
-    siteName: formData.siteName || "",
-    outputDir: output.runDir
-      ? path.join(PROJECT_ROOT, output.runDir)
-      : BACKSTOP_DATA,
-    lighthouseDir: output.lighthouseDir
-      ? path.join(PROJECT_ROOT, output.lighthouseDir)
-      : path.join(BACKSTOP_DATA, "lighthouse"),
-    dismissGates: formData.auditDismiss !== false,
-  };
-  fs.mkdirSync(BACKSTOP_DATA, { recursive: true });
-  fs.writeFileSync(
-    path.join(BACKSTOP_DATA, "audit-input.json"),
-    JSON.stringify(input, null, 2),
-    "utf8",
-  );
-  return input;
-}
-
 const MAX_RETRYABLE_ATTEMPTS = (() => {
   const n = parseInt(process.env.VQA_MAX_RETRIES || "", 10);
   if (Number.isFinite(n) && n >= 0) return Math.min(n, 10);
@@ -740,12 +713,27 @@ function reportNote(kind, OUT) {
       return n ? `${n} error${n === 1 ? "" : "s"}` : "";
     }
     if (kind === "audit") {
-      const n =
-        (
-          (readJsonSafe(path.join(OUT.runDir, "audit-results.json")) || {})
-            .summary || {}
-        ).accessibilityIssuePages || 0;
-      return n ? `${n} a11y page${n === 1 ? "" : "s"}` : "";
+      const a =
+        (readJsonSafe(path.join(OUT.runDir, "audit-results.json")) || {})
+          .summary || {};
+      const parts = [];
+      if (a.failedPages) parts.push(`${a.failedPages} not audited`);
+      if (a.accessibilityIssuePages)
+        parts.push(`${a.accessibilityIssuePages} page(s) with accessibility issues`);
+      return parts.join(", ");
+    }
+    if (kind === "health") {
+      const h =
+        (readJsonSafe(path.join(OUT.runDir, "health-results.json")) || {})
+          .summary || {};
+      const parts = [];
+      if (h.down) parts.push(`${h.down} down`);
+      if (h["needs-review"]) parts.push(`${h["needs-review"]} need review`);
+      return parts.join(", ");
+    }
+    if (kind === "layout") {
+      const n = collectFindings(OUT).layout;
+      return n ? `${n} issue${n === 1 ? "" : "s"}` : "";
     }
     if (kind === "image") {
       const s =
@@ -794,19 +782,21 @@ function pruneOldRuns(configDir, keepN) {
     });
 }
 
-async function runBackstopStage(action, shieldEnv, extraArgs = []) {
+async function runBackstopStage(action, shieldEnv, extraArgs = [], tune = null) {
+  const maxRetries =
+    tune && tune.maxRetries != null ? tune.maxRetries : MAX_RETRYABLE_ATTEMPTS;
   let result = await runBackstop(action, shieldEnv, extraArgs);
   let attempt = 0;
   while (
     result.code !== 0 &&
     result.lastError &&
     RETRYABLE_ERROR_RE.test(result.lastError) &&
-    attempt < MAX_RETRYABLE_ATTEMPTS
+    attempt < maxRetries && !runState.cancelRequested
   ) {
     attempt += 1;
     const resuming = extraArgs.includes("-i") || extraArgs.includes("--i");
     sseSend("log", {
-      line: `[QA] Transient failure detected (${result.lastError.slice(0, 120)}). Cleaning up and ${resuming ? "RESUMING (already-captured images are kept)" : "retrying"} — attempt ${attempt} of ${MAX_RETRYABLE_ATTEMPTS}...`,
+      line: `[QA] Transient failure detected (${result.lastError.slice(0, 120)}). Cleaning up and ${resuming ? "RESUMING (already-captured images are kept)" : "retrying"} — attempt ${attempt} of ${maxRetries}...`,
     });
     await sleep(2000 + attempt * 1500);
     result = await runBackstop(action, shieldEnv, extraArgs);
@@ -960,13 +950,14 @@ async function captureReferenceResume(refDir, shieldEnv, beforeCount) {
   }
 }
 
-async function captureTestChunked(shieldEnv, testDir, runId) {
+async function captureTestChunked(shieldEnv, testDir, runId, tune = null) {
+  const chunkSize = (tune && tune.chunkSize) || CHUNK_SIZE;
   const cfgPath = path.join(PROJECT_ROOT, "runtime-backstop.json");
   const fullCfg = JSON.parse(fs.readFileSync(cfgPath, "utf8"));
   const allScenarios = Array.isArray(fullCfg.scenarios)
     ? fullCfg.scenarios
     : [];
-  const slices = chunkArray(allScenarios, CHUNK_SIZE);
+  const slices = chunkArray(allScenarios, chunkSize);
   const reportJsonPath = path.join(
     testDir || path.join(BACKSTOP_DATA, "bitmaps_test"),
     runId,
@@ -975,7 +966,7 @@ async function captureTestChunked(shieldEnv, testDir, runId) {
 
   let failedChunks = 0;
   sseSend("log", {
-    line: `[QA] Running visual comparison in ${slices.length} chunk(s) of up to ${CHUNK_SIZE} scenario(s) (shared run id ${runId} — chunks merge into one report)...`,
+    line: `[QA] Running visual comparison in ${slices.length} chunk(s) of up to ${chunkSize} scenario(s) (shared run id ${runId} — chunks merge into one report)...`,
   });
 
   try {
@@ -993,7 +984,12 @@ async function captureTestChunked(shieldEnv, testDir, runId) {
         current: i + 1,
         total: slices.length,
       });
-      const { code, lastError } = await runBackstopStage("test", shieldEnv);
+      const { code, lastError } = await runBackstopStage(
+        "test",
+        shieldEnv,
+        [],
+        tune,
+      );
       if (code !== 0 && lastError && RETRYABLE_ERROR_RE.test(lastError)) {
         failedChunks += 1;
         sseSend("log", {
@@ -1005,6 +1001,7 @@ async function captureTestChunked(shieldEnv, testDir, runId) {
     fs.writeFileSync(cfgPath, JSON.stringify(fullCfg, null, 2), "utf8");
   }
 
+  if (runState.cancelRequested) throw new RunCancelled();
   if (!fs.existsSync(reportJsonPath))
     throw new Error(
       describeFailure(
@@ -1147,17 +1144,76 @@ async function establishLoginSessions(formData) {
   }
 }
 
+class RunCancelled extends Error {
+  constructor() {
+    super("Run stopped.");
+    this.cancelled = true;
+  }
+}
+
+/** Throw between stages so Stop ends the whole run, not just one child. */
+function assertNotCancelled() {
+  if (runState.cancelRequested) throw new RunCancelled();
+}
+
+/** The checks a request actually asks for, after the action is applied. */
+function resolveChecks(formData) {
+  const action = formData.action || "test";
+  const only = (flag) => ({
+    visual: false,
+    links: flag === "links",
+    images: false,
+    console: false,
+    layout: false,
+    health: flag === "health",
+    audit: flag === "audit",
+  });
+  if (action === "links-only") return only("links");
+  if (action === "audit-only") return only("audit");
+  if (action === "health-only") return only("health");
+  if (action === "reference") return only("none");
+  return {
+    visual: formData.checkVisual === true,
+    links: formData.checkLinks === true,
+    images: formData.checkImages === true,
+    console: formData.checkConsole === true,
+    layout: formData.checkLayout === true,
+    health: formData.checkHealth === true,
+    audit: formData.runAudit === true,
+  };
+}
+
+const REPORT_KEYS = {
+  qa: "reportPath",
+  link: "linkReportPath",
+  image: "imageReportPath",
+  console: "consoleReportPath",
+  consoleExcel: "consoleExcelPath",
+  layout: "layoutReportPath",
+  health: "healthReportPath",
+  audit: "auditReportPath",
+};
+
+function resetRunReports() {
+  for (const key of Object.values(REPORT_KEYS)) runState[key] = null;
+}
+
+function currentReportUrls() {
+  const reports = {};
+  for (const [kind, key] of Object.entries(REPORT_KEYS)) {
+    if (runState[key] && fs.existsSync(runState[key]))
+      reports[kind] = toServeUrl(runState[key]);
+  }
+  return reports;
+}
+
 async function runPipeline(formData) {
   runState.state = "running";
   runState.error = null;
-  runState.reportPath = null;
-  runState.linkReportPath = null;
-  runState.imageReportPath = null;
-  runState.auditReportPath = null;
-  runState.consoleReportPath = null;
-  runState.consoleExcelPath = null;
-  runState.layoutReportPath = null;
+  runState.findings = {};
+  runState.stage = "";
   runState.cancelRequested = false;
+  resetRunReports();
 
   const action = formData.action || "test";
   const runStartedAt = Date.now();
@@ -1172,7 +1228,28 @@ async function runPipeline(formData) {
     slug = slug + "-adhoc";
   formData._runId = runId;
   formData.configSlug = slug;
+  if (!formData.siteName) formData.siteName = slug;
 
+  const checks = resolveChecks(formData);
+  // The generator reads the same flags, so both sides agree on what runs.
+  formData.checkVisual = checks.visual;
+  formData.checkLinks = checks.links;
+  formData.checkImages = checks.images;
+  formData.checkConsole = checks.console;
+  formData.checkLayout = checks.layout;
+  formData.checkHealth = checks.health;
+  formData.runAudit = checks.audit;
+  const scanChecks = ["links", "images", "console", "layout", "health"].filter(
+    (name) => checks[name],
+  );
+
+  const stage = (pct, id, label) => {
+    runState.stage = id;
+    sseSend("progress", { pct, stage: id, label });
+  };
+
+  let OUT = null;
+  let failure = null;
   startRunLog(action, slug);
   try {
     const generated = generateRuntimeConfigs(formData, PROJECT_ROOT);
@@ -1181,39 +1258,32 @@ async function runPipeline(formData) {
         "No valid URLs to run — add at least one http(s) URL and try again.",
       );
 
+    // Absolute paths, straight from the single source of truth.
     const o = generated.runtimeConfig.output || {};
     const abs = (rel) => (rel ? path.join(PROJECT_ROOT, rel) : null);
-    const OUT = {
-      slug: o.siteSlug || slug,
+    OUT = {
+      slug: generated.runtimeConfig.siteSlug || slug,
       runId,
-      configDir: abs(
-        (o.output || generated).runDir
-          ? path.dirname((o.output || generated).runDir)
-          : null,
-      ),
-      runDir: abs(generated.runDir),
+      configDir: o.base || null,
+      runDir: o.run || null,
       referenceDir: abs(generated.referenceDir),
-      referenceRel: generated.referenceDir || "",
-      testDir: abs(generated.testDir),
-      htmlReportDir: abs(generated.htmlReportDir),
-      linkDataDir: abs(generated.linkDataDir),
-      linkReport: abs(generated.linkReport),
-      imageDataDir: abs(generated.imageDataDir),
-      imageReport: abs(generated.imageReport),
-      consoleDataDir: abs(generated.consoleDataDir),
-      consoleReport: abs(generated.consoleReport),
-      consoleExcel: abs(generated.consoleExcel),
-      lighthouseDir: abs(generated.lighthouseDir),
-      auditReport: abs(generated.auditReport),
-      linkscanDir: abs(generated.linkscanDir),
+      testDir: o.bitmapsTest || null,
+      htmlReportDir: o.htmlReportDir || null,
+      linkReport: o.linkReport || null,
+      imageReport: o.imageReport || null,
+      consoleReport: o.consoleReport || null,
+      consoleExcel: o.consoleExcel || null,
+      layoutReport: o.layoutReport || null,
+      healthReport: o.healthReport || null,
+      auditReport: o.auditReport || null,
     };
+    if (OUT.runDir) fs.mkdirSync(OUT.runDir, { recursive: true });
 
     try {
-      const cd = OUT.configDir || path.dirname(OUT.runDir || "");
-      if (cd) {
-        fs.mkdirSync(cd, { recursive: true });
+      if (OUT.configDir) {
+        fs.mkdirSync(OUT.configDir, { recursive: true });
         fs.writeFileSync(
-          path.join(cd, "config.json"),
+          path.join(OUT.configDir, "config.json"),
           JSON.stringify(
             {
               slug: OUT.slug,
@@ -1230,18 +1300,21 @@ async function runPipeline(formData) {
       }
     } catch (_) {}
 
-    const vpCount =
-      Array.isArray(formData.viewportLabels) && formData.viewportLabels.length
-        ? formData.viewportLabels.length
-        : 1;
+    const scan = generated.runtimeConfig.scan || {};
     sseSend("log", {
-      line: `[QA] Generated config: ${generated.scenarios.length} scenario(s) × ~${vpCount} viewport(s).`,
+      line: `[QA] ${(scan.pages || []).length} page(s) × ${(scan.viewports || []).length} screen size(s). Checks: ${
+        Object.entries(checks)
+          .filter(([, on]) => on)
+          .map(([name]) => name)
+          .join(", ") || (action === "reference" ? "baseline capture" : "none")
+      }.`,
     });
     if (OUT.runDir)
       sseSend("log", {
         line: `[QA] Output → ${path.relative(PROJECT_ROOT, OUT.runDir)}`,
       });
 
+    // ── Credentials and tunables: memory and child environment only ─────────
     const shieldEnv = {};
     if (formData.shieldAuth && formData.shieldAuth.username) {
       shieldEnv.SHIELD_USER = formData.shieldAuth.username;
@@ -1267,13 +1340,8 @@ async function runPipeline(formData) {
       }
     }
 
-    // ── Advanced settings → env vars for child processes ─────────────────────
     const adv = formData.advancedSettings || {};
-    const captureLimit = adv.asyncCaptureLimit || formData.concurrency;
-    if (captureLimit) shieldEnv.VQA_CAPTURE_CONCURRENCY = String(captureLimit);
-    if (adv.chunkSize) shieldEnv.VQA_CHUNK_SIZE = String(adv.chunkSize);
-    if (adv.maxRetryAttempts)
-      shieldEnv.VQA_MAX_RETRIES = String(adv.maxRetryAttempts);
+    const tune = resolveRunTuning(adv);
     if (adv.gateProbeMs) shieldEnv.VQA_GATE_PROBE_MS = String(adv.gateProbeMs);
     if (adv.gateNavTimeoutMs)
       shieldEnv.VQA_GATE_NAV_TIMEOUT_MS = String(adv.gateNavTimeoutMs);
@@ -1283,599 +1351,331 @@ async function runPipeline(formData) {
       shieldEnv.VQA_LAZYLOAD_TIMEOUT_MS = String(adv.lazyLoadTimeoutMs);
     if (adv.fontTimeoutMs)
       shieldEnv.VQA_FONT_TIMEOUT_MS = String(adv.fontTimeoutMs);
-
-    const checkLinks =
-      formData.action === "links-only" || !!formData.checkLinks;
-    const checkImages = !!formData.checkImages;
-    const runAudit = formData.action === "audit-only" || !!formData.runAudit;
-    const checkConsole = !!formData.checkConsole;
+    if (adv.auditRuns) shieldEnv.QA_AUDIT_RUNS = String(adv.auditRuns);
+    if (adv.auditRetries != null && adv.auditRetries !== "")
+      shieldEnv.QA_AUDIT_RETRIES = String(adv.auditRetries);
 
     const captureReference = async () => {
       const refDir = OUT.referenceDir;
-      if (
-        !process.env.QUALITYLENS_BACKSTOP_CLI &&
-        fs.existsSync(
-          path.join(PROJECT_ROOT, "forks", "backstopjs", "cli", "index.js"),
-        )
-      ) {
-        // Let the fork own the transaction against the real baseline directory.
-        // An outer delete/copy would bypass its version history and rollback.
-        sseSend("log", {
-          line: "[QA] Capturing a transactional, versioned baseline with the native visual engine…",
-        });
-        const { code, lastError } = await runBackstopStage(
-          "reference",
-          shieldEnv,
-          formData.resumeReference === true ? ["-i"] : [],
-        );
-        if (code !== 0)
-          throw new Error(describeFailure("Reference capture", lastError));
-        if (countPngs(refDir) === 0)
-          throw new Error("Reference capture produced no images.");
-        return;
-      }
-      const beforeCount = countPngs(refDir);
-      const freshReference =
-        formData.freshReference === true ||
-        action === "reference-and-test" ||
-        action === "reference";
-      const resumeReference = formData.resumeReference === true;
-
-      if (!freshReference) {
-        clearReadOnlyFlags(refDir);
-        if (!resumeReference) {
-          sseSend("log", {
-            line: `[QA] Capturing reference in place (${beforeCount} existing image(s) preserved; all current URLs are re-captured)...`,
-          });
-          const { code, lastError } = await runBackstopStage(
-            "reference",
-            shieldEnv,
-            ["-i"],
-          );
-          if (code !== 0)
-            throw new Error(describeFailure("Reference capture", lastError));
-          const afterCount = countPngs(refDir);
-          if (afterCount < beforeCount)
-            sseSend("log", {
-              line: `[QA] ⚠ Reference images: ${beforeCount} → ${afterCount} (went down). In-place mode never deletes, so this means BackstopJS could not write some images — check the log above for capture errors.`,
-            });
-          else
-            sseSend("log", {
-              line: `[QA] Reference captured: ${afterCount} image(s) (overwritten in place; none deleted).`,
-            });
-          return;
-        }
-        await captureReferenceResume(refDir, shieldEnv, beforeCount);
-        return;
-      }
-
-      // Fresh rebuild: atomic swap via staging
-      const stageDir = path.join(
-        path.dirname(OUT.referenceDir),
-        ".reference_staging",
+      // The fork owns the transaction against the real baseline directory:
+      // it stages the capture, archives the previous version and rolls back
+      // on failure. An outer delete/copy would bypass all of that.
+      sseSend("log", {
+        line: "[QA] Capturing a versioned baseline (the previous one is archived, and kept if this fails)…",
+      });
+      const { code, lastError } = await runBackstopStage(
+        "reference",
+        shieldEnv,
+        formData.resumeReference === true ? ["-i"] : [],
+        tune,
       );
-      forceRemoveDir(stageDir);
-      fs.mkdirSync(stageDir, { recursive: true });
-
-      const cfgPath = path.join(PROJECT_ROOT, "runtime-backstop.json");
-      const cfg = JSON.parse(fs.readFileSync(cfgPath, "utf8"));
-      const originalRefPath = cfg.paths.bitmaps_reference;
-      cfg.paths.bitmaps_reference = path.relative(PROJECT_ROOT, stageDir);
-      fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2), "utf8");
-
-      let captureOk = false;
-      try {
-        sseSend("log", {
-          line: `[QA] Rebuilding baseline from scratch into a staging folder (current ${beforeCount} image(s) kept safe until this succeeds)...`,
-        });
-        await captureReferenceResume(stageDir, shieldEnv, 0);
-        captureOk = true;
-      } finally {
-        cfg.paths.bitmaps_reference = originalRefPath;
-        fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2), "utf8");
-      }
-
-      const stagedCount = countPngs(stageDir);
-      if (!captureOk || stagedCount === 0) {
-        forceRemoveDir(stageDir);
-        throw new Error(
-          "Reference rebuild produced no images — the previous baseline was left untouched.",
-        );
-      }
-
-      clearReadOnlyFlags(refDir);
-      forceRemoveDir(refDir);
-      const copied = safeCopyDir(stageDir, refDir);
-      forceRemoveDir(stageDir);
+      assertNotCancelled();
+      if (code !== 0)
+        throw new Error(describeFailure("Baseline capture", lastError));
+      if (countPngs(refDir) === 0)
+        throw new Error("Baseline capture produced no images.");
       sseSend("log", {
-        line: `[QA] Baseline rebuilt: ${beforeCount} → ${copied} image(s) (old set replaced only after the new capture succeeded).`,
+        line: `[QA] Baseline saved: ${countPngs(refDir)} image(s).`,
       });
     };
 
-    const performAudit = async () => {
-      writeAuditInput(formData);
-      sseSend("log", {
-        line: "[QA] Running Lighthouse + accessibility audits (a fresh Chrome per page — this can take a minute each)...",
-      });
-      const { code } = await runCli("audit", shieldEnv);
-      const auditReport =
-        OUT.auditReport || path.join(BACKSTOP_DATA, "audit-report.html");
-      if (fs.existsSync(auditReport)) {
-        runState.auditReportPath = auditReport;
-        if (code === 1)
-          sseSend("log", {
-            line: "[QA] Audit complete — accessibility issues were found (see the audit report).",
-          });
-        else sseSend("log", { line: "[QA] Audit complete." });
-        emitReportReady(
-          "audit",
-          runState.auditReportPath,
-          reportNote("audit", OUT),
-        );
-      } else
-        sseSend("log", {
-          line: "[QA] ⚠ Audit produced no report (see the log above for the cause).",
-        });
-    };
-
-    const performLayout = async () => {
-      sseSend("progress", {
-        pct: 98,
-        stage: "layout",
-        label: "Building Mobile Layout & Overlap Report...",
-      });
-      try {
-        const {
-          generateLayoutReport,
-        } = require("../engines/layout/layout-reporter");
-        const dataDir =
-          OUT.layoutDataDir || path.join(OUT.runDir, "layout-data");
-        const reportFile =
-          OUT.layoutReport || path.join(OUT.runDir, "layout-report.html");
-        const ok = generateLayoutReport(dataDir, reportFile);
-        if (ok && fs.existsSync(reportFile)) {
-          runState.layoutReportPath = reportFile;
-          sseSend("log", {
-            line: "[QA] Mobile Layout & Overlap report generated.",
-          });
-          emitReportReady(
-            "layout",
-            runState.layoutReportPath,
-            "Layout Checked",
-          );
-        }
-      } catch (e) {
-        sseSend("log", { line: `[QA] ⚠ Layout report error: ${e.message}` });
+    // A report step never aborts the run: the missing report is reported at
+    // the end together with every other check.
+    const reportStep = async (kind, subcommand, reportPath, messages) => {
+      assertNotCancelled();
+      const { code } = await runCli(subcommand, shieldEnv);
+      assertNotCancelled();
+      if (reportPath && fs.existsSync(reportPath)) {
+        runState[REPORT_KEYS[kind]] = reportPath;
+        sseSend("log", { line: code === 0 ? messages.clean : messages.found });
+        emitReportReady(kind, reportPath, reportNote(kind, OUT));
+      } else {
+        sseSend("log", { line: `[QA] ⚠ ${messages.missing}` });
       }
+      return code;
     };
 
-    const performConsole = async () => {
-      sseSend("log", { line: "[QA] Building console-error report..." });
-      const { code } = await runCli("console", shieldEnv);
-      const consoleReport =
-        OUT.consoleReport || path.join(BACKSTOP_DATA, "console-report.html");
-      const consoleExcel =
-        OUT.consoleExcel || path.join(BACKSTOP_DATA, "console-report.xlsx");
-      if (fs.existsSync(consoleReport)) {
-        runState.consoleReportPath = consoleReport;
-        if (fs.existsSync(consoleExcel))
-          runState.consoleExcelPath = consoleExcel;
-        if (code === 1)
-          sseSend("log", {
-            line: "[QA] Console check complete — errors were found (see the console report / Excel).",
-          });
-        else
-          sseSend("log", {
-            line: "[QA] Console check complete — no console errors.",
-          });
-        emitReportReady(
-          "console",
-          runState.consoleReportPath,
-          reportNote("console", OUT),
-        );
-        emitReportReady(
-          "consoleExcel",
-          runState.consoleExcelPath,
-          reportNote("consoleExcel", OUT),
-        );
-      } else
-        sseSend("log", {
-          line: "[QA] ⚠ Console check produced no report (no data collected on this run).",
-        });
-    };
-
-    if (action !== "audit-only") {
-      sseSend("progress", {
-        pct: 15,
-        stage: "auth",
-        label: "Establishing Login & Access Gate Sessions...",
-      });
+    // ── 1. Sessions ──────────────────────────────────────────────────────────
+    if (action !== "audit-only" || hasLoginGroups(formData)) {
+      stage(5, "auth", "Preparing sign-in sessions…");
       await establishLoginSessions(formData);
+      assertNotCancelled();
     }
 
-    if (action === "links-only") {
-      forceRemoveDir(OUT.linkscanDir);
-      forceRemoveDir(OUT.linkDataDir);
-      if (checkConsole) forceRemoveDir(OUT.consoleDataDir);
-      if (checkImages) forceRemoveDir(OUT.imageDataDir);
-      sseSend("progress", {
-        pct: 30,
-        stage: "links-capture",
-        label: "Collecting Links (capture pass)...",
-      });
-      await runBackstopStage("reference", shieldEnv);
-      sseSend("progress", {
-        pct: 60,
-        stage: "links",
-        label: "Validating Links...",
-      });
-      await runCli("links", shieldEnv);
-      runState.linkReportPath = OUT.linkReport;
-      emitReportReady("link", runState.linkReportPath, reportNote("link", OUT));
-      if (checkConsole) await performConsole();
-      if (checkImages) {
-        sseSend("progress", {
-          pct: 85,
-          stage: "images",
-          label: "Building image report...",
-        });
-        await runCli("images", shieldEnv);
-        runState.imageReportPath = OUT.imageReport;
-        emitReportReady(
-          "image",
-          runState.imageReportPath,
-          reportNote("image", OUT),
-        );
-      }
-      forceRemoveDir(OUT.linkscanDir);
-    } else if (action === "audit-only") {
-      sseSend("progress", {
-        pct: 50,
-        stage: "audit",
-        label: "Running Lighthouse Audits...",
-      });
-      await performAudit();
-    } else if (action === "reference") {
-      sseSend("progress", {
-        pct: 50,
-        stage: "reference",
-        label: "Capturing Baseline Golden Reference...",
-      });
+    // ── 2. Visual ────────────────────────────────────────────────────────────
+    if (action === "reference") {
+      stage(20, "visual", "Capturing the baseline screenshots…");
       await captureReference();
-    } else if (action === "test" || action === "reference-and-test") {
-      const checkVisual = formData.checkVisual !== false;
-      // A saved baseline must survive ordinary test runs. Only an explicit
-      // reference capture or a live cross-environment comparison replaces it.
+    } else if (checks.visual) {
       const referenceConfig = readJsonSafe(
         path.join(PROJECT_ROOT, "runtime-backstop.json"),
       );
+      const crossEnv = formData.compareMode === "cross-env";
       const hasReference = countPngs(OUT.referenceDir) > 0;
-      const completeReference = generated.scenarios.every((s) =>
-        scenarioFullyCaptured(referenceConfig, s, OUT.referenceDir),
-      );
-      if (
-        checkVisual &&
-        formData.compareMode !== "cross-env" &&
+      const completeReference =
         hasReference &&
-        !completeReference
-      ) {
-        throw new Error(
-          "The saved baseline does not cover these URLs and screen sizes. Use Capture Reference to intentionally update it, or restore the previous selection.",
+        generated.scenarios.every((s) =>
+          scenarioFullyCaptured(referenceConfig, s, OUT.referenceDir),
         );
-      }
-      const needsReference =
-        formData.compareMode === "cross-env" || !hasReference;
-      if (action === "reference-and-test" && checkVisual && needsReference) {
-        sseSend("progress", {
-          pct: 25,
-          stage: "reference",
-          label: "Capturing Baseline Reference...",
-        });
+      // A saved baseline must survive ordinary runs. Only an explicit baseline
+      // capture, or a site-to-site comparison, replaces it.
+      if (!crossEnv && hasReference && !completeReference)
+        throw new Error(
+          "The saved baseline does not cover these pages and screen sizes. Use “Replace saved screenshots” to update it on purpose, or restore the previous selection.",
+        );
+      if (!crossEnv && !hasReference && action === "test")
+        throw new Error(
+          "There is no saved baseline for this website yet. Choose “Compare — create baseline only if missing”, or capture a baseline first.",
+        );
+      if (crossEnv || !hasReference) {
+        stage(15, "visual", crossEnv ? "Capturing the source website…" : "Capturing the first baseline…");
         await captureReference();
+        assertNotCancelled();
       }
-      if (checkLinks) forceRemoveDir(OUT.linkDataDir);
-      if (checkConsole) forceRemoveDir(OUT.consoleDataDir);
-      if (checkImages) forceRemoveDir(OUT.imageDataDir);
+      stage(35, "visual", "Capturing and comparing screenshots…");
+      await captureTestChunked(shieldEnv, OUT.testDir, OUT.runId, tune);
+      assertNotCancelled();
+      runState.reportPath = path.join(OUT.htmlReportDir, "index.html");
+      emitReportReady("qa", runState.reportPath, reportNote("qa", OUT));
+    }
 
-      if (checkVisual) {
-        sseSend("progress", {
-          pct: 55,
-          stage: "visual",
-          label: "Capturing and Comparing Visual Diffs...",
-        });
-        await captureTestChunked(shieldEnv, OUT.testDir, OUT.runId);
-        runState.reportPath = path.join(OUT.htmlReportDir, "index.html");
-        emitReportReady("qa", runState.reportPath, reportNote("qa", OUT));
-      } else if (
-        checkLinks ||
-        checkImages ||
-        checkConsole ||
-        formData.checkLayout !== false
-      ) {
-        sseSend("progress", {
-          pct: 50,
-          stage: "collectors",
-          label: "Capturing pages for collectors...",
-        });
-        await captureTestChunked(shieldEnv, OUT.testDir, OUT.runId);
-      } else {
+    // ── 3. Scan runner: one visit per page × screen for every other check ───
+    if (scanChecks.length) {
+      assertNotCancelled();
+      stage(55, "scan", `Scanning pages for ${scanChecks.join(", ")}…`);
+      sseSend("log", {
+        line: `[QA] Scanning ${(scan.pages || []).length * (scan.viewports || []).length} page × screen combination(s) in a real browser…`,
+      });
+      const { code, lastError } = await runCli("scan", shieldEnv);
+      assertNotCancelled();
+      if (code !== 0)
         sseSend("log", {
-          line: "[QA] Visual diff comparison skipped by user request.",
+          line: `[QA] ⚠ The page scan did not complete cleanly${lastError ? ` (${lastError.slice(0, 160)})` : ""}. Reports cover the pages that were scanned.`,
         });
-      }
 
-      if (checkLinks) {
-        sseSend("progress", {
-          pct: 75,
-          stage: "links",
-          label: "Validating Links...",
+      if (checks.health) {
+        stage(68, "health", "Grading page health…");
+        await reportStep("health", "health", OUT.healthReport, {
+          clean: "[QA] Health check complete — every page loaded.",
+          found: "[QA] Health check complete — some pages are down (see the health report).",
+          missing: "The health check produced no report.",
         });
-        await runCli("links", shieldEnv);
-        runState.linkReportPath = OUT.linkReport;
-        emitReportReady(
-          "link",
-          runState.linkReportPath,
-          reportNote("link", OUT),
-        );
       }
-      if (checkConsole) {
-        sseSend("progress", {
-          pct: 85,
-          stage: "console",
-          label: "Checking Console Errors...",
+      if (checks.links) {
+        stage(72, "links", "Validating links…");
+        await reportStep("link", "links", OUT.linkReport, {
+          clean: "[QA] Link check complete — no broken links or environment leaks.",
+          found: "[QA] Link check complete — problems were found (see the link report).",
+          missing: "The link check produced no report (no links were collected).",
         });
-        await performConsole();
       }
-      if (runAudit) {
-        sseSend("progress", {
-          pct: 90,
-          stage: "audit",
-          label: "Running Lighthouse Audit...",
+      if (checks.images) {
+        stage(80, "images", "Verifying images…");
+        await reportStep("image", "images", OUT.imageReport, {
+          clean: "[QA] Image check complete — every image loads.",
+          found: "[QA] Image check complete — broken images were found (see the image report).",
+          missing: "The image check produced no report.",
         });
-        await performAudit();
       }
-      if (checkImages) {
-        sseSend("progress", {
-          pct: 95,
-          stage: "images",
-          label: "Building Image Checker Report...",
+      if (checks.console) {
+        stage(85, "console", "Collecting browser errors…");
+        await reportStep("console", "console", OUT.consoleReport, {
+          clean: "[QA] Browser error check complete — no blocking errors.",
+          found: "[QA] Browser error check complete — errors were found (see the report).",
+          missing: "The browser error check produced no report.",
         });
-        await runCli("images", shieldEnv);
-        runState.imageReportPath = OUT.imageReport;
-        emitReportReady(
-          "image",
-          runState.imageReportPath,
-          reportNote("image", OUT),
-        );
+        if (OUT.consoleExcel && fs.existsSync(OUT.consoleExcel)) {
+          runState.consoleExcelPath = OUT.consoleExcel;
+          emitReportReady("consoleExcel", OUT.consoleExcel, "");
+        }
       }
-      if (formData.checkLayout !== false) {
-        await performLayout();
+      if (checks.layout) {
+        stage(88, "layout", "Building the layout report…");
+        await reportStep("layout", "layout", OUT.layoutReport, {
+          clean: "[QA] Layout check complete.",
+          found: "[QA] Layout check complete.",
+          missing: "The layout check produced no report.",
+        });
       }
     }
 
-    if (runState.cancelRequested) {
-      runState.state = "idle";
-      sseSend("stopped", { message: "Run stopped." });
-      logger.warn("Pipeline stopped by user.");
-      return;
+    // ── 4. Lighthouse ────────────────────────────────────────────────────────
+    if (checks.audit) {
+      assertNotCancelled();
+      stage(90, "audit", "Running Lighthouse…");
+      sseSend("log", {
+        line: "[QA] Running Lighthouse (a fresh browser per page — about a minute each)…",
+      });
+      await reportStep("audit", "audit", OUT.auditReport, {
+        clean: "[QA] Audit complete.",
+        found: "[QA] Audit complete — issues were found (see the audit report).",
+        missing: "The audit produced no report (see the log above for the cause).",
+      });
     }
-    if (action !== "reference") {
-      const requiredReports = [
-        [checkLinks, "linkReportPath", "Links"],
-        [checkImages, "imageReportPath", "Images"],
-        [checkConsole, "consoleReportPath", "Browser errors"],
-        [runAudit, "auditReportPath", "Lighthouse"],
-        [
-          formData.checkLayout === true &&
-            ["test", "reference-and-test"].includes(action),
-          "layoutReportPath",
-          "Layout",
-        ],
-        [
-          formData.checkVisual === true &&
-            ["test", "reference-and-test"].includes(action),
-          "reportPath",
-          "Visual comparison",
-        ],
-      ];
-      const missing = requiredReports
-        .filter(
-          ([selected, key]) =>
-            selected && (!runState[key] || !fs.existsSync(runState[key])),
-        )
-        .map(([, , name]) => name);
-      if (missing.length)
-        throw new Error(
-          `These checks did not produce a report: ${missing.join(", ")}. See Activity for the execution error.`,
-        );
-    }
-    runState.state = "done";
 
-    const qaExists =
-      !!runState.reportPath && fs.existsSync(runState.reportPath);
-    const linkExists =
-      !!runState.linkReportPath && fs.existsSync(runState.linkReportPath);
-    const imageExists =
-      !!runState.imageReportPath && fs.existsSync(runState.imageReportPath);
-    const auditExists =
-      !!runState.auditReportPath && fs.existsSync(runState.auditReportPath);
-    const consoleExists =
-      !!runState.consoleReportPath && fs.existsSync(runState.consoleReportPath);
-    const consoleExcelExists =
-      !!runState.consoleExcelPath && fs.existsSync(runState.consoleExcelPath);
+    assertNotCancelled();
 
-    const visualResults = readJsonSafe(
-      path.join(OUT.testDir, OUT.runId, "report.json"),
-    );
-    const linksSummary =
-      (readJsonSafe(path.join(OUT.runDir, "link-results.json")) || {})
-        .summary || {};
-    const imageSummary =
-      (readJsonSafe(path.join(OUT.runDir, "image-results.json")) || {})
-        .summary || {};
-    const consoleSummary =
-      readJsonSafe(path.join(OUT.runDir, "console-results.json")) || {};
-    const auditResults =
-      readJsonSafe(path.join(OUT.runDir, "audit-results.json")) || [];
-    const layoutDataDir = path.join(OUT.runDir, "layout-data");
-    const layoutIssues = fs.existsSync(layoutDataDir)
-      ? fs
-          .readdirSync(layoutDataDir)
-          .filter((file) => file.endsWith(".json"))
-          .reduce(
-            (total, file) =>
-              total +
-              ((
-                (readJsonSafe(path.join(layoutDataDir, file)) || {}).summary ||
-                {}
-              ).totalIssues || 0),
-            0,
-          )
-      : 0;
-    const findings = {
-      visual: qaExists
-        ? (visualResults?.tests || []).filter((test) => test.status === "fail")
-            .length
-        : 0,
-      links: (linksSummary.broken || 0) + (linksSummary["env-leak"] || 0),
-      images: imageSummary.broken || 0,
-      console: consoleSummary.totalErrors || 0,
-      layout: layoutIssues,
-      audit: Array.isArray(auditResults)
-        ? auditResults.reduce(
-            (total, result) =>
-              total +
-              Object.values(result.failingIssues || {}).reduce(
-                (n, issues) => n + issues.length,
-                0,
-              ),
-            0,
-          )
-        : 0,
-    };
-    const hasFindings = Object.values(findings).some((count) => count > 0);
-    runState.findings = findings;
-    runState.state = hasFindings ? "issues" : "success";
+    // ── 5. Every selected check must have produced a report ─────────────────
+    const required = [
+      [checks.visual && action !== "reference", "reportPath", "Visual comparison"],
+      [checks.links, "linkReportPath", "Links"],
+      [checks.images, "imageReportPath", "Images"],
+      [checks.console, "consoleReportPath", "Browser errors"],
+      [checks.layout, "layoutReportPath", "Layout"],
+      [checks.health, "healthReportPath", "Health"],
+      [checks.audit, "auditReportPath", "Lighthouse"],
+    ];
+    const missing = required
+      .filter(
+        ([selected, key]) =>
+          selected && (!runState[key] || !fs.existsSync(runState[key])),
+      )
+      .map(([, , name]) => name);
+    if (missing.length)
+      throw new Error(
+        `These checks did not produce a report: ${missing.join(", ")}. Open Activity for the cause.`,
+      );
+  } catch (err) {
+    failure = err;
+  }
 
-    try {
-      if (OUT.runDir) {
-        const rj = readJsonSafe(
-          path.join(OUT.testDir, OUT.runId, "report.json"),
-        );
-        const tests = rj && Array.isArray(rj.tests) ? rj.tests : null;
-        const summary = {
-          slug: OUT.slug,
-          runId: OUT.runId,
-          action,
-          siteName: formData.siteName || "",
-          startedAt: new Date(runStartedAt).toISOString(),
-          finishedAt: new Date().toISOString(),
-          durationMs: Date.now() - runStartedAt,
-          outcome: hasFindings ? "issues-found" : "completed",
-          findings,
-          reports: {
-            comparison: qaExists ? toServeUrl(runState.reportPath) : null,
-            link: linkExists ? toServeUrl(runState.linkReportPath) : null,
-            image: imageExists ? toServeUrl(runState.imageReportPath) : null,
-            audit: auditExists ? toServeUrl(runState.auditReportPath) : null,
-            console: consoleExists
-              ? toServeUrl(runState.consoleReportPath)
-              : null,
-            consoleExcel: consoleExcelExists
-              ? toServeUrl(runState.consoleExcelPath)
-              : null,
-            layout: runState.layoutReportPath
-              ? toServeUrl(runState.layoutReportPath)
-              : null,
+  // ── Outcome, summary and history: written for every run, failed or not ────
+  const cancelled = runState.cancelRequested || (failure && failure.cancelled);
+  const findings = OUT ? collectFindings(OUT) : {};
+  const hasFindings = Object.values(findings).some((count) => count > 0);
+  runState.findings = findings;
+  const outcome = cancelled
+    ? "stopped"
+    : failure
+      ? "failed"
+      : hasFindings
+        ? "issues-found"
+        : "completed";
+
+  try {
+    if (OUT && OUT.runDir && fs.existsSync(OUT.runDir)) {
+      const reports = currentReportUrls();
+      fs.writeFileSync(
+        path.join(OUT.runDir, "run-summary.json"),
+        JSON.stringify(
+          {
+            slug: OUT.slug,
+            runId: OUT.runId,
+            action,
+            siteName: formData.siteName || "",
+            startedAt: new Date(runStartedAt).toISOString(),
+            finishedAt: new Date().toISOString(),
+            durationMs: Date.now() - runStartedAt,
+            outcome,
+            error: failure && !cancelled ? failure.message : null,
+            checks,
+            findings,
+            reports: {
+              comparison: reports.qa || null,
+              link: reports.link || null,
+              image: reports.image || null,
+              console: reports.console || null,
+              consoleExcel: reports.consoleExcel || null,
+              layout: reports.layout || null,
+              health: reports.health || null,
+              audit: reports.audit || null,
+            },
           },
-          visual: tests
-            ? {
-                total: tests.length,
-                failed: tests.filter((t) => t.status === "fail").length,
-                passed: tests.filter((t) => t.status === "pass").length,
-              }
-            : null,
-          links:
-            (readJsonSafe(path.join(OUT.runDir, "link-results.json")) || {})
-              .summary || null,
-          console: (() => {
-            const j = readJsonSafe(
-              path.join(OUT.runDir, "console-results.json"),
-            );
-            return j
-              ? {
-                  totalErrors: j.totalErrors || 0,
-                  pagesWithErrors: j.pagesWithErrors || 0,
-                }
-              : null;
-          })(),
-          audit:
-            (readJsonSafe(path.join(OUT.runDir, "audit-results.json")) || {})
-              .summary || null,
-        };
-        fs.writeFileSync(
-          path.join(OUT.runDir, "run-summary.json"),
-          JSON.stringify(summary, null, 2),
-          "utf8",
-        );
-        sseSend("log", {
-          line: "[QA] run-summary.json written (machine-readable summary of this run).",
-        });
-      }
-    } catch (_) {}
+          null,
+          2,
+        ),
+        "utf8",
+      );
+    }
+  } catch (_) {}
 
+  if (cancelled) {
+    runState.state = "idle";
+    sseSend("stopped", { message: "Run stopped. Reports finished before the stop are kept.", reports: currentReportUrls() });
+    logger.warn("Pipeline stopped by user.");
+  } else if (failure) {
+    runState.state = "error";
+    runState.error = failure.message;
+    sseSend("error", { message: failure.message, reports: currentReportUrls() });
+    logger.error(`Pipeline failed: ${failure.message}`);
+  } else {
+    runState.state = hasFindings ? "issues" : "success";
+    const reports = currentReportUrls();
     sseSend("complete", {
       action,
       findings,
       hasFindings,
-      layoutReportUrl: runState.layoutReportPath
-        ? toServeUrl(runState.layoutReportPath)
-        : null,
-      reportUrl: qaExists ? toServeUrl(runState.reportPath) : null,
-      linkReportUrl: linkExists ? toServeUrl(runState.linkReportPath) : null,
-      imageReportUrl: imageExists ? toServeUrl(runState.imageReportPath) : null,
-      auditReportUrl: auditExists ? toServeUrl(runState.auditReportPath) : null,
-      consoleReportUrl: consoleExists
-        ? toServeUrl(runState.consoleReportPath)
-        : null,
-      consoleExcelUrl: consoleExcelExists
-        ? toServeUrl(runState.consoleExcelPath)
-        : null,
-      reportOpen: qaExists ? "/open-report" : null,
-      linkReportOpen: linkExists ? "/open-link-report" : null,
-      imageReportOpen: imageExists ? "/open-image-report" : null,
-      auditReportOpen: auditExists ? "/open-audit-report" : null,
-      consoleReportOpen: consoleExists ? "/open-console-report" : null,
-      notes: {
-        qa: reportNote("qa", OUT),
-        link: reportNote("link", OUT),
-        image: reportNote("image", OUT),
-        audit: reportNote("audit", OUT),
-        console: reportNote("console", OUT),
-        consoleExcel: reportNote("consoleExcel", OUT),
-      },
+      reports,
+      reportUrl: reports.qa || null,
+      linkReportUrl: reports.link || null,
+      imageReportUrl: reports.image || null,
+      auditReportUrl: reports.audit || null,
+      consoleReportUrl: reports.console || null,
+      consoleExcelUrl: reports.consoleExcel || null,
+      layoutReportUrl: reports.layout || null,
+      healthReportUrl: reports.health || null,
     });
-
-    pruneOldRuns(OUT.configDir || null, keepRuns());
+    if (OUT) pruneOldRuns(OUT.configDir || null, keepRuns());
     logger.success("Pipeline complete.");
-  } catch (err) {
-    if (runState.cancelRequested) {
-      runState.state = "idle";
-      sseSend("stopped", { message: "Run stopped." });
-      logger.warn("Pipeline stopped by user.");
-    } else {
-      runState.state = "error";
-      runState.error = err.message;
-      sseSend("error", { message: err.message });
-      logger.error(`Pipeline failed: ${err.message}`);
-    }
-  } finally {
-    if (currentLogPath)
-      sseSend("log", {
-        line: `[QA] Full log saved to ${path.relative(PROJECT_ROOT, currentLogPath)}`,
-      });
-    endRunLog();
   }
+
+  if (currentLogPath)
+    sseSend("log", {
+      line: `[QA] Full log saved to ${path.relative(PROJECT_ROOT, currentLogPath)}`,
+    });
+  endRunLog();
+}
+
+/** Finding counts per engine, read from each engine's own results file. */
+function collectFindings(OUT) {
+  const read = (name) => readJsonSafe(path.join(OUT.runDir || "", name)) || {};
+  const visual = readJsonSafe(
+    path.join(OUT.testDir || "", OUT.runId, "report.json"),
+  );
+  const links = read("link-results.json").summary || {};
+  const images = read("image-results.json").summary || {};
+  const consoleResults = read("console-results.json");
+  const health = read("health-results.json").summary || {};
+  const audit = read("audit-results.json").summary || {};
+  let layout = 0;
+  const layoutDir = path.join(OUT.runDir || "", "layout-data");
+  if (fs.existsSync(layoutDir))
+    for (const file of fs.readdirSync(layoutDir).filter((f) => f.endsWith(".json")))
+      layout += ((readJsonSafe(path.join(layoutDir, file)) || {}).summary || {}).totalIssues || 0;
+  return {
+    visual:
+      runState.reportPath && visual && Array.isArray(visual.tests)
+        ? visual.tests.filter((t) => t.status === "fail").length
+        : 0,
+    links: (links.broken || 0) + (links["env-leak"] || 0),
+    images: images.broken || 0,
+    console: consoleResults.totalErrors || 0,
+    layout,
+    health: (health.down || 0) + (health["needs-review"] || 0),
+    audit: (audit.accessibilityIssues || 0) + (audit.failedPages || 0),
+  };
+}
+
+function hasLoginGroups(formData) {
+  return (
+    Array.isArray(formData.siteGroups) &&
+    formData.siteGroups.some((g) => g && g.login && g.login.enabled)
+  );
+}
+
+/** Per-run tuning. Read for every run, so dashboard settings take effect. */
+function resolveRunTuning(adv = {}) {
+  const pick = (value, env, fallback, min, max) => {
+    for (const candidate of [value, process.env[env]]) {
+      const n = parseInt(candidate, 10);
+      if (Number.isFinite(n) && n >= min) return Math.min(n, max);
+    }
+    return fallback;
+  };
+  return {
+    chunkSize: pick(adv.chunkSize, "VQA_CHUNK_SIZE", 20, 1, 200),
+    maxRetries: pick(adv.maxRetryAttempts, "VQA_MAX_RETRIES", 4, 0, 10),
+  };
 }
 
 function ensureSavedConfigsDir() {
@@ -2113,138 +1913,13 @@ async function handleRequest(req, res) {
     return;
   }
 
-  async function fetchSitemap(inputUrl, opts = {}) {
-    if (!inputUrl) throw new Error("URL parameter is required.");
-    let targetUrl = inputUrl.trim();
-    if (!/^https?:\/\//i.test(targetUrl)) targetUrl = "https://" + targetUrl;
-
-    let parsedOrigin = "";
-    try {
-      parsedOrigin = new URL(targetUrl).origin;
-    } catch (e) {
-      throw new Error("Invalid URL provided.");
-    }
-
-    const urlsFound = new Set();
-    urlsFound.add(targetUrl);
-
-    const fetchText = async (url, timeoutMs = 8000) => {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
-      try {
-        const headers = {
-          "User-Agent":
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) QualityLens/1.0",
-        };
-        if (opts.auth && opts.auth.username) {
-          const creds = `${opts.auth.username}:${opts.auth.password || ""}`;
-          headers["Authorization"] =
-            `Basic ${Buffer.from(creds).toString("base64")}`;
-        }
-        const res = await fetch(url, { signal: controller.signal, headers });
-        if (res.ok) return await res.text();
-        return null;
-      } catch (_) {
-        return null;
-      } finally {
-        clearTimeout(timer);
-      }
-    };
-
-    const extractLocsFromXml = (xmlText) => {
-      const locs = [];
-      const re = /<loc>\s*(https?:\/\/[^<]+)\s*<\/loc>/gi;
-      let m;
-      while ((m = re.exec(xmlText)) !== null) {
-        const u = m[1].trim();
-        if (u) locs.push(u);
-      }
-      return locs;
-    };
-
-    // 1. Check Robots.txt for Sitemap directives
-    const robotsText = await fetchText(`${parsedOrigin}/robots.txt`);
-    const sitemapCandidates = [];
-    if (robotsText) {
-      const re = /^Sitemap:\s*(https?:\/\/\S+)/gim;
-      let m;
-      while ((m = re.exec(robotsText)) !== null) {
-        sitemapCandidates.push(m[1].trim());
-      }
-    }
-
-    // Common sitemap locations
-    if (!sitemapCandidates.length) {
-      sitemapCandidates.push(
-        targetUrl.endsWith(".xml") ? targetUrl : `${parsedOrigin}/sitemap.xml`,
-        `${parsedOrigin}/sitemap_index.xml`,
-        `${parsedOrigin}/sitemap-index.xml`,
-      );
-    } else if (targetUrl.endsWith(".xml")) {
-      sitemapCandidates.unshift(targetUrl);
-    }
-
-    // Process sitemaps (including index sitemaps)
-    const processed = new Set();
-    for (const smUrl of sitemapCandidates) {
-      if (processed.has(smUrl)) continue;
-      processed.add(smUrl);
-      const xml = await fetchText(smUrl);
-      if (xml) {
-        const locs = extractLocsFromXml(xml);
-        for (const loc of locs) {
-          if (/\.xml(\?|$)/i.test(loc) && !processed.has(loc)) {
-            processed.add(loc);
-            const subXml = await fetchText(loc);
-            if (subXml)
-              extractLocsFromXml(subXml).forEach((l) => urlsFound.add(l));
-          } else {
-            urlsFound.add(loc);
-          }
-        }
-      }
-    }
-
-    // 2. Fallback / Hybrid Homepage DOM Link Extraction (<a href="...">)
-    const pageHtml = await fetchText(targetUrl);
-    if (pageHtml) {
-      const hrefRe = /href=["']([^"']+)["']/gi;
-      let m;
-      while ((m = hrefRe.exec(pageHtml)) !== null) {
-        const href = m[1].trim();
-        if (
-          !href ||
-          href.startsWith("#") ||
-          href.startsWith("javascript:") ||
-          href.startsWith("mailto:") ||
-          href.startsWith("tel:")
-        )
-          continue;
-        try {
-          const absUrl = new URL(href, targetUrl);
-          if (absUrl.origin === parsedOrigin) {
-            absUrl.hash = "";
-            urlsFound.add(absUrl.href);
-          }
-        } catch (_) {}
-      }
-    }
-
-    const resultList = Array.from(urlsFound);
-    return {
-      ok: true,
-      urls: resultList,
-      count: resultList.length,
-      source: "sitemap+homepage",
-    };
-  }
-
   if (req.method === "POST" && pathname === "/api/fetch-sitemap") {
     const body = await readBody(req);
     const auth = body.auth && body.auth.username ? body.auth : null;
     try {
       const result = await fetchSitemap(body.url || "", {
         auth,
+        timeoutMs: 20000,
         excludeExtensions: Array.isArray(body.excludeExtensions)
           ? body.excludeExtensions
           : undefined,
@@ -2286,23 +1961,12 @@ async function handleRequest(req, res) {
   }
 
   if (req.method === "GET" && pathname === "/api/status") {
-    const reports = {};
-    for (const [kind, key] of Object.entries({
-      qa: "reportPath",
-      link: "linkReportPath",
-      image: "imageReportPath",
-      console: "consoleReportPath",
-      layout: "layoutReportPath",
-      audit: "auditReportPath",
-    })) {
-      if (runState[key] && fs.existsSync(runState[key]))
-        reports[kind] = toServeUrl(runState[key]);
-    }
     sendJson(res, 200, {
       state: runState.state,
+      stage: runState.stage || "",
       error: runState.error,
       findings: runState.findings || {},
-      reports,
+      reports: currentReportUrls(),
     });
     return;
   }
@@ -2328,6 +1992,10 @@ async function handleRequest(req, res) {
               runId: summary.runId,
               finishedAt: summary.finishedAt,
               outcome: summary.outcome,
+              action: summary.action,
+              error: summary.error || null,
+              findings: summary.findings || {},
+              durationMs: summary.durationMs || 0,
               reports: summary.reports,
             });
         }
@@ -2384,6 +2052,7 @@ async function handleRequest(req, res) {
         "reference-and-test",
         "links-only",
         "audit-only",
+        "health-only",
       ].includes(formData.action)
     ) {
       sendJson(res, 400, { error: "Choose a supported check action." });
@@ -2391,13 +2060,14 @@ async function handleRequest(req, res) {
     }
     if (
       formData.action !== "reference" &&
-      !["links-only", "audit-only"].includes(formData.action) &&
+      !["links-only", "audit-only", "health-only"].includes(formData.action) &&
       ![
         "checkVisual",
         "checkLinks",
         "checkImages",
         "checkConsole",
         "checkLayout",
+        "checkHealth",
         "runAudit",
       ].some((key) => formData[key] === true)
     ) {
@@ -2432,6 +2102,7 @@ async function handleRequest(req, res) {
     auditReportPath: path.join(BACKSTOP_DATA, "audit-report.html"),
     consoleReportPath: path.join(BACKSTOP_DATA, "console-report.html"),
     layoutReportPath: path.join(BACKSTOP_DATA, "layout-report.html"),
+    healthReportPath: path.join(BACKSTOP_DATA, "health-report.html"),
   };
 
   for (const [ep, key] of [
@@ -2441,6 +2112,7 @@ async function handleRequest(req, res) {
     ["/open-audit-report", "auditReportPath"],
     ["/open-console-report", "consoleReportPath"],
     ["/open-layout-report", "layoutReportPath"],
+    ["/open-health-report", "healthReportPath"],
   ]) {
     if (req.method === "GET" && pathname === ep) {
       let report = runState[key];

@@ -669,6 +669,14 @@
                 <div class="option-desc">DOM collisions, truncation & touch size</div>
               </div>
             </label>
+
+            <label class="option-tile">
+              <input type="checkbox" id="checkHealth" />
+              <div>
+                <div class="option-title">Health check</div>
+                <div class="option-desc">Does each page load, with a heading and content?</div>
+              </div>
+            </label>
           </div>
         </div>
       </div>
@@ -740,18 +748,20 @@
           <div class="card-title">Access Gate & Authentication</div>
         </div>
 
+        <p style="font-size:12.5px;color:var(--text-muted);margin:0 0 14px;">Each website below gets its own entry steps. They run once per site before every check — visual capture, scans and Lighthouse use the same steps.</p>
         <div id="siteGroupsContainer">
           <!-- Dynamically populated site groups -->
         </div>
+        <p id="siteGroupsEmpty" style="font-size:12.5px;color:var(--text-muted);">Add a website URL to configure its cookie banner, access gate or sign-in.</p>
 
         <div class="grid-2" style="margin-top:16px;">
           <div class="form-group">
-            <div class="form-label">Cookie Consent Accept Selectors</div>
+            <div class="form-label">Fallback cookie accept selectors (sites without their own steps)</div>
             <textarea id="cookieSelectorInput" class="input-text" rows="2">#onetrust-accept-btn-handler&#10;button.save-preference-btn-handler.onetrust-close-btn-handler</textarea>
           </div>
 
           <div class="form-group">
-            <div class="form-label">Access Gate Confirmation Selectors</div>
+            <div class="form-label">Fallback access gate selector (Confirmation Gate profile)</div>
             <textarea id="gateConfirmSelectorInput" class="input-text" rows="2">button.ui-button.ui-corner-all.ui-widget</textarea>
           </div>
         </div>
@@ -787,7 +797,25 @@
 
           <div class="form-group">
             <div class="form-label">Stabilization Delay (ms)</div>
-            <input type="number" id="delayInput" class="input-text" value="1500" step="250" />
+            <input type="number" id="delayInput" class="input-text" value="" min="0" step="250" placeholder="Profile default" />
+            <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">Wait before preparing each page. Leave empty for the site profile's value; 0 is allowed and required for gates that redirect.</div>
+          </div>
+
+          <div class="form-group">
+            <div class="form-label">Lighthouse device</div>
+            <select id="auditFormFactorSelect" class="input-select">
+              <option value="desktop">Desktop</option>
+              <option value="mobile">Mobile (throttled)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <div class="form-label">Lighthouse runs per page</div>
+            <select id="auditRunsSelect" class="input-select">
+              <option value="1">1 (fastest)</option>
+              <option value="3">3 — report the median</option>
+              <option value="5">5 — report the median</option>
+            </select>
           </div>
         </div>
       </div>
@@ -798,7 +826,7 @@
           <div>
             <div class="card-title">Device Viewport Presets & Network Simulation</div>
             <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
-              Captures device-sized viewports in Chromium. These presets do not test physical hardware or iOS Safari. Network profiles currently add request delay after page loading; bandwidth is not shaped.
+              Captures device-sized viewports in Chromium. These presets do not test physical hardware or iOS Safari. Network profiles shape latency and bandwidth for the whole page load.
             </div>
           </div>
         </div>
@@ -821,10 +849,10 @@
           <div class="form-label">Network Speed Profile (Throttling)</div>
           <select id="networkProfileSelect" class="input-select">
             <option value="none">⚡ Native Network Speed (No Throttling)</option>
-            <option value="4g">50 ms request delay (after initial load)</option>
-            <option value="fast-3g">150 ms request delay (after initial load)</option>
-            <option value="slow-3g">400 ms request delay (after initial load)</option>
-            <option value="offline">Block requests after initial load</option>
+            <option value="4g">4G (4 Mbps, 50 ms latency)</option>
+            <option value="fast-3g">Fast 3G (1.5 Mbps, 150 ms latency)</option>
+            <option value="slow-3g">Slow 3G (400 Kbps, 400 ms latency)</option>
+            <option value="offline">Offline</option>
           </select>
         </div>
 
@@ -910,6 +938,11 @@
           <div style="font-size:11.5px;font-weight:700;color:#fff;margin:2px 0;">Layout & Overlap</div>
           <div class="status-pill status-idle" id="hudStatusLayout" style="font-size:9.5px;padding:2px 6px;">WAITING</div>
         </div>
+        <div class="hud-engine-tile" id="hudTileHealth" style="background:var(--input-bg);padding:10px;border-radius:6px;border:1px solid var(--panel-border);text-align:center;">
+          <div style="font-size:18px;">🩺</div>
+          <div style="font-size:11.5px;font-weight:700;color:#fff;margin:2px 0;">Health</div>
+          <div class="status-pill status-idle" id="hudStatusHealth" style="font-size:9.5px;padding:2px 6px;">WAITING</div>
+        </div>
       </div>
     </div>
 
@@ -946,6 +979,8 @@
         <button id="viewLayoutReportBtn" type="button" class="btn btn-secondary hidden" style="padding:14px;">View Layout & Overlap Report</button>
         <button id="viewAuditReportBtn" type="button" class="btn btn-secondary hidden" style="padding:14px;">View Lighthouse Audit Report</button>
         <button id="viewConsoleReportBtn" type="button" class="btn btn-secondary hidden" style="padding:14px;">View Console Log Report</button>
+        <button id="viewHealthReportBtn" type="button" class="btn btn-secondary hidden" style="padding:14px;">View Health Report</button>
+        <button id="downloadConsoleExcelBtn" type="button" class="btn btn-secondary hidden" style="padding:14px;">Download browser errors (Excel)</button>
       </div>
     </div>
   </div>
@@ -1034,6 +1069,10 @@
   let CATALOG = { sites: {}, index: [] };
   let loadedConfigSlug = '';
   const siteState = {};
+  // Sign-in credentials live in memory only: never in a saved setup or draft.
+  const loginCreds = {};
+  let GATE_COMPONENTS = [];
+  const reportUrls = {};
 
   // Navigation Tabs
   document.querySelectorAll('.tab-item').forEach(tab => {
@@ -1135,6 +1174,7 @@
   // Metadata Init
   async function init() {
     try { CATALOG = await fetch('/api/catalog').then(r => r.json()); } catch (_) {}
+    try { GATE_COMPONENTS = await fetch('/api/gate-components').then(r => r.json()); } catch (_) {}
     updateSiteGroups();
     checkBaselineStatus();
     loadSavedConfigs();
@@ -1158,37 +1198,172 @@
     } catch (_) {}
   }
 
+  const VALUE_COMPONENTS = () => GATE_COMPONENTS.filter(c => c.type === 'select' || c.type === 'text').map(c => c.key);
+
+  // Start a site from the catalog when it is known, otherwise from the most
+  // common case: an optional cookie banner.
+  function defaultSiteState(group, host) {
+    const cat = CATALOG.sites ? CATALOG.sites[host.replace(/^www\./i, '').toLowerCase()] : null;
+    const state = { key: group.key, name: group.suggestedName || host, hosts: group.hosts || [], components: ['cookie'], values: {}, login: { enabled: false } };
+    if (!cat) return state;
+    const gates = cat.homepageGates || {};
+    const components = new Set();
+    if (gates.cookie && gates.cookie.present) { components.add('cookie'); if (gates.cookie.acceptSelector) state.values.cookie = gates.cookie.acceptSelector; }
+    if (gates.gateConfirm && gates.gateConfirm.present) { components.add('gate'); if (gates.gateConfirm.affirmSelector) state.values.gate = gates.gateConfirm.affirmSelector; }
+    const form = gates.form || {};
+    if (form.openTrigger) { components.add('openGate'); state.values.openGate = form.openTrigger; }
+    for (const key of ['region', 'role', 'country', 'license']) {
+      if (form[key] && form[key].selector) { components.add(key); state.values[key] = { selector: form[key].selector, value: '' }; }
+    }
+    if (form.submitSelector) { components.add('submit'); state.values.submit = form.submitSelector; }
+    state.components = [...components];
+    const login = cat.innerLoginGate;
+    if (login && login.present) {
+      state.login = {
+        enabled: !!login.requiresCredentials, type: login.type || '',
+        signInSelector: login.signInSelector || '', userSelector: login.userFieldSelector || '',
+        passSelector: login.passFieldSelector || '', submitSelector: login.submitSelector || '',
+        rememberMeSelector: login.rememberMeSelector || '',
+      };
+    }
+    state.fromCatalog = true;
+    return state;
+  }
+
+  // Ticking a dropdown or text step needs Submit; keep it ticked while one is on.
+  function normalizeComponents(state) {
+    const set = new Set(state.components || []);
+    const needsSubmit = VALUE_COMPONENTS().some(key => set.has(key));
+    if (needsSubmit) set.add('submit');
+    state.components = GATE_COMPONENTS.map(c => c.key).filter(key => set.has(key));
+    return needsSubmit;
+  }
+
+  function renderGateComponent(state, component, submitLocked) {
+    const on = state.components.includes(component.key);
+    const id = `gate-${state.key}-${component.key}`.replace(/[^a-z0-9_-]/gi, '-');
+    const locked = component.key === 'submit' && submitLocked;
+    let fields = '';
+    if (on && component.type === 'selector') {
+      const value = typeof state.values[component.key] === 'string' ? state.values[component.key] : '';
+      fields = `<textarea class="input-text" rows="2" data-gate-field="selector" aria-label="${esc(component.label)} selector" placeholder="${esc(component.placeholder || '')}${Array.isArray(component.default) && component.default.length ? ' (built-in defaults used when empty)' : ''}">${esc(value)}</textarea>`;
+      if (component.key === 'gate') fields += `<input class="input-text" style="margin-top:6px;" data-gate-field="gateConfirmText" aria-label="Button text to click" placeholder="Button text to click, e.g. Yes (optional)" value="${esc(state.values.gateConfirmText || '')}">`;
+    } else if (on) {
+      const value = state.values[component.key] && typeof state.values[component.key] === 'object' ? state.values[component.key] : {};
+      fields = `<div class="grid-2" style="gap:8px;">
+        <input class="input-text" data-gate-field="pair-selector" aria-label="${esc(component.label)} selector" placeholder="Selector, e.g. ${esc(component.selectorPlaceholder || '')}" value="${esc(value.selector || '')}">
+        <input class="input-text" data-gate-field="pair-value" aria-label="${esc(component.label)} value" placeholder="Value to choose, e.g. ${esc(component.valuePlaceholder || '')}" value="${esc(value.value || '')}">
+      </div>`;
+    }
+    return `<div class="gate-component" data-component="${esc(component.key)}" style="margin-top:10px;">
+      <label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer;">
+        <input type="checkbox" id="${id}" data-gate-toggle ${on ? 'checked' : ''} ${locked ? 'disabled' : ''} style="margin-top:3px;">
+        <span><strong style="color:#fff;">${esc(component.label)}</strong>${locked ? ' <span style="color:var(--text-muted);">(required by the steps above)</span>' : ''}<br><span style="font-size:12px;color:var(--text-muted);">${esc(component.description || '')}</span></span>
+      </label>
+      ${fields ? `<div style="margin:6px 0 0 24px;">${fields}</div>` : ''}
+    </div>`;
+  }
+
+  function renderLogin(state) {
+    const login = state.login || { enabled: false };
+    const creds = loginCreds[state.key] || {};
+    const field = (name, label, placeholder) => `<label style="font-size:12px;color:var(--text-muted);">${label}<input class="input-text" data-login-field="${name}" placeholder="${esc(placeholder)}" value="${esc(login[name] || '')}"></label>`;
+    return `<div class="gate-login" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--panel-border);">
+      <label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer;">
+        <input type="checkbox" data-login-toggle ${login.enabled ? 'checked' : ''} style="margin-top:3px;">
+        <span><strong style="color:#fff;">Sign in before checking</strong><br><span style="font-size:12px;color:var(--text-muted);">Signs in once, then reuses that session for every page. The password is used for this run only and is never saved.</span></span>
+      </label>
+      ${login.enabled ? `<div class="grid-2" style="gap:8px;margin:8px 0 0 24px;">
+        ${field('loginStartPath', 'Sign-in page path (optional)', '/login')}
+        ${field('signInSelector', 'Button that opens the form (optional)', 'a.sign-in')}
+        ${field('userSelector', 'Username field', 'input[type=email]')}
+        ${field('passSelector', 'Password field', 'input[type=password]')}
+        ${field('submitSelector', 'Submit button', 'button[type=submit]')}
+        <span></span>
+        <label style="font-size:12px;color:var(--text-muted);">Username<input class="input-text" data-login-cred="username" autocomplete="off" value="${esc(creds.username || '')}"></label>
+        <label style="font-size:12px;color:var(--text-muted);">Password<input class="input-text" type="password" data-login-cred="password" autocomplete="new-password" value="${esc(creds.password || '')}"></label>
+      </div>` : ''}
+    </div>`;
+  }
+
   function renderSiteGroups(groups) {
     const container = $('siteGroupsContainer');
     const currentKeys = new Set(groups.map(g => g.key));
-    Object.keys(siteState).forEach(key => { if (!currentKeys.has(key)) delete siteState[key]; });
+    Object.keys(siteState).forEach(key => { if (!currentKeys.has(key)) { delete siteState[key]; delete loginCreds[key]; } });
+    $('siteGroupsEmpty').classList.toggle('hidden', groups.length > 0);
     if (!groups.length) { container.replaceChildren(); return; }
     container.innerHTML = groups.map((g) => {
       const host = g.hosts && g.hosts[0] ? g.hosts[0] : g.key;
-      const cat = CATALOG.sites ? CATALOG.sites[host.replace(/^www\./i, '').toLowerCase()] : null;
-      const catBadge = cat ? `<span style="padding:2px 8px;border-radius:10px;font-size:11px;background:#1e1e24;color:#ffffff;border:1px solid #2e2e38;">⚙ Auto-filled · ${cat.template || 'custom'} · ${cat.confidence || 'high'} confidence</span>` : '';
-      
-      siteState[g.key] ||= {
-        key: g.key, name: g.name || host, hosts: g.hosts || [],
-        preset: 'cookie-only', components: ['cookie'], values: { cookie: '#onetrust-accept-btn-handler' }
-      };
-
+      if (!siteState[g.key]) siteState[g.key] = defaultSiteState(g, host);
+      const state = siteState[g.key];
+      state.hosts = g.hosts || [];
+      state.values ||= {};
+      state.login ||= { enabled: false };
+      const submitLocked = normalizeComponents(state);
+      const badge = state.fromCatalog ? '<span style="padding:2px 8px;border-radius:10px;font-size:11px;background:#1e1e24;color:#ffffff;border:1px solid #2e2e38;">Filled from the site catalog</span>' : '';
       return `
-        <div style="background:var(--input-bg);border:1px solid var(--panel-border);border-radius:var(--radius-md);padding:16px;margin-bottom:12px;">
-          <div class="flex items-center justify-between" style="margin-bottom:8px;">
-            <div style="font-weight:700;color:#ffffff;">🌐 ${esc(host)}</div>
-            ${catBadge}
+        <div class="site-group" data-site="${esc(g.key)}" style="background:var(--input-bg);border:1px solid var(--panel-border);border-radius:var(--radius-md);padding:16px;margin-bottom:12px;">
+          <div class="flex items-center justify-between" style="margin-bottom:4px;gap:8px;flex-wrap:wrap;">
+            <div style="font-weight:700;color:#ffffff;">${esc(host)}</div>
+            ${badge}
           </div>
-          <div style="font-size:12px;color:var(--text-muted);">Hosts: ${esc(g.hosts.join(', '))}</div>
+          <div style="font-size:12px;color:var(--text-muted);">Applies to: ${esc((g.hosts || []).join(', '))} · ${state.components.length ? state.components.length + ' entry step(s)' : 'no entry steps'}</div>
+          ${GATE_COMPONENTS.map(component => renderGateComponent(state, component, submitLocked)).join('')}
+          ${renderLogin(state)}
         </div>
       `;
     }).join('');
   }
 
+  let lastGroups = [];
+  const renderSiteGroupsOriginal = renderSiteGroups;
+  renderSiteGroups = function (groups) { lastGroups = groups; renderSiteGroupsOriginal(groups); };
+
+  // One delegated listener keeps siteState in step with the gate controls.
+  $('siteGroupsContainer').addEventListener('change', (e) => {
+    const card = e.target.closest('.site-group');
+    const state = card && siteState[card.dataset.site];
+    if (!state) return;
+    if (e.target.matches('[data-gate-toggle]')) {
+      const key = e.target.closest('.gate-component').dataset.component;
+      const set = new Set(state.components);
+      if (e.target.checked) set.add(key); else set.delete(key);
+      state.components = [...set];
+      state.fromCatalog = false;
+      renderSiteGroupsOriginal(lastGroups);
+      document.dispatchEvent(new Event('qualitylens:gates-changed'));
+    } else if (e.target.matches('[data-login-toggle]')) {
+      state.login = { ...(state.login || {}), enabled: e.target.checked };
+      renderSiteGroupsOriginal(lastGroups);
+    }
+  });
+  $('siteGroupsContainer').addEventListener('input', (e) => {
+    const card = e.target.closest('.site-group');
+    const state = card && siteState[card.dataset.site];
+    if (!state) return;
+    const component = e.target.closest('.gate-component');
+    const field = e.target.dataset.gateField;
+    if (component && field) {
+      const key = component.dataset.component;
+      if (field === 'selector') state.values[key] = e.target.value;
+      else if (field === 'gateConfirmText') state.values.gateConfirmText = e.target.value;
+      else {
+        const pair = state.values[key] && typeof state.values[key] === 'object' ? state.values[key] : {};
+        pair[field === 'pair-selector' ? 'selector' : 'value'] = e.target.value;
+        state.values[key] = pair;
+      }
+    } else if (e.target.dataset.loginField) {
+      state.login[e.target.dataset.loginField] = e.target.value;
+    } else if (e.target.dataset.loginCred) {
+      (loginCreds[state.key] ||= {})[e.target.dataset.loginCred] = e.target.value;
+    }
+  });
+
   // Baseline Status
   async function checkBaselineStatus() {
     try {
-      const slug = loadedConfigSlug || ($('siteNameInput').value ? $('siteNameInput').value.toLowerCase().replace(/[^a-z0-9]+/g, '-') : '');
+      // Same default and slug rule the server applies to an unnamed run.
+      const slug = loadedConfigSlug || ($('siteNameInput').value.trim() || 'my-project').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
       const res = await fetch(`/api/baseline-status?config=${encodeURIComponent(slug)}`).then(r => r.json());
       if (res.exists) {
         $('baselineText').innerText = `Reference Baseline Active (${res.imageCount} images captured)`;
@@ -1199,6 +1374,8 @@
       }
     } catch (_) {}
   }
+
+  $('siteNameInput').addEventListener('input', debounce(checkBaselineStatus, 400));
 
   // Sitemap Fetcher & XML Upload
   $('sitemapFetchBtn').addEventListener('click', async () => {
@@ -1314,6 +1491,8 @@
       link: { tile: 'hudTileLink', badge: 'hudStatusLink' },
       image: { tile: 'hudTileImage', badge: 'hudStatusImage' },
       layout: { tile: 'hudTileLayout', badge: 'hudStatusLayout' },
+      health: { tile: 'hudTileHealth', badge: 'hudStatusHealth' },
+      consoleExcel: { tile: 'hudTileConsole', badge: 'hudStatusConsole' },
       console: { tile: 'hudTileConsole', badge: 'hudStatusConsole' },
       audit: { tile: 'hudTileAudit', badge: 'hudStatusAudit' }
     };
@@ -1329,12 +1508,13 @@
   function updateEngineHudVisibility(payload) {
     if (!payload) return;
     const map = [
-      { id: 'hudTileVisual', active: payload.checkVisual !== false },
+      { id: 'hudTileVisual', active: payload.checkVisual === true || payload.action === 'reference' },
+      { id: 'hudTileHealth', active: !!payload.checkHealth },
       { id: 'hudTileLink', active: !!payload.checkLinks },
       { id: 'hudTileImage', active: !!payload.checkImages },
       { id: 'hudTileConsole', active: !!payload.checkConsole },
       { id: 'hudTileAudit', active: !!payload.runAudit },
-      { id: 'hudTileLayout', active: payload.checkLayout !== false }
+      { id: 'hudTileLayout', active: payload.checkLayout === true }
     ];
 
     let activeCount = 0;
@@ -1355,44 +1535,60 @@
     window._activeEngineCount = activeCount;
   }
 
-  function revealReportButton(kind, note) {
-    const map = {
-      qa: 'viewReportBtn',
-      link: 'viewLinkReportBtn',
-      image: 'viewImageReportBtn',
-      layout: 'viewLayoutReportBtn',
-      audit: 'viewAuditReportBtn',
-      console: 'viewConsoleReportBtn',
-      consoleExcel: 'viewConsoleReportBtn'
-    };
-    const btnId = map[kind];
-    if (!btnId) return;
-    const btn = $(btnId);
-    if (!btn) return;
-    btn.classList.remove('hidden');
-    $('reportsNotice').innerText = 'Reports populating as checks complete below:';
-    if (note) logToTerminal(`Report ready [${kind}]: ${note}`, 'success');
+  const REPORT_BUTTONS = {
+    qa: 'viewReportBtn',
+    link: 'viewLinkReportBtn',
+    image: 'viewImageReportBtn',
+    layout: 'viewLayoutReportBtn',
+    audit: 'viewAuditReportBtn',
+    console: 'viewConsoleReportBtn',
+    health: 'viewHealthReportBtn',
+    consoleExcel: 'downloadConsoleExcelBtn'
+  };
+  const HUD_BADGES = ['hudStatusVisual', 'hudStatusLink', 'hudStatusImage', 'hudStatusLayout', 'hudStatusConsole', 'hudStatusAudit', 'hudStatusHealth'];
 
-    updateEngineHudStatus(kind, 'DONE ✅', 'success');
+  function revealReportButton(kind, note, url) {
+    const btn = $(REPORT_BUTTONS[kind]);
+    if (!btn) return;
+    if (url) reportUrls[kind] = url;
+    btn.classList.remove('hidden');
+    $('reportsNotice').innerText = 'Reports appear here as each check finishes.';
+    if (note) logToTerminal(`Report ready [${kind}]: ${note}`, 'success');
+    updateEngineHudStatus(kind, note ? 'FOUND' : 'DONE', note ? 'issues' : 'success');
+  }
+
+  function revealReports(reports) {
+    Object.entries(reports || {}).forEach(([kind, url]) => { if (url) revealReportButton(kind, '', url); });
   }
 
   function resetReportButtons() {
-    ['viewReportBtn', 'viewLinkReportBtn', 'viewImageReportBtn', 'viewLayoutReportBtn', 'viewAuditReportBtn', 'viewConsoleReportBtn'].forEach(id => {
-      const b = $(id);
-      if (b) b.classList.add('hidden');
-    });
-    ['hudStatusVisual', 'hudStatusLink', 'hudStatusImage', 'hudStatusLayout', 'hudStatusConsole', 'hudStatusAudit'].forEach(id => {
+    Object.keys(reportUrls).forEach(kind => delete reportUrls[kind]);
+    Object.values(REPORT_BUTTONS).forEach(id => { const b = $(id); if (b) b.classList.add('hidden'); });
+    HUD_BADGES.forEach(id => {
       const b = $(id);
       if (b) { b.className = 'status-pill status-idle'; b.innerText = 'WAITING'; }
     });
-    $('hudStageTitle').innerText = '🔄 Pipeline Execution Active';
-    $('hudStageSub').innerText = 'Running pipeline verification steps...';
+    $('hudStageTitle').innerText = 'Checks running';
+    $('hudStageSub').innerText = 'Each check reports here as it starts and finishes.';
     $('hudStagePill').className = 'status-pill status-running';
     $('hudStagePill').innerText = 'RUNNING';
-    $('hudProgressFill').style.width = '10%';
-    $('hudProgressPct').innerText = '10%';
-    $('hudProgressLabel').innerText = 'Execution Starting...';
-    $('reportsNotice').innerText = 'Execution in progress... Reports will populate one by one as each check completes!';
+    $('hudProgressFill').style.width = '3%';
+    $('hudProgressPct').innerText = '3%';
+    $('hudProgressLabel').innerText = 'Starting…';
+    $('reportsNotice').innerText = 'Checks are running. Reports appear here as each one finishes.';
+  }
+
+  // A server stage maps to the engine tiles it is working on.
+  const STAGE_TILES = {
+    visual: ['visual'], links: ['link'], images: ['image'], console: ['console'],
+    layout: ['layout'], health: ['health'], audit: ['audit'],
+    scan: ['link', 'image', 'console', 'layout', 'health']
+  };
+  function markStageRunning(stage) {
+    (STAGE_TILES[stage] || []).forEach(kind => {
+      const badge = $({ visual: 'hudStatusVisual', link: 'hudStatusLink', image: 'hudStatusImage', console: 'hudStatusConsole', layout: 'hudStatusLayout', health: 'hudStatusHealth', audit: 'hudStatusAudit' }[kind]);
+      if (badge && badge.innerText === 'WAITING') { badge.className = 'status-pill status-running'; badge.innerText = 'RUNNING'; }
+    });
   }
 
   const evtSource = new EventSource('/api/stream');
@@ -1404,17 +1600,25 @@
     } catch (_) {}
   };
 
+  let stagePct = 0;
   evtSource.addEventListener('progress', (e) => {
     try {
       const d = JSON.parse(e.data);
-      if (d.pct != null) {
-        const pctStr = `${Math.round(d.pct)}%`;
+      const show = (pct) => {
+        const pctStr = `${Math.round(pct)}%`;
         $('progressFill').style.width = pctStr;
         $('hudProgressFill').style.width = pctStr;
         $('hudProgressPct').innerText = pctStr;
-      }
-      if (d.label) {
-        $('hudProgressLabel').innerText = d.label;
+      };
+      if (d.pct != null) { stagePct = d.pct; show(d.pct); }
+      if (d.label) { $('hudProgressLabel').innerText = d.label; $('runSummary').innerText = d.label; }
+      if (d.stage) markStageRunning(d.stage);
+      // Fine-grained progress inside a stage (page 3 of 12).
+      if (d.current && d.total) {
+        const span = d.phase === 'audit' ? 9 : d.phase === 'scan' ? 12 : 18;
+        show(Math.min(99, stagePct + span * (d.current / d.total)));
+        const what = d.phase === 'scan' ? 'Scanning pages' : d.phase === 'audit' ? 'Running Lighthouse' : d.phase === 'reference' ? 'Capturing baseline' : 'Comparing screenshots';
+        $('hudProgressLabel').innerText = `${what}: ${d.current} of ${d.total}`;
       }
     } catch (_) {}
   });
@@ -1422,95 +1626,77 @@
   evtSource.addEventListener('log', (e) => {
     try {
       const d = JSON.parse(e.data);
-      if (d.line) {
-        logToTerminal(d.line, d.type || 'info');
-        if (d.line.includes('[QA] Collecting links')) {
-          updateEngineHudStatus('link', 'RUNNING', 'running');
-          $('hudProgressFill').style.width = '30%'; $('hudProgressPct').innerText = '30%';
-          $('hudProgressLabel').innerText = 'Step 2/5: Collecting Links...';
-        } else if (d.line.includes('[QA] Validating links')) {
-          updateEngineHudStatus('link', 'RUNNING', 'running');
-          $('hudProgressFill').style.width = '50%'; $('hudProgressPct').innerText = '50%';
-          $('hudProgressLabel').innerText = 'Step 3/5: Validating Links...';
-        } else if (d.line.includes('[QA] Building image report')) {
-          updateEngineHudStatus('image', 'RUNNING', 'running');
-          $('hudProgressFill').style.width = '70%'; $('hudProgressPct').innerText = '70%';
-          $('hudProgressLabel').innerText = 'Step 4/5: Checking Images...';
-        } else if (d.line.includes('[QA] Running Lighthouse')) {
-          updateEngineHudStatus('audit', 'RUNNING', 'running');
-          $('hudProgressFill').style.width = '85%'; $('hudProgressPct').innerText = '85%';
-          $('hudProgressLabel').innerText = 'Step 5/6: Running Lighthouse...';
-        } else if (d.line.includes('[QA] Mobile Layout')) {
-          updateEngineHudStatus('layout', 'RUNNING', 'running');
-          $('hudProgressFill').style.width = '95%'; $('hudProgressPct').innerText = '95%';
-          $('hudProgressLabel').innerText = 'Step 6/6: Inspecting Mobile Layout & Overlaps...';
-        }
-      }
+      if (d.line) logToTerminal(d.line, /⚠|ERROR/.test(d.line) ? 'warn' : (d.type || 'info'));
     } catch (_) {}
   });
 
   evtSource.addEventListener('report-ready', (e) => {
     try {
       const d = JSON.parse(e.data);
-      if (d.kind) revealReportButton(d.kind, d.note);
+      if (d.kind) revealReportButton(d.kind, d.note, d.url);
     } catch (_) {}
   });
 
-  evtSource.addEventListener('reportReady', (e) => {
-    try {
-      const d = JSON.parse(e.data);
-      if (d.kind) revealReportButton(d.kind, d.note);
-    } catch (_) {}
-  });
+  const FINDING_LABELS = { visual: 'visual changes', links: 'link problems', images: 'broken images', console: 'browser errors', layout: 'layout issues', health: 'pages needing attention', audit: 'audit issues' };
 
   evtSource.addEventListener('complete', (e) => {
     try {
       const d = JSON.parse(e.data);
-      if (d.reportUrl) revealReportButton('qa', d.notes && d.notes.qa);
-      if (d.linkReportUrl) revealReportButton('link', d.notes && d.notes.link);
-      if (d.imageReportUrl) revealReportButton('image', d.notes && d.notes.image);
-      if (d.auditReportUrl) revealReportButton('audit', d.notes && d.notes.audit);
-      if (d.consoleReportUrl) revealReportButton('console', d.notes && d.notes.console);
-      if (d.layoutReportUrl) revealReportButton('layout');
-      $('reportsNotice').innerText = 'Run completed! Click any ready report button below.';
-      $('hudStageTitle').innerText = '✅ Pipeline Execution Complete';
+      revealReports(d.reports);
       const findingsText = Object.entries(d.findings || {}).filter(([, count]) => count > 0)
-        .map(([kind, count]) => `${kind}: ${count}`).join(' · ');
-      const summary = d.hasFindings ? `Issues found — ${findingsText}` : 'Run completed — no issues found in the completed checks.';
+        .map(([kind, count]) => `${count} ${FINDING_LABELS[kind] || kind}`).join(' · ');
+      const summary = d.action === 'reference'
+        ? 'Baseline saved. Run a comparison to check for visual changes.'
+        : d.hasFindings ? `Finished with findings — ${findingsText}` : 'Finished — no issues found in the selected checks.';
+      $('reportsNotice').innerText = 'Finished. Open a report below.';
+      $('hudStageTitle').innerText = 'Checks finished';
       $('hudStageSub').innerText = summary;
-      $('runSummary').innerText = summary;
       $('hudStagePill').className = `status-pill status-${d.hasFindings ? 'issues' : 'success'}`;
       $('hudStagePill').innerText = d.hasFindings ? 'ISSUES FOUND' : 'COMPLETED';
       $('hudProgressFill').style.width = '100%';
       $('hudProgressPct').innerText = '100%';
-      $('hudProgressLabel').innerText = 'Pipeline Complete (100%)';
+      $('hudProgressLabel').innerText = 'Finished';
       updateState(d.hasFindings ? 'issues' : 'success');
+      $('runSummary').innerText = summary;
     } catch (_) {}
   });
+
+  function settleUnfinishedTiles(text) {
+    HUD_BADGES.forEach(id => {
+      const b = $(id);
+      if (b && (b.innerText === 'RUNNING' || b.innerText === 'WAITING')) { b.className = 'status-pill status-idle'; b.innerText = text; }
+    });
+  }
 
   evtSource.addEventListener('stopped', (e) => {
     try {
       const d = JSON.parse(e.data);
-      $('runSummary').innerText = d.message || 'Run cancelled.';
-      $('hudStageTitle').innerText = 'Run Cancelled';
-      $('hudStageSub').innerText = 'No further checks will be started.';
+      revealReports(d.reports);
+      settleUnfinishedTiles('STOPPED');
+      $('hudStageTitle').innerText = 'Run stopped';
+      $('hudStageSub').innerText = 'No further checks will start. Finished reports are kept.';
       $('hudStagePill').className = 'status-pill status-idle';
-      $('hudStagePill').innerText = 'CANCELLED';
+      $('hudStagePill').innerText = 'STOPPED';
       updateState('idle');
+      $('runSummary').innerText = d.message || 'Run stopped.';
     } catch (_) {}
   });
 
-  // This is a named Server-Sent Event emitted by the backend for a pipeline
-  // failure. It is distinct from EventSource's own connection-error event.
+  // A named Server-Sent Event sent by the backend when the pipeline fails. The
+  // EventSource connection error shares this name but carries no data.
   evtSource.addEventListener('error', (e) => {
+    if (!e.data) return;
     try {
       const d = JSON.parse(e.data);
-      $('runSummary').innerText = d.message || 'Run failed.';
-      $('hudStageTitle').innerText = 'Run Failed';
-      $('hudStageSub').innerText = d.message || 'Review the live terminal for details.';
+      revealReports(d.reports);
+      settleUnfinishedTiles('NOT RUN');
+      $('hudStageTitle').innerText = 'Run failed';
+      $('hudStageSub').innerText = d.message || 'Open Activity for details.';
       $('hudStagePill').className = 'status-pill status-error';
       $('hudStagePill').innerText = 'ERROR';
       updateState('error');
+      $('runSummary').innerText = d.message || 'Run failed.';
+      logToTerminal(d.message || 'Run failed.', 'error');
     } catch (_) {}
   });
 
@@ -1526,7 +1712,7 @@
       $('runBtn').disabled = true;
       $('stopBtn').classList.remove('hidden');
       $('stopBtn').disabled = false;
-      $('stopBtn').innerText = 'Cancel Run';
+      $('stopBtn').innerText = 'Stop';
       $('captureBaselineBtn').disabled = true;
       $('runSummary').innerText = 'Running the selected checks…';
       $('progressFill').style.width = '50%';
@@ -1545,6 +1731,92 @@
       startTime = null;
       checkBaselineStatus();
     }
+  }
+
+  // The single description of the form. Run, Save setup and the tab draft all
+  // read it, so a setting can never be run but not saved (or the reverse).
+  function collectFormData() {
+    const delay = parseInt($('delayInput').value, 10);
+    return {
+      siteName: $('siteNameInput').value.trim(),
+      template: $('templateSelect').value,
+      action: document.querySelector('input[name="action"]:checked').value,
+      compareMode: document.querySelector('input[name="compareMode"]:checked').value,
+      urlsRaw: $('refUrlInput').value,
+      testBaseUrl: $('testUrlInput').value.trim(),
+      viewportLabels: Array.from(document.querySelectorAll('.chip.active[data-vp]')).map(v => v.dataset.vp),
+      devicePresets: Array.from(document.querySelectorAll('#devicePresetsContainer .chip.active')).map(c => c.dataset.device),
+      networkProfile: $('networkProfileSelect').value,
+      checkVisual: $('checkVisual').checked,
+      checkLinks: $('checkLinks').checked,
+      checkImages: $('checkImages').checked,
+      checkConsole: $('checkConsole').checked,
+      checkLayout: $('checkLayout').checked,
+      checkHealth: $('checkHealth').checked,
+      runAudit: $('runAudit').checked,
+      auditFormFactor: $('auditFormFactorSelect').value,
+      linkLeakHostsRaw: $('linkLeakHostsInput').value,
+      excludeExtensions: $('excludeExtensionsInput').value,
+      concurrency: parseInt($('concurrencyInput').value, 10) || 2,
+      delay: Number.isFinite(delay) && delay >= 0 ? delay : undefined,
+      embedScreenshots: $('embedScreenshots').checked,
+      layoutElementCap: parseInt($('layoutElementCap').value, 10) || 150,
+      advancedSettings: { auditRuns: parseInt($('auditRunsSelect').value, 10) || 1 },
+      customSelectors: {
+        stickyHideRaw: $('stickyHideInput').value,
+        cookieConsentRaw: $('cookieSelectorInput').value,
+        gateConfirmRaw: $('gateConfirmSelectorInput').value
+      },
+      siteGroups: Object.values(siteState).map(g => ({ key: g.key, name: g.name, hosts: g.hosts, components: g.components, values: g.values, login: g.login }))
+    };
+  }
+
+  function setChoice(name, value) {
+    document.querySelectorAll(`input[name="${name}"]`).forEach(input => {
+      if (value) input.checked = input.value === value;
+      input.closest('.option-tile').classList.toggle('active', input.checked);
+    });
+  }
+
+  function setChips(selector, key, values) {
+    if (!Array.isArray(values)) return;
+    document.querySelectorAll(selector).forEach(chip => chip.classList.toggle('active', values.includes(chip.dataset[key])));
+  }
+
+  // The inverse of collectFormData(). Every field is restored, including an
+  // empty one, so loading a setup never leaves values from the previous one.
+  function applyFormData(d) {
+    setChoice('action', d.action);
+    setChoice('compareMode', d.compareMode);
+    const text = (id, value) => { if (value != null) $(id).value = value; };
+    text('siteNameInput', d.siteName || '');
+    text('refUrlInput', d.urlsRaw || '');
+    text('testUrlInput', d.testBaseUrl || '');
+    if (d.template && $('templateSelect').querySelector(`option[value="${d.template}"]`)) $('templateSelect').value = d.template;
+    for (const id of ['checkVisual', 'checkLinks', 'checkImages', 'checkConsole', 'checkLayout', 'checkHealth', 'runAudit']) {
+      $(id).checked = d[id] === true;
+      $(id).closest('.option-tile').classList.toggle('active', $(id).checked);
+    }
+    setChips('.chip[data-vp]', 'vp', d.viewportLabels);
+    setChips('#devicePresetsContainer .chip', 'device', d.devicePresets || []);
+    $('networkProfileSelect').value = d.networkProfile || 'none';
+    $('auditFormFactorSelect').value = d.auditFormFactor === 'mobile' ? 'mobile' : 'desktop';
+    $('auditRunsSelect').value = String((d.advancedSettings && d.advancedSettings.auditRuns) || 1);
+    text('concurrencyInput', d.concurrency != null ? d.concurrency : 2);
+    $('delayInput').value = d.delay != null ? d.delay : '';
+    text('linkLeakHostsInput', d.linkLeakHostsRaw || '');
+    if (d.excludeExtensions != null) $('excludeExtensionsInput').value = d.excludeExtensions;
+    if (d.embedScreenshots != null) $('embedScreenshots').checked = !!d.embedScreenshots;
+    if (d.layoutElementCap != null) $('layoutElementCap').value = d.layoutElementCap;
+    const selectors = d.customSelectors || {};
+    if (selectors.stickyHideRaw != null) $('stickyHideInput').value = selectors.stickyHideRaw;
+    if (selectors.cookieConsentRaw != null) $('cookieSelectorInput').value = selectors.cookieConsentRaw;
+    if (selectors.gateConfirmRaw != null) $('gateConfirmSelectorInput').value = selectors.gateConfirmRaw;
+    Object.keys(siteState).forEach(key => delete siteState[key]);
+    Object.keys(loginCreds).forEach(key => delete loginCreds[key]);
+    (Array.isArray(d.siteGroups) ? d.siteGroups : []).forEach(g => {
+      if (g && g.key) siteState[g.key] = { key: g.key, name: g.name || g.key, hosts: g.hosts || [], components: g.components || [], values: g.values || {}, login: g.login || { enabled: false } };
+    });
   }
 
   // Trigger Run & Stop Handlers
@@ -1583,39 +1855,33 @@
       return;
     }
 
-    const payload = {
-      configSlug: loadedConfigSlug || undefined,
-      siteName: $('siteNameInput').value || 'my-project',
-      template: $('templateSelect').value,
-      action: action,
-      compareMode: compareMode,
-      urlsRaw: $('refUrlInput').value,
-      testBaseUrl: $('testUrlInput').value,
-      viewportLabels: vps,
-      devicePresets: devicePresets,
-      networkProfile: networkProfile,
-      checkVisual: $('checkVisual').checked, // User has freedom to toggle visual regression
-      checkLinks: $('checkLinks').checked,
-      checkImages: $('checkImages').checked,
-      checkConsole: $('checkConsole').checked,
-      checkLayout: $('checkLayout').checked,
-      runAudit: $('runAudit').checked,
-      linkLeakHostsRaw: $('linkLeakHostsInput').value,
-      concurrency: parseInt($('concurrencyInput').value, 10) || 2,
-      delay: parseInt($('delayInput').value, 10) || 1500,
-      // Layout Inspector v2 options
-      embedScreenshots: $('embedScreenshots') ? $('embedScreenshots').checked : true,
-      layoutElementCap: $('layoutElementCap') ? (parseInt($('layoutElementCap').value, 10) || 150) : 150,
-      customSelectors: {
-        stickyHideRaw: $('stickyHideInput').value,
-        cookieConsentRaw: $('cookieSelectorInput').value,
-        gateConfirmRaw: $('gateConfirmSelectorInput').value
-      },
-      siteGroups: Object.values(siteState)
-    };
+    if (!vps.length && !devicePresets.length) {
+      const message = 'Choose at least one screen size.';
+      if ($('input-feedback')) $('input-feedback').textContent = message;
+      logToTerminal(message, 'error');
+      $('runSummary').innerText = message;
+      updateState('idle');
+      return;
+    }
+    const incomplete = Object.values(siteState).find(g => g.login && g.login.enabled && !(loginCreds[g.key] && loginCreds[g.key].username));
+    if (incomplete) {
+      const message = `Enter the sign-in username for ${incomplete.hosts[0] || incomplete.key}, or turn off “Sign in before checking”.`;
+      if ($('input-feedback')) $('input-feedback').textContent = message;
+      logToTerminal(message, 'error');
+      $('runSummary').innerText = message;
+      updateState('idle');
+      return;
+    }
+
+    const payload = collectFormData();
+    payload.action = action;
+    payload.configSlug = loadedConfigSlug || undefined;
+    payload.siteName = payload.siteName || 'my-project';
+    // Run-only secrets: never part of collectFormData(), so never saved.
+    payload.innerLoginCreds = Object.fromEntries(Object.entries(loginCreds).filter(([key, c]) => siteState[key] && siteState[key].login && siteState[key].login.enabled && c.username));
     if (window.qualityLensRunOptions) Object.assign(payload, window.qualityLensRunOptions());
 
-    logToTerminal(`Starting run [action=${action}, visual=${payload.checkVisual}, mode=${compareMode}]...`, 'info');
+    logToTerminal(`Starting: ${['checkVisual','checkLinks','checkImages','checkConsole','checkLayout','checkHealth','runAudit'].filter(k => payload[k]).map(k => k.replace(/^check|^run/, '').toLowerCase()).join(', ') || action}`, 'info');
     updateEngineHudVisibility(payload);
     updateState('running');
 
@@ -1642,38 +1908,33 @@
   // STOP EXECUTION BUTTON HANDLER
   $('stopBtn').addEventListener('click', async () => {
     $('stopBtn').disabled = true;
-    $('stopBtn').innerText = 'Cancelling…';
-    logToTerminal('Cancellation requested. Waiting for the active step to finish stopping…', 'warn');
+    $('stopBtn').innerText = 'Stopping…';
+    $('runSummary').innerText = 'Stopping — the current step is being ended.';
+    logToTerminal('Stop requested. The current step is being ended and no further checks will start.', 'warn');
     try {
       const res = await fetch('/api/stop', { method: 'POST' }).then(r => r.json());
-      if (res.stopped) {
-        logToTerminal('Cancellation acknowledged by the server.', 'warn');
-      } else {
-        logToTerminal('There is no active run to cancel.', 'warn');
+      if (!res.stopped) {
+        logToTerminal('There is no active run to stop.', 'warn');
         updateState('idle');
+        $('runSummary').innerText = 'No run is active.';
       }
     } catch (e) {
       logToTerminal(`Stop error: ${e.message}`, 'error');
-      $('stopBtn').innerText = 'Cancel Run';
+      $('stopBtn').innerText = 'Stop';
       $('stopBtn').disabled = false;
     }
   });
 
-  // Report Open Handlers
-  function openReportEndpoint(path) {
-    fetch(path).then(r => r.json()).then(data => {
-      if (data && data.opened) {
-        logToTerminal(`Opened report in browser: ${path}`, 'success');
-      }
-    }).catch(e => logToTerminal(`Report launch note: ${e.message}`, 'warn'));
+  // Reports open in a new tab of this browser, served by QualityLens.
+  async function openReport(kind) {
+    let url = reportUrls[kind];
+    if (!url) {
+      try { url = ((await fetch('/api/status').then(r => r.json())).reports || {})[kind]; } catch (_) {}
+    }
+    if (!url) { logToTerminal(`The ${kind} report is not available yet.`, 'warn'); return; }
+    window.open(url, '_blank', 'noopener');
   }
-
-  $('viewReportBtn').addEventListener('click', () => openReportEndpoint('/open-report'));
-  $('viewLinkReportBtn').addEventListener('click', () => openReportEndpoint('/open-link-report'));
-  $('viewImageReportBtn').addEventListener('click', () => openReportEndpoint('/open-image-report'));
-  $('viewLayoutReportBtn').addEventListener('click', () => openReportEndpoint('/open-layout-report'));
-  $('viewAuditReportBtn').addEventListener('click', () => openReportEndpoint('/open-audit-report'));
-  $('viewConsoleReportBtn').addEventListener('click', () => openReportEndpoint('/open-console-report'));
+  Object.entries(REPORT_BUTTONS).forEach(([kind, id]) => $(id).addEventListener('click', () => openReport(kind)));
 
   // Saved Presets Manager
   async function loadSavedConfigs() {
@@ -1691,60 +1952,7 @@
     try {
       const cfg = await fetch(`/api/configs/${encodeURIComponent(slug)}`).then(r => r.json());
       if (cfg && cfg.formData) {
-        const d = cfg.formData;
-        if (d.action) {
-          const actionInput = document.querySelector(`input[name="action"][value="${d.action}"]`);
-          if (actionInput) actionInput.checked = true;
-        }
-        if (d.compareMode) {
-          const modeInput = document.querySelector(`input[name="compareMode"][value="${d.compareMode}"]`);
-          if (modeInput) modeInput.checked = true;
-        }
-        ['action', 'compareMode'].forEach(name => document.querySelectorAll(`input[name="${name}"]`).forEach(input => {
-          input.closest('.option-tile').classList.toggle('active', input.checked);
-        }));
-        if (d.siteName) $('siteNameInput').value = d.siteName;
-        if (d.urlsRaw) $('refUrlInput').value = d.urlsRaw;
-        if (d.testBaseUrl) $('testUrlInput').value = d.testBaseUrl;
-        if (d.template) $('templateSelect').value = d.template;
-        if (d.checkVisual != null) {
-          $('checkVisual').checked = !!d.checkVisual;
-          $('checkVisual').closest('.option-tile').classList.toggle('active', !!d.checkVisual);
-        }
-        if (d.checkLinks != null) {
-          $('checkLinks').checked = !!d.checkLinks;
-          $('checkLinks').closest('.option-tile').classList.toggle('active', !!d.checkLinks);
-        }
-        if (d.checkImages != null) {
-          $('checkImages').checked = !!d.checkImages;
-          $('checkImages').closest('.option-tile').classList.toggle('active', !!d.checkImages);
-        }
-        if (d.checkConsole != null) {
-          $('checkConsole').checked = !!d.checkConsole;
-          $('checkConsole').closest('.option-tile').classList.toggle('active', !!d.checkConsole);
-        }
-        if (d.runAudit != null) {
-          $('runAudit').checked = !!d.runAudit;
-          $('runAudit').closest('.option-tile').classList.toggle('active', !!d.runAudit);
-        }
-        if (d.checkLayout != null) {
-          $('checkLayout').checked = !!d.checkLayout;
-          $('checkLayout').closest('.option-tile').classList.toggle('active', !!d.checkLayout);
-        }
-        if (d.networkProfile != null) $('networkProfileSelect').value = d.networkProfile;
-        if (Array.isArray(d.devicePresets)) {
-          document.querySelectorAll('#devicePresetsContainer .chip').forEach(c => {
-            c.classList.toggle('active', d.devicePresets.includes(c.dataset.device));
-          });
-        }
-        if (d.concurrency != null) $('concurrencyInput').value = d.concurrency;
-        if (d.delay != null) $('delayInput').value = d.delay;
-        if (d.linkLeakHostsRaw != null) $('linkLeakHostsInput').value = d.linkLeakHostsRaw;
-        if (d.customSelectors) {
-          if (d.customSelectors.stickyHideRaw != null) $('stickyHideInput').value = d.customSelectors.stickyHideRaw;
-          if (d.customSelectors.cookieConsentRaw != null) $('cookieSelectorInput').value = d.customSelectors.cookieConsentRaw;
-          if (d.customSelectors.gateConfirmRaw != null) $('gateConfirmSelectorInput').value = d.customSelectors.gateConfirmRaw;
-        }
+        applyFormData(cfg.formData);
         loadedConfigSlug = slug;
         updateWorkflowControls();
         document.dispatchEvent(new Event('qualitylens:setup-loaded'));
@@ -1752,7 +1960,7 @@
         updateSiteGroups();
         checkBaselineStatus();
       }
-    } catch (_) {}
+    } catch (e) { logToTerminal(`Could not load the saved setup: ${e.message}`, 'error'); }
   });
 
   // Save Preset Modal Handlers
@@ -1777,6 +1985,8 @@
     if ($('checkImages').checked) engines.push('🖼️ Images');
     if ($('checkConsole').checked) engines.push('📜 Console');
     if ($('runAudit').checked) engines.push('⚡ Audit');
+    if ($('checkLayout').checked) engines.push('📐 Layout');
+    if ($('checkHealth').checked) engines.push('🩺 Health');
 
     $('presetEngineSummary').textContent = `Site Identifier: ${currentName}\nTemplate Profile: ${tpl}\nTarget URLs: ${urls} URL(s)\nActive Engines: ${engines.join(', ') || 'None'}`;
     $('presetEngineSummary').style.whiteSpace = 'pre-line';
@@ -1797,31 +2007,10 @@
     const name = $('presetNameModalInput').value.trim();
     if (!name) return;
 
-    const payload = {
-      name,
-      formData: {
-        siteName: name,
-        template: $('templateSelect').value,
-        action: document.querySelector('input[name="action"]:checked').value,
-        compareMode: document.querySelector('input[name="compareMode"]:checked').value,
-        urlsRaw: $('refUrlInput').value,
-        testBaseUrl: $('testUrlInput').value,
-        checkVisual: $('checkVisual').checked,
-        checkLinks: $('checkLinks').checked,
-        checkImages: $('checkImages').checked,
-        checkConsole: $('checkConsole').checked,
-        checkLayout: $('checkLayout').checked,
-        runAudit: $('runAudit').checked,
-        linkLeakHostsRaw: $('linkLeakHostsInput').value,
-        concurrency: parseInt($('concurrencyInput').value, 10) || 2,
-        delay: parseInt($('delayInput').value, 10) || 1500,
-        customSelectors: {
-          stickyHideRaw: $('stickyHideInput').value,
-          cookieConsentRaw: $('cookieSelectorInput').value,
-          gateConfirmRaw: $('gateConfirmSelectorInput').value
-        }
-      }
-    };
+    // The website name stays what the user typed; the setup has its own name.
+    const formData = collectFormData();
+    if (!formData.siteName) formData.siteName = name;
+    const payload = { name, formData };
 
     try {
       const res = await fetch('/api/configs', {

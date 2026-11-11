@@ -2,6 +2,33 @@
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// Resolve with the navigation result, or null once `capMs` has passed. The
+// underlying waiter keeps its own timeout and rejection handler.
+function settleNavigation(navPromise, capMs) {
+  if (!navPromise) return Promise.resolve(null);
+  let timer;
+  return Promise.race([
+    navPromise,
+    new Promise((resolve) => { timer = setTimeout(() => resolve(null), Math.max(250, capMs)); }),
+  ]).finally(() => clearTimeout(timer));
+}
+
+// A gate applies to its host, that host's sub-domains, and environment
+// variants of the same site name (brand.com also covers stage-brand.com).
+function hostMatchesGate(host, gateHost) {
+  const bare = (value) => String(value || '').replace(/^www\./i, '').toLowerCase();
+  const h = bare(host);
+  const g = bare(gateHost);
+  if (!h || !g) return false;
+  if (h === g || h.endsWith('.' + g) || g.endsWith('.' + h)) return true;
+  const core = (value) => value.split('.').slice(0, -1).join('.');
+  const hc = core(h);
+  const gc = core(g);
+  if (!hc || !gc || gc.length < 4) return false;
+  const escaped = gc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp('(^|[.-])' + escaped + '($|[.-])').test(hc);
+}
+
 // Known HTML tags in raw class lists are hints from copy-paste (devtools shows
 // element+classes together). Strip them so the class-only selector matches any
 // element regardless of tag — e.g. <a> vs <button> on jQuery UI access gates.
@@ -237,12 +264,16 @@ async function handleGateConfirm(page, selectors, confirmText, opts = {}) {
     }
 
     return { clicked: false, via: null, text: '', match: 'none', totalMatched: 0 };
-  }, { sels: normalizedList, wanted: want, deadlineMs: timeoutMs }).catch(() => ({ clicked: false, via: null, text: '', match: 'error' }));
+  }, { sels: normalizedList, wanted: want, deadlineMs: timeoutMs }).catch(() => ({ clicked: false, via: null, text: '', match: 'error', interrupted: true }));
 
-  const navResult = await navPromise;
-  if (navResult !== null) {
-    if (!result.clicked) result.clicked = true;
-    await sleep(800);
+  // Only a click (or an evaluate torn down by the navigation it caused) can
+  // start a navigation. Waiting otherwise cost the whole budget on every page.
+  if (result.clicked || result.interrupted) {
+    const navResult = await settleNavigation(navPromise, Number(opts.postClickNavMs) || 4000);
+    if (navResult !== null) {
+      if (!result.clicked) result.clicked = true;
+      await sleep(800);
+    }
   }
   return { ...result, ms: Date.now() - start };
 }
@@ -362,10 +393,10 @@ async function runEntryStep(page, step, opts = {}) {
 
 
       return { clicked: false, via: null, absent: false };
-    }, { sels: selectors, wanted: want, deadlineMs: timeoutMs, graceWindow: graceMs, isAffirm: affirmative, sdkGraceWindow: sdkGraceMs }).catch(() => ({ clicked: false, via: null, absent: false }));
+    }, { sels: selectors, wanted: want, deadlineMs: timeoutMs, graceWindow: graceMs, isAffirm: affirmative, sdkGraceWindow: sdkGraceMs }).catch(() => ({ clicked: false, via: 'navigation', absent: false, interrupted: true }));
 
-    if (navPromise) {
-      const navResult = await navPromise;
+    if (navPromise && (res.clicked || res.interrupted)) {
+      const navResult = await settleNavigation(navPromise, navTimeoutMs);
       if (navResult !== null && !res.clicked) res.clicked = true;
     }
     if (res.clicked && step.settleMs) await sleep(Number(step.settleMs));
@@ -539,12 +570,15 @@ function matchEntryGate(gates, scenarioUrl) {
   return gates.find(g =>
     Array.isArray(g.hosts) && g.hosts.some(h => {
       const hh = String(h || '').toLowerCase();
-      return hh && (host === hh || host.includes(hh) || hh.includes(host));
+      return hostMatchesGate(host, hh);
     })
   ) || null;
 }
 
 module.exports = {
+  hostMatchesGate,
+  settleNavigation,
+  normalizeSelector,
   sleep,
   freezeMedia,
   freezeAnimations,

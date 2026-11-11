@@ -50,6 +50,20 @@ async function applyNetworkThrottling(page, profileKey) {
 
   const profile = NETWORK_PROFILES[profileKey];
 
+  // Chromium: shape latency and bandwidth for real through the DevTools
+  // protocol. Other engines fall back to request delay below.
+  try {
+    const session = await page.context().newCDPSession(page);
+    await session.send('Network.enable');
+    await session.send('Network.emulateNetworkConditions', {
+      offline: !!profile.offline,
+      latency: profile.latency || 0,
+      downloadThroughput: profile.offline ? 0 : (profile.downloadThroughput || -1),
+      uploadThroughput: profile.offline ? 0 : (profile.uploadThroughput || -1),
+    });
+    return { method: 'cdp', profile: profileKey };
+  } catch (_) { /* not Chromium — use routing */ }
+
   if (profile.offline) {
     await page.route('**', route => route.abort('internetdisconnected'));
     return;

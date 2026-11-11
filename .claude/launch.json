@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "qualitylens-engine",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["-e", "process.env.VQA_SKIP_OPEN='1';require('./scripts/start-legacy.cjs')"],
+      "port": 7893
+    }
+  ]
+}

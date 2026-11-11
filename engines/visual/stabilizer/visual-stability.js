@@ -32,8 +32,8 @@ async function waitForStability(page) {
 // ── Signal 1: DOM-quiet via MutationObserver ────────────────────────────────────
 
 async function waitForDomQuiet(page, vs) {
-  const quietMs = Number(vs.pollIntervalMs) * 2; // ~500ms by default
-  const capMs = Number(vs.timeoutMs) + 1000;     // ~3s by default
+  const quietMs = Number(DEFAULTS.domQuietMs) || Number(vs.pollIntervalMs) * 2;
+  const capMs = Math.max(quietMs + 200, Number(DEFAULTS.domQuietCapMs) || Number(vs.timeoutMs) + 1000);
 
   try {
     return await page.evaluate(({ quiet, cap }) => new Promise((resolve) => {
@@ -72,16 +72,36 @@ async function waitForPixelStability(page, vs) {
   let stableFrames = 0;
   const start = Date.now();
 
+  // Two full-width bands (top of the viewport and its lower part) catch hero
+  // carousels and late-rendering content that a small corner sample misses.
+  const size = (typeof page.viewportSize === 'function' && page.viewportSize()) || {};
+  const width = Math.max(200, Math.min(size.width || 1280, 1920));
+  const height = Math.max(200, size.height || 800);
+  const bandHeight = Math.min(160, Math.floor(height / 3));
+  const bands = [
+    { x: 0, y: 0, width, height: bandHeight },
+    { x: 0, y: Math.max(0, Math.floor(height * 0.6)), width, height: bandHeight },
+  ];
+  const shootBands = async () => {
+    const shots = [];
+    for (const clip of bands) {
+      let timer;
+      shots.push(await Promise.race([
+        page.screenshot({ clip, animations: 'disabled', caret: 'hide' }),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('band screenshot timed out')), 4000); }),
+      ]).finally(() => clearTimeout(timer)));
+    }
+    return shots;
+  };
+
   while (Date.now() - start < timeoutMs && Date.now() - start < hardCapMs) {
     let shot;
     try {
-      shot = await page.screenshot({
-        clip: { x: 0, y: 0, width: 200, height: 100 },
-      });
+      shot = await shootBands();
     } catch (_) { break; }
 
     if (previous) {
-      const diff = approximateDiffPercent(previous, shot);
+      const diff = Math.max(...shot.map((band, i) => approximateDiffPercent(previous[i], band)));
       if (diff < thresholdPct) {
         stableFrames += 1;
         if (stableFrames >= requiredStableFrames) return true;
@@ -118,3 +138,4 @@ function approximateDiffPercent(a, b) {
 }
 
 module.exports = waitForStability;
+module.exports.approximateDiffPercent = approximateDiffPercent;

@@ -1,166 +1,176 @@
 'use strict';
 
 /**
- * audit-reporter.js — Generates a self-contained audit-report.html.
+ * audit-reporter.js — audit-report.html from the Lighthouse results.
  *
- * Three parts:
- *   1. Score matrix — every URL × category as color-graded tiles.
- *   2. WCAG (Accessibility) issues summary — grouped by failing rule.
- *   3. Per-category breakdown for Performance / Best Practices / SEO.
+ *   1. Score matrix: every URL × category, linking to the native Lighthouse
+ *      report, with the change since the previous run and the failure reason
+ *      for any page that could not be audited.
+ *   2. Core Web Vitals per page.
+ *   3. Accessibility (WCAG) issues grouped by rule with affected pages.
+ *   4. Performance / Best practices / SEO issues grouped by rule.
  */
 
-const fs   = require('fs');
+const fs = require('fs');
 const path = require('path');
+const { esc, safeUrl, renderPage } = require('../report/theme');
 
 const CATEGORY_META = {
-  'performance':     { label: 'Performance',     icon: '⚡', color: '#3b82f6' },
-  'accessibility':   { label: 'Accessibility',    icon: '♿', color: '#8b5cf6' },
-  'best-practices':  { label: 'Best Practices',   icon: '✅', color: '#22c55e' },
-  'seo':             { label: 'SEO',              icon: '🔍', color: '#f59e0b' },
+  performance: { label: 'Performance' },
+  accessibility: { label: 'Accessibility' },
+  'best-practices': { label: 'Best practices' },
+  seo: { label: 'SEO' },
 };
 
 function scoreBand(score) {
-  if (score >= 90) return { label: 'Good', color: '#22c55e', bg: '#22c55e20' };
-  if (score >= 50) return { label: 'Needs Work', color: '#f59e0b', bg: '#f59e0b20' };
-  return { label: 'Poor', color: '#ef4444', bg: '#ef444420' };
+  if (score == null) return { label: '—', tone: 'muted' };
+  if (score >= 90) return { label: 'Good', tone: 'good' };
+  if (score >= 50) return { label: 'Needs work', tone: 'warn' };
+  return { label: 'Poor', tone: 'bad' };
+}
+
+const METRICS = [
+  ['largestContentfulPaintMs', 'LCP', (v) => (v / 1000).toFixed(1) + ' s', (v) => (v <= 2500 ? 'good' : v <= 4000 ? 'warn' : 'bad')],
+  ['cumulativeLayoutShift', 'CLS', (v) => v.toFixed(3), (v) => (v <= 0.1 ? 'good' : v <= 0.25 ? 'warn' : 'bad')],
+  ['totalBlockingTimeMs', 'TBT', (v) => Math.round(v) + ' ms', (v) => (v <= 200 ? 'good' : v <= 600 ? 'warn' : 'bad')],
+  ['firstContentfulPaintMs', 'FCP', (v) => (v / 1000).toFixed(1) + ' s', (v) => (v <= 1800 ? 'good' : v <= 3000 ? 'warn' : 'bad')],
+  ['speedIndexMs', 'Speed index', (v) => (v / 1000).toFixed(1) + ' s', (v) => (v <= 3400 ? 'good' : v <= 5800 ? 'warn' : 'bad')],
+];
+
+function buildSummary(results) {
+  const audited = results.filter((r) => r.scores && !r.error);
+  const summary = {
+    totalPages: results.length,
+    auditedPages: audited.length,
+    failedPages: results.length - audited.length,
+    accessibilityIssuePages: audited.filter((r) => r.failingIssues && (r.failingIssues.accessibility || []).length).length,
+    accessibilityIssues: audited.reduce((n, r) => n + ((r.failingIssues && r.failingIssues.accessibility) || []).length, 0),
+    averageScores: {},
+  };
+  for (const catId of Object.keys(CATEGORY_META)) {
+    const scores = audited.map((r) => r.scores[catId]).filter((s) => typeof s === 'number');
+    summary.averageScores[catId] = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
+  }
+  return summary;
+}
+
+function groupIssues(results, catId) {
+  const groups = new Map();
+  for (const r of results) {
+    for (const issue of ((r.failingIssues && r.failingIssues[catId]) || [])) {
+      if (!groups.has(issue.id)) groups.set(issue.id, { ...issue, pages: [], items: 0 });
+      const group = groups.get(issue.id);
+      group.pages.push(r.url);
+      group.items += issue.items || 0;
+    }
+  }
+  return Array.from(groups.values()).sort((a, b) => b.pages.length - a.pages.length || a.score - b.score);
+}
+
+/** Markdown links in Lighthouse descriptions → plain text + one "Learn more". */
+function describe(text) {
+  const raw = String(text || '');
+  const link = raw.match(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/);
+  const plain = esc(raw.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)\.?/g, '').trim());
+  return plain + (link ? ` <a href="${esc(link[2])}" target="_blank" rel="noopener">Learn more</a>` : '');
 }
 
 function writeAuditReport(results, opts = {}) {
   const outputPath = opts.outputPath || 'audit-report.html';
+  const summary = buildSummary(results);
+  const categories = Object.keys(CATEGORY_META).filter((c) => results.some((r) => r.scores && r.scores[c] != null));
+  const shown = categories.length ? categories : Object.keys(CATEGORY_META);
 
-  // Build summary
-  const urlsWithA11yIssues = results.filter(r =>
-    r.failingIssues && r.failingIssues.accessibility && r.failingIssues.accessibility.length
-  ).length;
+  // Previous run's scores for the same URL, when a history is available.
+  const previous = new Map();
+  const history = Array.isArray(opts.history) ? opts.history : [];
+  const prior = history.length > 1 ? history[history.length - 2] : null;
+  if (prior) for (const page of prior.pages || []) previous.set(page.url, page.scores || {});
 
-  const summary = {
-    totalPages: results.length,
-    accessibilityIssuePages: urlsWithA11yIssues,
-    averageScores: {},
+  const matrixRows = results.map((r) => {
+    const reportHref = r.reportFile ? `lighthouse/${encodeURIComponent(r.reportFile)}` : '';
+    const cells = shown.map((catId) => {
+      const score = r.scores ? r.scores[catId] : null;
+      const band = scoreBand(score);
+      const before = previous.get(r.url);
+      const delta = before && typeof before[catId] === 'number' && typeof score === 'number' ? score - before[catId] : 0;
+      const trend = delta ? `<span class="loc" title="Change since the previous run">${delta > 0 ? '▲ +' : '▼ '}${delta}</span>` : '';
+      const inner = `<span class="score ${band.tone}">${score == null ? '—' : score}</span><br><span class="loc">${band.label}</span> ${trend}`;
+      return `<td class="num">${reportHref && score != null ? `<a class="cell" href="${reportHref}" target="_blank" rel="noopener" title="Open the Lighthouse report">${inner}</a>` : inner}</td>`;
+    }).join('');
+    const link = safeUrl(r.url);
+    const failure = r.error
+      ? `<br><span class="badge bad">${esc(r.statusLabel || 'Audit failed')}</span> <span class="loc">${esc(r.error)}</span>`
+      : (r.gate && r.gate.ran ? ' <span class="badge info">gate cleared</span>' : '') + (r.runs > 1 ? ` <span class="badge muted">median of ${r.runs}</span>` : '');
+    return `<tr><td>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(r.url)}</a>` : esc(r.url)}${failure}</td>${cells}</tr>`;
+  }).join('');
+
+  const vitalsRows = results.filter((r) => r.metrics && Object.keys(r.metrics).length).map((r) => {
+    const cells = METRICS.map(([key, , format, tone]) => {
+      const value = r.metrics[key];
+      return `<td class="num">${typeof value === 'number' ? `<span class="badge ${tone(value)}">${format(value)}</span>` : '—'}</td>`;
+    }).join('');
+    return `<tr><td>${esc(r.url)}</td>${cells}</tr>`;
+  }).join('');
+
+  const issueTable = (catId) => {
+    const groups = groupIssues(results, catId);
+    if (!groups.length) return '';
+    const rows = groups.map((g) => `<tr>
+      <td><span class="mono">${esc(g.id)}</span></td>
+      <td><strong>${esc(g.title)}</strong>${g.displayValue ? ` <span class="loc">${esc(g.displayValue)}</span>` : ''}<br><span class="loc">${describe(g.description)}</span>
+        <details><summary class="loc">${g.pages.length} page${g.pages.length === 1 ? '' : 's'}</summary><ul class="reasons">${g.pages.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></details></td>
+      <td class="num">${g.items ? g.items + ' element' + (g.items === 1 ? '' : 's') : '—'}</td>
+      <td class="num"><span class="badge ${g.pages.length === results.length ? 'bad' : 'warn'}">${g.pages.length} of ${results.length}</span></td>
+    </tr>`).join('');
+    return `<h2>${esc(CATEGORY_META[catId].label)} — ${groups.length} rule${groups.length === 1 ? '' : 's'} to fix</h2>
+      <details class="page" open><summary>${esc(CATEGORY_META[catId].label)} issues</summary>
+      <table><thead><tr><th>Rule</th><th>Issue</th><th>Elements</th><th>Pages</th></tr></thead><tbody>${rows}</tbody></table></details>`;
   };
 
-  // Average scores per category
-  for (const catId of Object.keys(CATEGORY_META)) {
-    const scores = results.filter(r => r.scores && r.scores[catId] !== undefined).map(r => r.scores[catId]);
-    summary.averageScores[catId] = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
-  }
+  const tone = summary.failedPages ? 'issues' : summary.accessibilityIssuePages ? 'review' : 'clean';
+  const verdict = summary.failedPages
+    ? `${summary.failedPages} of ${summary.totalPages} page${summary.totalPages === 1 ? '' : 's'} could not be audited`
+    : summary.accessibilityIssuePages
+      ? `${summary.accessibilityIssuePages} of ${summary.totalPages} page${summary.totalPages === 1 ? '' : 's'} have accessibility issues`
+      : 'No accessibility issues found by Lighthouse';
 
-  // Score matrix — each cell is a link to that page's Lighthouse HTML report
-  const matrixRows = results.map(r => {
-    const lhReportPath = r.reportFile ? `lighthouse/${r.reportFile}` : null;
-    const cells = Object.keys(CATEGORY_META).map(catId => {
-      const score = r.scores ? r.scores[catId] : null;
-      const band = score !== null ? scoreBand(score) : { label: '—', color: '#6b7280', bg: '#1a2236' };
-      const content = `<div style="font-size:18px;font-weight:700;color:${band.color}">${score !== null ? score : '—'}</div>
-        <div style="font-size:9px;color:#6b7280;text-transform:uppercase">${band.label}</div>`;
-      if (lhReportPath) {
-        return `<td style="text-align:center;padding:8px;background:${band.bg};cursor:pointer" onclick="window.open('${lhReportPath}','_blank')" title="Open Lighthouse report for this page">
-          ${content}
-        </td>`;
-      }
-      return `<td style="text-align:center;padding:8px;background:${band.bg}">${content}</td>`;
-    }).join('');
-    const reportLink = lhReportPath || r.url;
-    return `<tr>
-      <td style="padding:8px;font-size:12px;word-break:break-all;max-width:300px"><a href="${reportLink}" target="_blank" style="color:#e2eaf6;text-decoration:none"${lhReportPath ? ' title="Open Lighthouse report"' : ''}>${r.url}</a>${r.error ? '<br><span style="color:#ef4444;font-size:11px">⚠ ' + r.error + '</span>' : ''}</td>
-      ${cells}
-    </tr>`;
+  const tiles = shown.map((catId) => {
+    const avg = summary.averageScores[catId];
+    return `<div class="tile ${scoreBand(avg).tone}"><div class="n">${avg == null ? '—' : avg}</div><div class="l">${esc(CATEGORY_META[catId].label)} avg</div></div>`;
   }).join('');
 
-  // WCAG issues summary
-  const a11yIssues = {};
-  for (const r of results) {
-    if (!r.failingIssues || !r.failingIssues.accessibility) continue;
-    for (const issue of r.failingIssues.accessibility) {
-      if (!a11yIssues[issue.id]) a11yIssues[issue.id] = { ...issue, pages: [], count: 0 };
-      a11yIssues[issue.id].pages.push(r.url);
-      a11yIssues[issue.id].count++;
-    }
-  }
+  const body = `
+<div class="verdict ${tone}">${esc(verdict)}</div>
+<div class="tiles">${tiles}</div>
+<h2>Scores by page</h2>
+<details class="page" open><summary>${summary.auditedPages} audited${summary.failedPages ? `, ${summary.failedPages} failed` : ''}</summary>
+<table><thead><tr><th>Page</th>${shown.map((c) => `<th class="num">${esc(CATEGORY_META[c].label)}</th>`).join('')}</tr></thead><tbody>${matrixRows}</tbody></table></details>
+${vitalsRows ? `<h2>Core Web Vitals (lab)</h2>
+<details class="page" open><summary>Loading and stability metrics</summary>
+<table><thead><tr><th>Page</th>${METRICS.map(([, label]) => `<th class="num">${label}</th>`).join('')}</tr></thead><tbody>${vitalsRows}</tbody></table></details>
+<p class="loc">Lab measurements from a simulated ${esc(opts.formFactor || 'desktop')} profile. Field data from real users can differ.</p>` : ''}
+${issueTable('accessibility') || '<h2>Accessibility</h2><div class="empty">Lighthouse found no failing accessibility rules. Automated checks cover only part of WCAG; manual review is still needed.</div>'}
+${['performance', 'best-practices', 'seo'].map(issueTable).join('')}`;
 
-  const a11yRows = Object.entries(a11yIssues)
-    .sort((a, b) => b[1].count - a[1].count)
-    .map(([id, issue]) => `
-      <tr>
-        <td style="padding:6px 8px;font-size:11px;color:#8b5cf6"><code>${id}</code></td>
-        <td style="padding:6px 8px;font-size:12px">${issue.title}</td>
-        <td style="padding:6px 8px;font-size:11px;color:#94a3b8">${Math.round(issue.score * 100)}</td>
-        <td style="padding:6px 8px;font-size:11px;color:#eab308">${issue.count} page${issue.count > 1 ? 's' : ''}</td>
-      </tr>
-      <tr><td colspan="4" style="padding:0 8px 8px;font-size:11px;color:#6b7280">${issue.description || ''}</td></tr>
-    `).join('') || '<tr><td colspan="4" style="padding:8px;color:#6b7280;font-size:12px">No accessibility issues found.</td></tr>';
+  const css = `
+.num{text-align:center;white-space:nowrap}
+.score{font-size:20px;font-weight:700}.score.good{color:var(--good)}.score.warn{color:var(--warn)}.score.bad{color:var(--bad)}.score.muted{color:var(--muted)}
+a.cell{display:block;text-decoration:none;color:inherit;border-radius:6px;padding:2px}a.cell:hover{background:var(--panel-2)}
+div.tile{cursor:default}`;
 
-  // Other category issues
-  const otherCats = ['performance', 'best-practices', 'seo'];
-  const otherSections = otherCats.map(catId => {
-    const meta = CATEGORY_META[catId];
-    const issues = {};
-    for (const r of results) {
-      if (!r.failingIssues || !r.failingIssues[catId]) continue;
-      for (const issue of r.failingIssues[catId]) {
-        if (!issues[issue.id]) issues[issue.id] = { ...issue, pages: [], count: 0 };
-        issues[issue.id].pages.push(r.url);
-        issues[issue.id].count++;
-      }
-    }
-    const rows = Object.entries(issues).sort((a, b) => b[1].count - a[1].count).map(([id, issue]) => `
-      <tr>
-        <td style="padding:4px 8px;font-size:11px;color:#94a3b8"><code>${id}</code></td>
-        <td style="padding:4px 8px;font-size:12px">${issue.title}</td>
-        <td style="padding:4px 8px;font-size:11px;color:#eab308">${issue.count} page${issue.count > 1 ? 's' : ''}</td>
-      </tr>`).join('');
-    if (!rows) return '';
-    return `<div style="margin-top:16px">
-      <h3 style="color:${meta.color};font-size:14px;margin-bottom:8px">${meta.icon} ${meta.label}</h3>
-      <table style="width:100%;border-collapse:collapse;font-size:12px"><tbody>${rows}</tbody></table>
-    </div>`;
-  }).join('');
-
-  const html = `<!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>Audit Report</title>
-<style>
-  *{box-sizing:border-box;margin:0;padding:0}
-  body{background:#0a0e17;color:#e2eaf6;font-family:system-ui,-apple-system,sans-serif;font-size:14px;padding:20px}
-  h1{font-size:20px;margin-bottom:4px}
-  h2{font-size:16px;margin:20px 0 10px;display:flex;align-items:center;gap:8px}
-  table{width:100%;border-collapse:collapse}
-  th{text-align:left;font-size:10px;color:#6b7280;text-transform:uppercase;padding:6px 8px;border-bottom:1px solid #1f2d45}
-  td{padding:6px 8px;border-bottom:1px solid #1a2236}
-  tr:hover td{background:#11182750}
-  ::-webkit-scrollbar{width:5px}
-  ::-webkit-scrollbar-thumb{background:#1f2d45;border-radius:3px}
-</style></head><body>
-<h1>📊 Audit Report</h1>
-<div style="color:#94a3b8;font-size:12px">Generated ${new Date().toLocaleString()} · ${results.length} page${results.length > 1 ? 's' : ''}</div>
-
-<!-- Part 1: Score Matrix -->
-<h2>📈 Scores by Page</h2>
-<div style="overflow-x:auto">
-<table>
-  <thead><tr>
-    <th style="width:280px">Page</th>
-    ${Object.values(CATEGORY_META).map(m => `<th style="text-align:center;width:100px">${m.icon} ${m.label}</th>`).join('')}
-  </tr></thead>
-  <tbody>${matrixRows}</tbody>
-</table></div>
-
-<!-- Part 2: WCAG Issues -->
-<h2>♿ Accessibility (WCAG) Issues</h2>
-<div style="background:#1a2236;border-radius:8px;padding:12px;border:1px solid #1f2d45">
-<div style="font-size:12px;color:#94a3b8;margin-bottom:8px">${urlsWithA11yIssues} of ${results.length} page${results.length > 1 ? 's' : ''} have accessibility issues</div>
-<table><thead><tr><th>Rule</th><th>Issue</th><th>Score</th><th>Affects</th></tr></thead><tbody>${a11yRows}</tbody></table></div>
-
-<!-- Part 3: Other Categories -->
-${otherSections}
-</body></html>`;
+  const html = renderPage({
+    title: 'Performance & accessibility audit',
+    siteName: opts.siteName,
+    subtitle: `${summary.totalPages} page${summary.totalPages === 1 ? '' : 's'} · Lighthouse · ${opts.formFactor || 'desktop'}`,
+    body,
+    css,
+  });
 
   if (outputPath === 'string') return html;
-
-  const dir = path.dirname(outputPath);
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   fs.writeFileSync(outputPath, html, 'utf8');
   return { htmlPath: outputPath, summary };
 }
 
-module.exports = { writeAuditReport };
+module.exports = { writeAuditReport, buildSummary, groupIssues };

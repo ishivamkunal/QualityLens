@@ -153,6 +153,7 @@ function renderHtml(results, meta) {
   const CRITICAL = ${JSON.stringify(CRITICAL_CATEGORIES)};
   let activeFilter='all';
   let statusFilter='all';
+  let deviceFilter='all';
   const skey = (l) => (l.status != null ? String(l.status) : 'none');
 
   function catBadge(cat){return '<span class="cat cat-'+cat+'">'+(ICON[cat]||'')+' '+(LABEL[cat]||cat)+'</span>';}
@@ -174,7 +175,7 @@ function renderHtml(results, meta) {
     const leaks=[];
     (DATA.pages||[]).forEach(p=>(p.links||[]).forEach(l=>{if(l.category==='env-leak')leaks.push({page:p.pageUrl,href:l.href,finalUrl:l.finalUrl,detail:l.detail});}));
     el.innerHTML='<h2>&#9888; '+n+' environment leak'+(n===1?'':'s')+' detected</h2><p>'+DESC['env-leak']+'</p><ul>'+leaks.map(k=>
-      '<li><a href="'+k.href+'" target="_blank" rel="noopener">'+k.href+'</a>'+(k.finalUrl&&k.finalUrl!==k.href?' <span class="src">&rarr; '+k.finalUrl+'</span>':'')+'<br><span class="src">on '+k.page+(k.detail?' &mdash; '+k.detail:'')+'</span></li>'
+      '<li><a href="'+esc(k.href)+'" target="_blank" rel="noopener">'+esc(k.href)+'</a>'+(k.finalUrl&&k.finalUrl!==k.href?' <span class="src">&rarr; '+k.finalUrl+'</span>':'')+'<br><span class="src">on '+k.page+(k.detail?' &mdash; '+k.detail:'')+'</span></li>'
     ).join('')+'</ul>';
   }
 
@@ -186,6 +187,8 @@ function renderHtml(results, meta) {
     let t='';
     if(l.verifiedInBrowser)t+='<span class="tag">&#10004; verified in-browser</span>';
     if(l.tlsRelaxed)t+='<span class="tag">cert not verifiable</span>';
+    if(l.deviceScope&&l.deviceScope!=='all')t+='<span class="tag">'+esc(l.deviceScope)+'</span>';
+    if(l.visible===false)t+='<span class="tag">hidden on this screen</span>';
     return t;
   }
 
@@ -199,13 +202,13 @@ function renderHtml(results, meta) {
     let html='';
     (DATA.pages||[]).forEach(page=>{
       const all=page.links||[];
-      const links=all.filter(l=>(activeFilter==='all'||l.category===activeFilter)&&(statusFilter==='all'||skey(l)===statusFilter));
+      const links=all.filter(l=>(activeFilter==='all'||l.category===activeFilter)&&(statusFilter==='all'||skey(l)===statusFilter)&&(deviceFilter==='all'||(l.devices||[]).includes(deviceFilter)));
       if(!links.length)return;
       const open=(activeFilter!=='all')||links.some(l=>CRITICAL.includes(l.category));
-      html+='<details class="page"'+(open?' open':'')+'><summary>'+(page.pageUrl?'<a href="'+page.pageUrl+'" target="_blank" rel="noopener" style="color:#7cc0ff;text-decoration:none" onclick="event.stopPropagation()">'+(page.pageLabel||page.pageUrl)+'</a>':(page.pageLabel||''))+' <span class="host">'+(page.pageHost||'')+' &middot; '+links.length+' link(s)</span><span class="pcount">'+pageMiniCounts(all)+'</span></summary>';
+      html+='<details class="page"'+(open?' open':'')+'><summary>'+(page.pageUrl?'<a href="'+esc(page.pageUrl)+'" target="_blank" rel="noopener" style="color:#7cc0ff;text-decoration:none" onclick="event.stopPropagation()">'+(page.pageLabel||page.pageUrl)+'</a>':(page.pageLabel||''))+' <span class="host">'+(page.pageHost||'')+' &middot; '+links.length+' link(s)</span><span class="pcount">'+pageMiniCounts(all)+'</span></summary>';
       html+='<table><thead><tr><th>Link text</th><th>Status</th><th>Target</th><th>Final URL</th><th>Locator</th></tr></thead><tbody>';
       links.forEach(l=>{
-        html+='<tr class="row-'+l.category+'"><td>'+esc(l.text||'(no text)')+tags(l)+'</td><td>'+catBadge(l.category)+'<br><span class="loc">'+(l.status!=null?('HTTP '+l.status):'&mdash;')+'</span>'+(l.detail?'<br><span class="detail">'+esc(l.detail)+'</span>':'')+'</td><td><a href="'+l.href+'" target="_blank" rel="noopener">'+esc(l.href)+'</a>'+(l.browserTitle?'<br><span class="loc" title="Page title fetched in-browser &mdash; confirms the page opened">&#128196; &ldquo;'+esc(l.browserTitle)+'&rdquo;</span>':'')+'</td><td><span class="loc">'+(l.finalUrl&&l.finalUrl!==l.href?esc(l.finalUrl):'&mdash;')+'</span></td><td><span class="loc">'+(l.section||'')+'<br>'+(l.selector||'')+'</span></td></tr>';
+        html+='<tr class="row-'+l.category+'"><td>'+esc(l.text||'(no text)')+tags(l)+'</td><td>'+catBadge(l.category)+'<br><span class="loc">'+(l.status!=null?('HTTP '+l.status):'&mdash;')+'</span>'+(l.detail?'<br><span class="detail">'+esc(l.detail)+'</span>':'')+'</td><td><a href="'+esc(l.href)+'" target="_blank" rel="noopener">'+esc(l.href)+'</a>'+(l.browserTitle?'<br><span class="loc" title="Page title fetched in-browser &mdash; confirms the page opened">&#128196; &ldquo;'+esc(l.browserTitle)+'&rdquo;</span>':'')+'</td><td><span class="loc">'+(l.finalUrl&&l.finalUrl!==l.href?esc(l.finalUrl):'&mdash;')+'</span></td><td><span class="loc">'+(l.section||'')+'<br>'+(l.selector||'')+'</span></td></tr>';
       });
       html+='</tbody></table></details>';
     });
@@ -220,6 +223,17 @@ function renderHtml(results, meta) {
     sel.innerHTML='<option value="all">All statuses</option>'+codes.map(c=>'<option value="'+c+'">'+(c==='none'?'(no status)':('HTTP '+c))+'</option>').join('');
     sel.value=statusFilter;
     sel.onchange=()=>{statusFilter=sel.value;renderPages();};
+    // Device filter: only offered when links were collected on several screens.
+    const devices=new Set();
+    (DATA.pages||[]).forEach(p=>(p.devices||[]).forEach(d=>devices.add(d)));
+    if(devices.size>1&&!document.getElementById('deviceFilter')){
+      const dsel=document.createElement('select');
+      dsel.id='deviceFilter';dsel.className=sel.className;dsel.setAttribute('aria-label','Filter by screen');
+      dsel.style.cssText=sel.style.cssText;dsel.style.marginLeft='8px';
+      dsel.innerHTML='<option value="all">All screens</option>'+[...devices].map(d=>'<option value="'+esc(d)+'">'+esc(d)+'</option>').join('');
+      dsel.onchange=()=>{deviceFilter=dsel.value;renderPages();};
+      sel.after(dsel);
+    }
   }
 
   renderStats();renderStatusFilter();renderLeakPanel();renderLegend();renderPages();

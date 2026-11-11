@@ -90,6 +90,16 @@ function projectPaths(slug, runId) {
     layoutDataDir: path.join(run, 'layout-data'),
     layoutReport:  path.join(run, 'layout-report.html'),
 
+    // Health / smoke check
+    healthDataDir: path.join(run, 'health-data'),
+    healthReport:  path.join(run, 'health-report.html'),
+    healthResults: path.join(run, 'health-results.json'),
+
+    // Scan runner + machine-readable run summary
+    scanSummary:   path.join(run, 'scan-summary.json'),
+    runSummary:    path.join(run, 'run-summary.json'),
+    auditHistory:  path.join(base, 'audit-history.json'),
+
     // Temporary scan directory for links-only
     linkscanDir:   path.join(run, '.linkscan_tmp'),
   };

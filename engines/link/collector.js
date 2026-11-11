@@ -62,15 +62,32 @@ async function collectLinks(page) {
       try { href = new URL(rawHref, window.location.href).href; }
       catch (_) { return; }
 
-      if (map.has(href)) { map.get(href).count += 1; return; }
+      if (!/^https?:$/i.test(new URL(href).protocol)) return;
 
-      map.set(href, {
+      // The fragment never changes which document is fetched.
+      const target = href.split('#')[0];
+      const img = a.querySelector('img[alt]');
+      const text = (a.innerText || a.getAttribute('aria-label') || (img && img.getAttribute('alt')) || '')
+        .replace(/\s+/g, ' ').trim().slice(0, 200);
+
+      // Key by destination AND visible text. One destination is often reached
+      // from several distinct anchors (a nav item, a card, a footer link);
+      // keying by href alone kept only the first label and hid the rest.
+      const key = target + '\n' + text;
+      if (map.has(key)) { map.get(key).count += 1; return; }
+
+      const rect = a.getBoundingClientRect();
+      const style = window.getComputedStyle(a);
+      map.set(key, {
         rawHref,
-        href,
-        text: (a.innerText || a.getAttribute('aria-label') || '').trim().slice(0, 200),
+        href: target,
+        fragment: href.includes('#') ? href.slice(href.indexOf('#')) : '',
+        text,
         title: a.getAttribute('title') || '',
         selector: uniqueSelector(a),
         section: nearestHeading(a),
+        visible: rect.width > 0 && rect.height > 0 && style.visibility !== 'hidden' && style.display !== 'none',
+        newTab: a.getAttribute('target') === '_blank',
         count: 1,
       });
     });

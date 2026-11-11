@@ -75,11 +75,22 @@ const NAV_TIMEOUT_MS = (() => {
 
 // ── Capture concurrency (env-overridable, clamped 1-12) ─────────────────────────
 
-const ASYNC_CAPTURE_LIMIT = (() => {
-  const n = parseInt(process.env.VQA_CAPTURE_CONCURRENCY || '', 10);
-  if (Number.isFinite(n) && n >= 1) return Math.min(n, 12);
+// Resolved per run: the dashboard's setting wins, then the environment, then
+// the default. (A module-level constant ignored the dashboard entirely.)
+function resolveCaptureLimit(formData) {
+  const adv = (formData && formData.advancedSettings) || {};
+  for (const candidate of [adv.asyncCaptureLimit, formData && formData.concurrency, process.env.VQA_CAPTURE_CONCURRENCY]) {
+    const n = parseInt(candidate, 10);
+    if (Number.isFinite(n) && n >= 1) return Math.min(n, 12);
+  }
   return DEFAULTS.captureConcurrency;
-})();
+}
+
+/** A delay of 0 is meaningful (redirecting gates need it), so test for a number. */
+function resolveDelay(formData, tpl) {
+  const n = parseInt(formData && formData.delay, 10);
+  return Number.isFinite(n) && n >= 0 ? Math.min(n, 30000) : tpl.delay;
+}
 
 const ASYNC_COMPARE_LIMIT = 50;
 
@@ -193,8 +204,9 @@ function buildGateSteps(componentKeys, values) {
 
     } else if (field.type === 'select') {
       const raw = values && values[field.key];
-      const selector = (raw && raw.selector) || field.selectorPlaceholder || '';
-      const value = (raw && raw.value) || field.valuePlaceholder || '';
+      // Placeholders are examples for the form, never values to act on.
+      const selector = String((raw && raw.selector) || '').trim();
+      const value = String((raw && raw.value) || '').trim();
       if (!selector || !value) return;
 
       steps.push({
@@ -209,8 +221,8 @@ function buildGateSteps(componentKeys, values) {
 
     } else if (field.type === 'text') {
       const raw = values && values[field.key];
-      const selector = (raw && raw.selector) || field.selectorPlaceholder || '';
-      const value = (raw && raw.value) || field.valuePlaceholder || '';
+      const selector = String((raw && raw.selector) || '').trim();
+      const value = String((raw && raw.value) || '').trim();
       if (!selector || !value) return;
 
       steps.push({
@@ -232,10 +244,13 @@ function buildGateSteps(componentKeys, values) {
  */
 function presetToComponents(presetId) {
   const presets = {
-    'gate-confirm':  ['cookie', 'gate'],
-    'region-flow': ['cookie', 'region', 'role', 'submit'],
-    'full-auth':    ['cookie', 'region', 'role', 'country', 'gate', 'submit'],
-    'cookie-only':  ['cookie'],
+    'none':           [],
+    'cookie-only':    ['cookie'],
+    'gate-confirm':   ['cookie', 'gate'],
+    'region-role':    ['cookie', 'region', 'role', 'submit'],
+    'region-flow':    ['cookie', 'region', 'role', 'submit'], // older saved setups
+    'country-select': ['cookie', 'country', 'submit'],
+    'full-auth':      ['cookie', 'region', 'role', 'country', 'gate', 'submit'],
   };
   return presets[presetId] || [];
 }
@@ -314,7 +329,7 @@ function generateRuntimeConfigs(formData, projectRoot) {
       readyEvent:           '',
       readySelector:        '',
       gotoParameters:       { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT_MS },
-      delay:                (formData.delay != null && !isNaN(parseInt(formData.delay, 10))) ? parseInt(formData.delay, 10) : tpl.delay,
+      delay:                resolveDelay(formData, tpl),
       onBeforeScript:       'runtime-before.js',
       onReadyScript:        'runtime-handler.js',
       hideSelectors:        stickyForScenario,
@@ -351,7 +366,7 @@ function generateRuntimeConfigs(formData, projectRoot) {
           readyEvent:           '',
           readySelector:        '',
           gotoParameters:       { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT_MS },
-          delay:                (formData.delay != null && !isNaN(parseInt(formData.delay, 10))) ? parseInt(formData.delay, 10) : tpl.delay,
+          delay:                resolveDelay(formData, tpl),
           onBeforeScript:       'runtime-before.js',
           onReadyScript:        'runtime-handler.js',
           hideSelectors:        stickyForScenario,
@@ -381,19 +396,47 @@ function generateRuntimeConfigs(formData, projectRoot) {
     });
   }
 
-  const scenarios = deviceScenarios.length ? standardScenarios.concat(deviceScenarios) : standardScenarios;
-
   // ── Resolve viewports ─────────────────────────────────────────────────────────
   const viewportLabels = formData.viewportLabels || ['desktop', 'phone', 'iPad'];
   // Profile defaults apply only when the user has not explicitly chosen devices.
   const viewportChoices = Array.isArray(formData.viewportLabels) ? DEFAULT_VIEWPORTS : tpl.viewports;
   let viewports = viewportChoices.filter(v => viewportLabels.includes(v.label));
-  if (viewports.length === 0 && !(formData.devicePresets || []).length && !formData.customViewports)
-    throw new Error('Select at least one viewport or device before starting a run.');
+  if (viewports.length === 0 && !deviceScenarios.length && !formData.customViewports)
+    throw new Error('Select at least one screen size or device before starting a run.');
 
   const customVPs = parseCustomViewports(formData.customViewports);
   customVPs.forEach(vp => {
     if (!viewports.some(v => v.label === vp.label)) viewports.push(vp);
+  });
+
+  // With only device presets chosen there is no shared screen size, so the
+  // standard scenarios (which use the shared list) are left out.
+  const scenarios = viewports.length ? standardScenarios.concat(deviceScenarios) : deviceScenarios;
+  // BackstopJS requires a non-empty top-level list even when every scenario
+  // carries its own.
+  const backstopViewports = viewports.length ? viewports : [deviceScenarios[0].viewports[0]];
+
+  // ── Scan runner targets (links, images, console, layout, health) ───────────
+  // The scan always checks the site under test: the comparison target in a
+  // site-to-site run, otherwise the listed URLs.
+  const scanPages = rawUrls.map((liveUrl, i) => ({
+    label: urlToLabel(formData.siteName, liveUrl),
+    url: testUrls[i] || liveUrl,
+  }));
+  const scanViewports = viewports.map(v => ({ label: v.label, width: v.width, height: v.height }));
+  (Array.isArray(formData.devicePresets) ? formData.devicePresets : []).forEach((deviceName) => {
+    const dev = getDeviceDescriptor(deviceName);
+    if (!dev) return;
+    scanViewports.push({
+      label: dev.name,
+      deviceName: dev.name,
+      width: dev.viewport.width,
+      height: dev.viewport.height,
+      userAgent: dev.userAgent,
+      isMobile: !!dev.isMobile,
+      hasTouch: !!dev.hasTouch,
+      deviceScaleFactor: dev.deviceScaleFactor,
+    });
   });
 
   // ── Custom selectors ──────────────────────────────────────────────────────────
@@ -458,22 +501,28 @@ function generateRuntimeConfigs(formData, projectRoot) {
     outPaths = projectPaths(siteSlug, runId);
   }
 
-  // ── Link check settings ───────────────────────────────────────────────────────
+  // ── Check selection ───────────────────────────────────────────────────────────
+  // A check runs only when it was explicitly selected.
   const checkLinks = formData.checkLinks === true || formData.action === 'links-only';
-  const linkLeakHosts = (formData.linkLeakHostsRaw || '').split('\n').map(s => s.trim()).filter(Boolean);
-
-  // ── Image check settings ──────────────────────────────────────────────────────
+  const linkLeakHosts = (formData.linkLeakHostsRaw || '').split(/[\n,]/).map(s => s.trim()).filter(Boolean);
   const checkImages = formData.checkImages === true;
-
-  // ── Console error checking ────────────────────────────────────────────────────
   const checkConsole = formData.checkConsole === true;
+  const checkLayout = formData.checkLayout === true;
+  const checkHealth = formData.checkHealth === true || formData.action === 'health-only';
 
   // ── Audit settings ────────────────────────────────────────────────────────────
-  const runAudit = formData.runAudit === true;
-  const auditCategories = Array.isArray(formData.auditCategories)
-    ? formData.auditCategories
-    : ['performance', 'accessibility', 'best-practices', 'seo'];
-  const auditFormFactor = formData.auditFormFactor || 'desktop';
+  const runAudit = formData.runAudit === true || formData.action === 'audit-only';
+  const KNOWN_CATEGORIES = ['performance', 'accessibility', 'best-practices', 'seo'];
+  const chosenCategories = Array.isArray(formData.auditCategories)
+    ? formData.auditCategories.filter(c => KNOWN_CATEGORIES.includes(c))
+    : [];
+  const auditCategories = chosenCategories.length ? chosenCategories : KNOWN_CATEGORIES;
+  const auditFormFactor = formData.auditFormFactor === 'mobile' ? 'mobile' : 'desktop';
+  const auditUrls = [...new Set(scanPages.map(p => p.url))];
+
+  const chromeExecutable = formData.browser === 'edge'
+    ? (formData.edgePath || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe')
+    : firstExistingPath(CHROME_CANDIDATES);
 
   // ── Build runtime-config.json ────────────────────────────────────────────────
   const runtimeConfig = {
@@ -500,10 +549,11 @@ function generateRuntimeConfigs(formData, projectRoot) {
     cookieConsentSelectors,
     gateConfirmSelector,
     stickyHideSelectors,
-    gateConfirmText:       cs.gateConfirmRaw || '',
+    gateConfirmText:       String(cs.gateConfirmText || (tpl.selectors && tpl.selectors.gateConfirmText) || 'yes'),
 
     // Entry gates
     entryGates,
+    gateProbeMs:           Number((formData.advancedSettings || {}).gateProbeMs) || undefined,
 
     // Advanced settings (engine tunables)
     advancedSettings: formData.advancedSettings || {},
@@ -526,10 +576,25 @@ function generateRuntimeConfigs(formData, projectRoot) {
     runAudit,
     auditCategories,
     auditFormFactor,
+    auditUrls,
     auditDismiss:         formData.auditDismiss !== false,
 
+    // Health / smoke check
+    checkHealth,
+
+    // Scan runner: one visit per page × screen feeds every non-visual check
+    scan: {
+      pages: scanPages,
+      viewports: scanViewports,
+      checks: { links: checkLinks, images: checkImages, console: checkConsole, layout: checkLayout, health: checkHealth },
+      concurrency: Math.min(resolveCaptureLimit(formData), 6),
+      navTimeoutMs: NAV_TIMEOUT_MS,
+      slowMs: Number(formData.healthSlowMs) > 0 ? Number(formData.healthSlowMs) : 5000,
+      executablePath: chromeExecutable || undefined,
+    },
+
     // Layout Integrity Engine v2
-    checkLayout:          formData.checkLayout !== false,
+    checkLayout,
     embedScreenshots:     formData.embedScreenshots !== false,
     screenshotQuality:    typeof formData.screenshotQuality === 'number' ? formData.screenshotQuality : 70,
     layoutElementCap:     typeof formData.layoutElementCap  === 'number' ? formData.layoutElementCap  : 150,
@@ -575,7 +640,7 @@ function generateRuntimeConfigs(formData, projectRoot) {
 
   const backstopConfig = {
     id:                   `vqa_${siteSlug}`,
-    viewports,
+    viewports:            backstopViewports,
     scenarios,
     paths: backstopPaths,
     report:               ['browser'],
@@ -596,7 +661,7 @@ function generateRuntimeConfigs(formData, projectRoot) {
       },
       contextOptions: browserProfile.contextOptions(),
     },
-    asyncCaptureLimit:    ASYNC_CAPTURE_LIMIT,
+    asyncCaptureLimit:    resolveCaptureLimit(formData),
     asyncCompareLimit:    ASYNC_COMPARE_LIMIT,
     debug:                true,
     debugWindow:          false,

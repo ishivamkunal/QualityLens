@@ -127,12 +127,27 @@ If you prefer to run tests from the command line instead of the dashboard, you c
 
 ```bash
 npm run studio              # Open the local configuration dashboard
-npm run links               # Validate links from the latest run configuration
-npm run audit               # Run Lighthouse audits for the latest run configuration
+node cli.js scan            # One browser visit per page × screen: collects evidence for
+                            #   links, images, browser errors, layout and health
+node cli.js links           # Validate the collected links, write link-report.html
+node cli.js images          # Verify the collected images, write image-report.html
+node cli.js console         # Write the browser-error report (+ Excel workbook)
+node cli.js layout          # Write the layout report
+node cli.js health          # Write the health / smoke report
+npm run audit               # Run Lighthouse (clears gates first), write audit-report.html
 npm run backstop:reference  # Create initial visual baselines for comparison
 npm run backstop:test       # Run visual tests and compare against baselines
 npm run backstop:approve    # Approve the latest visual test results as the new baselines
 ```
+
+Each command reads `runtime-config.json` (written by the studio when a run starts) and exits 1 when it finds problems, so any of them can gate a CI job.
+
+### How the engines fit together
+
+- **Visual comparison** runs through the BackstopJS fork and only takes screenshots.
+- **The scan runner** (`engines/scan/page-scanner.js`) visits every page × screen once and feeds links, images, browser errors, layout and health. It never touches a visual baseline.
+- **Lighthouse** launches its own browser profile, clears gates in it, drops the HTTP cache, then measures.
+- All three prepare a page with the same pipeline (`engines/visual/runtime/prepare-page.js`), so a cookie banner or access gate is cleared identically everywhere.
 
 ---
 

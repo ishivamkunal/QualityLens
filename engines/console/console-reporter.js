@@ -13,6 +13,8 @@ const TYPE_LABEL = {
   'js-exception': 'JS exception',
   'console.error': 'console.error',
   'promise-rejection': 'Promise rejection',
+  'http-error': 'Failed request (HTTP)',
+  'network-failure': 'Network failure',
 };
 
 function escapeHtml(str) {
@@ -32,6 +34,22 @@ function buildData(pages) {
   let totalErrors = 0;
   let pagesWithErrors = 0;
   const out = [];
+
+  // The scan runner writes one record per page × screen size. Fold them into
+  // one record per page and remember which screens showed each error.
+  const merged = new Map();
+  for (const page of pages || []) {
+    const key = page.pageUrl || page.pageLabel;
+    if (!merged.has(key)) merged.set(key, { pageUrl: page.pageUrl, pageLabel: (page.pageLabel || page.pageUrl || '').replace(/ \([^)]*\)$/, ''), errors: new Map() });
+    const target = merged.get(key);
+    for (const e of (page.errors || [])) {
+      const id = `${e.type}|${e.message}|${String(e.location || '').split('?')[0]}`;
+      if (!target.errors.has(id)) target.errors.set(id, { ...e, devices: [] });
+      if (page.viewport && !target.errors.get(id).devices.includes(page.viewport)) target.errors.get(id).devices.push(page.viewport);
+    }
+  }
+  pages = Array.from(merged.values()).map((p) => ({ ...p, errors: Array.from(p.errors.values()) }));
+
   for (const page of pages || []) {
     let origin = '';
     try { origin = new URL(page.pageUrl).origin; } catch (_) { origin = page.pageUrl || ''; }
@@ -107,6 +125,8 @@ function renderHtml(data, meta) {
   .cat-js-exception { background:var(--bad); }
   .cat-promise-rejection { background:var(--warn); }
   .cat-console\\.error { background:var(--accent); }
+  .cat-http-error { background:#f0883e; }
+  .cat-network-failure { background:#bc8cff; }
   .msg { font-family:Consolas,monospace; font-size:12px; word-break:break-word; }
   .loc { color:var(--muted); font-family:Consolas,monospace; font-size:11px; word-break:break-all; }
   .filters { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 16px; }
@@ -202,6 +222,8 @@ async function writeConsoleExcel(pages, meta = {}) {
     'js-exception': 'FFF85149',       // red
     'promise-rejection': 'FFD29922',  // amber
     'console.error': 'FF58A6FF',      // blue
+    'http-error': 'FFF0883E',         // orange
+    'network-failure': 'FFBC8CFF',    // violet
   };
 
   const wb = new ExcelJS.Workbook();
