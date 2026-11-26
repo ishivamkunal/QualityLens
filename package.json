@@ -11,6 +11,8 @@
     "native:build": "cargo build --release --manifest-path native/Cargo.toml",
     "native:test": "cargo test --release --manifest-path native/Cargo.toml",
     "native:install": "node scripts/native-install.cjs",
+    "desktop:stage": "node scripts/desktop-stage.cjs",
+    "desktop:build": "node scripts/desktop-stage.cjs && cd desktop && tauri build",
     "bench:diff": "node bench/diff-parity.cjs",
     "bench:links": "node bench/links-parity.cjs",
     "bench:aa": "node bench/aa-calibrate.cjs",
