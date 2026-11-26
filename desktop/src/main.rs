@@ -1,0 +1,281 @@
+//! QualityLens desktop shell.
+//!
+//! Starts the QualityLens Node server on a port the OS chooses, shows a
+//! splash screen until it answers, then loads the dashboard in the window.
+//! The server and everything it starts (browsers, Lighthouse, the native
+//! engine) live in a Windows Job Object, so closing or crashing the app can
+//! never leave processes behind.
+//!
+//! Layout of an installed copy (resource directory):
+//!   app/       the QualityLens project (package.json, cli.js, node_modules…)
+//!   runtime/   node.exe
+//! In development the repository itself is used, with `node` from PATH.
+
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpStream;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+
+const START_TIMEOUT: Duration = Duration::from_secs(90);
+
+struct Server {
+    child: Mutex<Option<Child>>,
+    #[cfg(windows)]
+    _job: Option<job::Job>,
+}
+
+/// Where the project and Node live: bundled resources, or the repository.
+fn locate(app: &tauri::AppHandle) -> (PathBuf, PathBuf) {
+    if let Ok(dir) = std::env::var("QL_APP_DIR") {
+        return (PathBuf::from(dir), PathBuf::from("node"));
+    }
+    if let Ok(res) = app.path().resource_dir() {
+        let bundled = res.join("app");
+        if bundled.join("package.json").exists() {
+            let node = res.join("runtime").join(if cfg!(windows) { "node.exe" } else { "node" });
+            return (bundled, if node.exists() { node } else { PathBuf::from("node") });
+        }
+    }
+    // Development: desktop/ sits inside the repository.
+    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+    (repo.canonicalize().unwrap_or(repo), PathBuf::from("node"))
+}
+
+fn command(node: &Path, app_dir: &Path, args: &[&str]) -> Command {
+    let mut cmd = Command::new(node);
+    cmd.args(args).current_dir(app_dir).env("VQA_SKIP_OPEN", "1").env("FORCE_COLOR", "0");
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    cmd
+}
+
+fn say(window: &WebviewWindow, js_fn: &str, text: &str) {
+    let arg = serde_json::to_string(text).unwrap_or_else(|_| "\"\"".into());
+    let _ = window.eval(format!("window.{js_fn} && window.{js_fn}({arg})"));
+}
+
+/// Browser checks need Playwright's Chromium. Download it once if missing.
+fn ensure_browser(node: &Path, app_dir: &Path, window: &WebviewWindow) -> Result<(), String> {
+    let probe = command(node, app_dir, &["-e", "const fs=require('fs');const p=require('playwright').chromium.executablePath();process.exit(fs.existsSync(p)?0:3)"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map_err(|e| format!("Could not start Node ({}): {e}", node.display()))?;
+    if probe.success() {
+        return Ok(());
+    }
+    say(window, "qlStatus", "Downloading the browser engine (one time, about 150 MB)…");
+    let cli = app_dir.join("node_modules").join("playwright").join("cli.js");
+    let out = command(node, app_dir, &[&cli.to_string_lossy(), "install", "chromium"])
+        .output()
+        .map_err(|e| format!("Could not download the browser engine: {e}"))?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(format!("Downloading the browser engine failed:\n{}", String::from_utf8_lossy(&out.stderr)))
+    }
+}
+
+/// One GET to the server; true when it answers 200.
+fn answers(port: u16) -> bool {
+    let Ok(mut s) = TcpStream::connect_timeout(&([127, 0, 0, 1], port).into(), Duration::from_millis(800)) else { return false };
+    let _ = s.set_read_timeout(Some(Duration::from_secs(3)));
+    if s.write_all(b"GET /api/status HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n").is_err() {
+        return false;
+    }
+    let mut head = [0u8; 16];
+    matches!(s.read(&mut head), Ok(n) if n >= 12 && &head[9..12] == b"200")
+}
+
+fn start_server(app: &tauri::AppHandle, window: &WebviewWindow, adopt: &dyn Fn(&Child)) -> Result<(u16, Child), String> {
+    let (app_dir, node) = locate(app);
+    ensure_browser(&node, &app_dir, window)?;
+    say(window, "qlStatus", "Starting the local engine…");
+
+    let log_dir = app.path().app_log_dir().map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&log_dir).map_err(|e| e.to_string())?;
+    let log_path = log_dir.join("server.log");
+    let log = Arc::new(Mutex::new(std::fs::File::create(&log_path).map_err(|e| e.to_string())?));
+
+    // Port 0: the OS picks a free port and the server prints the address.
+    let mut child = command(&node, &app_dir, &["cli.js", "studio"])
+        .env("STUDIO_PORT", "0")
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("Could not start Node ({}): {e}", node.display()))?;
+    // Into the job before it can start anything of its own.
+    adopt(&child);
+
+    let (tx, rx) = std::sync::mpsc::channel::<u16>();
+    let stdout = child.stdout.take().expect("piped");
+    let stderr = child.stderr.take().expect("piped");
+    {
+        let log = log.clone();
+        std::thread::spawn(move || {
+            let mut sent = false;
+            for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+                if let Ok(mut f) = log.lock() {
+                    let _ = writeln!(f, "{line}");
+                }
+                if !sent {
+                    if let Some(port) = line.split("http://127.0.0.1:").nth(1).and_then(|r| r.split(|c: char| !c.is_ascii_digit()).next()).and_then(|p| p.parse().ok()) {
+                        let _ = tx.send(port);
+                        sent = true;
+                    }
+                }
+            }
+        });
+    }
+    std::thread::spawn(move || {
+        for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+            if let Ok(mut f) = log.lock() {
+                let _ = writeln!(f, "{line}");
+            }
+        }
+    });
+
+    let started = Instant::now();
+    let port = loop {
+        if let Ok(port) = rx.recv_timeout(Duration::from_millis(250)) {
+            break port;
+        }
+        if let Ok(Some(status)) = child.try_wait() {
+            return Err(format!("The local engine stopped ({status}). Details: {}", log_path.display()));
+        }
+        if started.elapsed() > START_TIMEOUT {
+            let _ = child.kill();
+            return Err(format!("The local engine did not start within {} s. Details: {}", START_TIMEOUT.as_secs(), log_path.display()));
+        }
+    };
+    while !answers(port) {
+        if started.elapsed() > START_TIMEOUT {
+            let _ = child.kill();
+            return Err(format!("The local engine is not answering. Details: {}", log_path.display()));
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    Ok((port, child))
+}
+
+fn main() {
+    let app = tauri::Builder::default()
+        .setup(|app| {
+            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+                .title("QualityLens")
+                .inner_size(1440.0, 920.0)
+                .min_inner_size(960.0, 640.0)
+                .center()
+                .build()?;
+
+            #[cfg(windows)]
+            let job = job::Job::new();
+            let state = Arc::new(Server {
+                child: Mutex::new(None),
+                #[cfg(windows)]
+                _job: job,
+            });
+            app.manage(state.clone());
+
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                // Give the splash a moment to load so status updates land.
+                std::thread::sleep(Duration::from_millis(300));
+                let adopt = |_child: &Child| {
+                    #[cfg(windows)]
+                    if let Some(job) = &state._job {
+                        job.assign(_child);
+                    }
+                };
+                match start_server(&handle, &window, &adopt) {
+                    Ok((port, child)) => {
+                        *state.child.lock().unwrap() = Some(child);
+                        let url = format!("http://127.0.0.1:{port}/");
+                        if let Ok(parsed) = url.parse() {
+                            let _ = window.navigate(parsed);
+                        }
+                    }
+                    Err(message) => say(&window, "qlError", &message),
+                }
+            });
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("QualityLens could not start");
+
+    app.run(|handle, event| {
+        if let RunEvent::Exit = event {
+            if let Some(state) = handle.try_state::<Arc<Server>>() {
+                if let Some(mut child) = state.child.lock().unwrap().take() {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                }
+            }
+        }
+    });
+}
+
+#[cfg(windows)]
+mod job {
+    //! A Job Object that kills every process in it when its last handle
+    //! closes, which happens when this app exits for any reason.
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows_sys::Win32::System::JobObjects::{
+        AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation, SetInformationJobObject,
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+    };
+
+    pub struct Job(HANDLE);
+    // The handle is only used to assign processes and is closed once.
+    unsafe impl Send for Job {}
+    unsafe impl Sync for Job {}
+
+    impl Job {
+        pub fn new() -> Option<Self> {
+            unsafe {
+                let handle = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+                if handle.is_null() {
+                    return None;
+                }
+                let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+                info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+                let ok = SetInformationJobObject(
+                    handle,
+                    JobObjectExtendedLimitInformation,
+                    &info as *const _ as *const _,
+                    std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+                );
+                if ok == 0 {
+                    CloseHandle(handle);
+                    return None;
+                }
+                Some(Job(handle))
+            }
+        }
+
+        /// Children of an assigned process join the job automatically.
+        pub fn assign(&self, child: &std::process::Child) {
+            unsafe {
+                AssignProcessToJobObject(self.0, child.as_raw_handle() as HANDLE);
+            }
+        }
+    }
+
+    impl Drop for Job {
+        fn drop(&mut self) {
+            unsafe {
+                CloseHandle(self.0);
+            }
+        }
+    }
+}
