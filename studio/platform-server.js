@@ -6,27 +6,13 @@ const path = require("node:path");
 const { createAccessControl } = require("./access-control");
 const { createPlatform } = require("../platform");
 
-// One process, one port, one origin. The v3 workspace keeps a strict policy; the
-// engine studio is a legacy surface whose dashboard still relies on inline
-// scripts and inline handlers, so it is served under a scoped, weaker policy.
+// One process, one port, one origin. The dashboard and the /api/v3 tools run
+// under a strict policy. Engine-owned paths (run artefacts and the engine API)
+// use a scoped policy because the generated HTML reports carry inline scripts.
 const STRICT_CSP =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'";
 const ENGINE_CSP =
   "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'";
-
-const SHELL_ASSETS = {
-  "/assets/website-workflow.css": ["assets/website-workflow.css", "text/css; charset=utf-8"],
-  "/assets/platform.css": ["assets/platform.css", "text/css; charset=utf-8"],
-  "/assets/tokens.css": ["assets/tokens.css", "text/css; charset=utf-8"],
-  "/assets/components.css": [
-    "assets/components.css",
-    "text/css; charset=utf-8",
-  ],
-  "/assets/platform.js": [
-    "assets/platform.js",
-    "text/javascript; charset=utf-8",
-  ],
-};
 
 function start(options = {}) {
   const env = options.env || process.env;
@@ -82,32 +68,20 @@ function start(options = {}) {
     const result = await access.handle(req, res, url);
     if (result.handled) return;
 
-    // Unified engine studio. Its dashboard references absolute /assets and /api
-    // paths, so only the entry path is rewritten; the rest is already reachable.
-    const engineEntry =
-      url.pathname === "/engines" || url.pathname === "/engines/";
-    // The engine studio's job (set up and run checks) now lives in New scan.
-    if (
-      req.method === "GET" &&
-      engineEntry &&
-      url.searchParams.get("legacy") !== "1" &&
-      url.searchParams.get("workspace") !== "1"
-    ) {
-      res.writeHead(302, { Location: "/#/launch" });
+    // Old entry points from earlier versions forward into the one dashboard.
+    const forwards = { "/engines": "/#/launch", "/engines/": "/#/launch", "/workspace": "/", "/workspace/": "/", "/legacy": "/" };
+    if (req.method === "GET" && forwards[url.pathname]) {
+      res.writeHead(302, { Location: forwards[url.pathname] });
       res.end();
       return;
     }
     const engineOwned =
-      engineEntry ||
       (url.pathname.startsWith("/api/") &&
         !url.pathname.startsWith("/api/v3/")) ||
       url.pathname.startsWith("/backstop_data/") ||
-      url.pathname.startsWith("/open-") ||
-      url.pathname.startsWith("/assets/simple-studio.");
+      url.pathname.startsWith("/open-");
     if (engineOwned) {
       res.setHeader("Content-Security-Policy", ENGINE_CSP);
-      if (engineEntry && url.searchParams.get('workspace') === '1') res.setHeader('X-Frame-Options','SAMEORIGIN');
-      if (engineEntry) req.url = "/";
       await engine().handleRequest(req, res);
       return;
     }
@@ -130,32 +104,8 @@ function start(options = {}) {
       json(res, 404, { error: "API route not found" });
       return;
     }
-    if (req.method === "GET" && url.pathname === "/legacy") {
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      res.end(
-        '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>QualityLens engine studio</title><main><h1>Engine studio</h1><p>The engine studio is part of this workspace now. <a href="/engines">Open the engine studio</a>.</p><p><a href="/">Return to QualityLens</a></p></main></html>',
-      );
-      return;
-    }
-    if (req.method === "GET" && url.pathname === "/components.html") {
-      stream(res, "components.html", "text/html; charset=utf-8");
-      return;
-    }
-    // Mission control is the front door; the earlier workspace stays reachable.
     if (req.method === "GET" && url.pathname === "/") {
       stream(res, "app/index.html", "text/html; charset=utf-8");
-      return;
-    }
-    // One product, one dashboard: the earlier workspace and engine studio
-    // forward into it. ?legacy=1 keeps them reachable for their own audits.
-    const legacy = url.searchParams.get("legacy") === "1";
-    if (req.method === "GET" && (url.pathname === "/workspace" || url.pathname === "/workspace/")) {
-      if (!legacy) {
-        res.writeHead(302, { Location: "/" });
-        res.end();
-        return;
-      }
-      stream(res, "platform.html", "text/html; charset=utf-8");
       return;
     }
     if (req.method === "GET" && url.pathname.startsWith("/app/")) {
@@ -168,11 +118,6 @@ function start(options = {}) {
         return;
       }
       stream(res, path.relative(__dirname, target), type);
-      return;
-    }
-    const asset = SHELL_ASSETS[url.pathname];
-    if (req.method === "GET" && asset) {
-      stream(res, asset[0], asset[1]);
       return;
     }
     json(res, 404, { error: "Not found" });

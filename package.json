@@ -1,13 +1,12 @@
 {
   "name": "qualitylens",
   "version": "3.0.0",
+  "license": "MIT",
   "description": "QualityLens — a local website quality suite for visual regression, links, console errors, images, layout, and Lighthouse audits",
   "private": false,
   "scripts": {
     "postinstall": "node scripts/patch-backstop-stealth.js",
     "studio": "node cli.js studio",
-    "studio:platform": "node scripts/start-platform.cjs",
-    "studio:legacy": "node scripts/start-legacy.cjs",
     "test": "node --test tests/*.test.cjs platform/*.test.js",
     "native:build": "cargo build --release --manifest-path native/Cargo.toml",
     "native:test": "cargo test --release --manifest-path native/Cargo.toml",
@@ -15,8 +14,6 @@
     "bench:diff": "node bench/diff-parity.cjs",
     "bench:links": "node bench/links-parity.cjs",
     "bench:aa": "node bench/aa-calibrate.cjs",
-    "test:design": "node scripts/design-audit.cjs",
-    "test:design:update": "node scripts/design-audit.cjs --update",
     "mcp": "node scripts/qualitylens-mcp.cjs",
     "links": "node cli.js links",
     "audit": "node cli.js audit",

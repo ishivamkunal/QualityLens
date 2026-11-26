@@ -2012,30 +2012,10 @@ async function handleRequest(req, res) {
     return;
   }
 
-  if (
-    req.method === "GET" &&
-    ["/assets/simple-studio.css", "/assets/simple-studio.js"].includes(pathname)
-  ) {
-    serveStaticUnder(
-      path.join(__dirname, "assets"),
-      "/assets/",
-      req,
-      res,
-      pathname,
-    );
-    return;
-  }
-
+  // Run on its own (node cli.js engine) this is the engine API only; the
+  // dashboard is served by platform-server (node cli.js studio).
   if (req.method === "GET" && pathname === "/") {
-    fs.readFile(path.join(__dirname, "dashboard.html"), (err, buf) => {
-      if (err) {
-        res.writeHead(500);
-        res.end("dashboard.html not found");
-        return;
-      }
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      res.end(buf);
-    });
+    sendJson(res, 200, { service: "qualitylens-engine", dashboard: "Run `node cli.js studio` for the dashboard." });
     return;
   }
 

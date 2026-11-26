@@ -2,15 +2,12 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "qualitylens-engine",
-      "runtimeExecutable": "node",
-      "runtimeArgs": ["-e", "process.env.VQA_SKIP_OPEN='1';require('./scripts/start-legacy.cjs')"],
-      "port": 7893
-    },
-    {
       "name": "qualitylens",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["-e", "process.env.VQA_SKIP_OPEN='1';process.env.STUDIO_PORT='7894';require('./cli.js')"],
+      "runtimeArgs": [
+        "-e",
+        "process.env.VQA_SKIP_OPEN='1';process.env.STUDIO_PORT='7894';require('./cli.js')"
+      ],
       "port": 7894
     }
   ]

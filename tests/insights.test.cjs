@@ -100,13 +100,17 @@ test('the app is the front door, the workspace moved, assets are confined', asyn
   const get = (p) => fetch(`http://127.0.0.1:${port}${p}`, { headers: { Host: `127.0.0.1:${port}` } });
   try {
     assert.match(await (await get('/')).text(), /\/app\/js\/main\.js/);
-    // The earlier apps forward into the one dashboard; ?legacy=1 keeps them for their own audits.
+    // The earlier apps forward into the one dashboard.
     const forwarded = await fetch(`http://127.0.0.1:${port}/workspace`, { redirect: 'manual' });
     assert.equal(forwarded.status, 302);
     assert.equal(forwarded.headers.get('location'), '/');
     const engines = await fetch(`http://127.0.0.1:${port}/engines`, { redirect: 'manual' });
     assert.equal(engines.headers.get('location'), '/#/launch');
-    assert.match(await (await get('/workspace?legacy=1')).text(), /platform\.js/);
+    // The retired screens are gone for good, legacy flag or not.
+    const retired = await fetch(`http://127.0.0.1:${port}/workspace?legacy=1`, { redirect: 'manual' });
+    assert.equal(retired.headers.get('location'), '/');
+    assert.equal((await get('/assets/platform.js')).status, 404);
+    assert.equal((await get('/health')).status, 200);
     assert.equal((await get('/app/js/main.js')).headers.get('content-type'), 'text/javascript; charset=utf-8');
     assert.equal((await get('/app/..%2fserver.js')).status, 404);
     assert.equal((await get('/api/runs/..%2f..%2fetc/20261111-120000')).status, 404);
