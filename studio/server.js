@@ -745,6 +745,11 @@ function killActiveChild() {
   } catch (_) {}
 }
 
+/** This run's BackstopJS config, from the run folder handed to children. */
+function backstopConfigFor(env) {
+  return path.join((env && env.QL_RUNTIME_DIR) || PROJECT_ROOT, "runtime-backstop.json");
+}
+
 async function runBackstop(action, shieldEnv, extraArgs = []) {
   try {
     await cleanupBrowserArtifacts();
@@ -754,7 +759,7 @@ async function runBackstop(action, shieldEnv, extraArgs = []) {
     ...prefixArgs,
     action,
     "--config",
-    "runtime-backstop.json",
+    backstopConfigFor(shieldEnv),
     ...extraArgs,
   ];
   // The visual comparator uses the Rust engine when it is built (QL_NATIVE=off disables it).
@@ -963,7 +968,7 @@ function describeFailure(stage, lastError) {
 }
 
 async function captureReferenceResume(refDir, shieldEnv, beforeCount) {
-  const cfgPath = path.join(PROJECT_ROOT, "runtime-backstop.json");
+  const cfgPath = backstopConfigFor(shieldEnv);
   const fullCfg = JSON.parse(fs.readFileSync(cfgPath, "utf8"));
   const allScenarios = Array.isArray(fullCfg.scenarios)
     ? fullCfg.scenarios
@@ -1087,7 +1092,7 @@ async function captureReferenceResume(refDir, shieldEnv, beforeCount) {
 
 async function captureTestChunked(shieldEnv, testDir, runId, tune = null) {
   const chunkSize = (tune && tune.chunkSize) || CHUNK_SIZE;
-  const cfgPath = path.join(PROJECT_ROOT, "runtime-backstop.json");
+  const cfgPath = backstopConfigFor(shieldEnv);
   const fullCfg = JSON.parse(fs.readFileSync(cfgPath, "utf8"));
   const allScenarios = Array.isArray(fullCfg.scenarios)
     ? fullCfg.scenarios
@@ -1480,7 +1485,8 @@ async function runPipeline(formData) {
       });
 
     // ── Credentials and tunables: memory and child environment only ─────────
-    const shieldEnv = {};
+    // Every child process reads this run's own configuration.
+    const shieldEnv = { QL_RUNTIME_DIR: generated.runtimeDir };
     if (formData.shieldAuth && formData.shieldAuth.username) {
       shieldEnv.SHIELD_USER = formData.shieldAuth.username;
       shieldEnv.SHIELD_PASS = formData.shieldAuth.password || "";
@@ -1572,9 +1578,7 @@ async function runPipeline(formData) {
       stage(20, "visual", "Capturing the baseline screenshots…");
       await captureReference();
     } else if (checks.visual) {
-      const referenceConfig = readJsonSafe(
-        path.join(PROJECT_ROOT, "runtime-backstop.json"),
-      );
+      const referenceConfig = readJsonSafe(generated.backstopConfigPath);
       const crossEnv = formData.compareMode === "cross-env";
       const hasReference = countPngs(OUT.referenceDir) > 0;
       const completeReference =

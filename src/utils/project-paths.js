@@ -116,6 +116,18 @@ function projectPaths(slug, runId) {
 const RUNTIME_CONFIG_PATH     = path.join(PROJECT_ROOT, 'runtime-config.json');
 const RUNTIME_BACKSTOP_PATH   = path.join(PROJECT_ROOT, 'runtime-backstop.json');
 
+/**
+ * Where the generated run configuration lives. Each run writes its own copy
+ * into its run folder and hands that folder to its child processes through
+ * QL_RUNTIME_DIR, so two runs can never read each other's settings. Without
+ * the variable (older scripts) the project root is used.
+ */
+function runtimeDir() {
+  return process.env.QL_RUNTIME_DIR ? path.resolve(process.env.QL_RUNTIME_DIR) : PROJECT_ROOT;
+}
+const runtimeConfigPath = () => path.join(runtimeDir(), 'runtime-config.json');
+const runtimeBackstopPath = () => path.join(runtimeDir(), 'runtime-backstop.json');
+
 module.exports = {
   PROJECT_ROOT,
   BACKSTOP_DATA,
@@ -133,5 +145,8 @@ module.exports = {
   LOGS_DIR,
   RUNTIME_CONFIG_PATH,
   RUNTIME_BACKSTOP_PATH,
+  runtimeDir,
+  runtimeConfigPath,
+  runtimeBackstopPath,
   projectPaths,
 };

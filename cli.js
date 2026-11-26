@@ -48,7 +48,7 @@ const command = process.argv[2] || "studio";
 function readConfig() {
   try {
     return JSON.parse(
-      fs.readFileSync(path.join(__dirname, "runtime-config.json"), "utf8"),
+      fs.readFileSync(require("./src/utils/project-paths").runtimeConfigPath(), "utf8"),
     );
   } catch (_) {
     return { output: {} };
@@ -363,7 +363,7 @@ async function main() {
       if (!urls.length) {
         try {
           const bs = JSON.parse(
-            fs.readFileSync(path.join(__dirname, "runtime-backstop.json"), "utf8"),
+            fs.readFileSync(require("./src/utils/project-paths").runtimeBackstopPath(), "utf8"),
           );
           urls = [...new Set((bs.scenarios || []).map((s) => s.url))];
         } catch (_) {

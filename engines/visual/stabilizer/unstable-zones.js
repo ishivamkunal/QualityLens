@@ -8,14 +8,14 @@
 
 const fs = require('fs');
 const path = require('path');
-const { PROJECT_ROOT } = require('../../../src/utils/project-paths');
+const { runtimeConfigPath } = require('../../../src/utils/project-paths');
 const log = require('../../../utils/logger');
 
 async function freezeUnstableZones(page, scenarioLabel) {
   // Read runtime-config for unstable zones
   let zones = [];
   try {
-    const cfgPath = path.join(PROJECT_ROOT, 'runtime-config.json');
+    const cfgPath = runtimeConfigPath();
     const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
     // unstableZones is keyed by scenario label substring
     if (cfg.unstableZones) {

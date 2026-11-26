@@ -269,7 +269,7 @@ function presetToComponents(presetId) {
 // Main generator
 //─────────────────────────────────────────────────────────────────────────────────
 
-function generateRuntimeConfigs(formData, projectRoot) {
+function generateRuntimeConfigs(formData, projectRoot, options = {}) {
   if (!formData || typeof formData !== 'object') throw new Error('formData is required');
   if (!formData.siteName) throw new Error('siteName is required');
   if (!projectRoot) throw new Error('projectRoot is required');
@@ -687,10 +687,13 @@ function generateRuntimeConfigs(formData, projectRoot) {
   delete backstopConfig.resembleOutputOptions;
 
   // ── Write files ────────────────────────────────────────────────────────────
-  const runtimeConfigPath  = path.join(projectRoot, 'runtime-config.json');
-  const backstopConfigPath = path.join(projectRoot, 'runtime-backstop.json');
+  // A run's configuration lives in its own run folder; only runs without a
+  // run id (older scripts) still write to the project root.
+  const runtimeDir = (options && options.runtimeDir) || outPaths.run || projectRoot;
+  const runtimeConfigPath  = path.join(runtimeDir, 'runtime-config.json');
+  const backstopConfigPath = path.join(runtimeDir, 'runtime-backstop.json');
 
-  fs.mkdirSync(projectRoot, { recursive: true });
+  fs.mkdirSync(runtimeDir, { recursive: true });
   fs.writeFileSync(runtimeConfigPath,  JSON.stringify(runtimeConfig,  null, 2), 'utf8');
   fs.writeFileSync(backstopConfigPath, JSON.stringify(backstopConfig, null, 2), 'utf8');
 
@@ -702,6 +705,7 @@ function generateRuntimeConfigs(formData, projectRoot) {
     : null;
 
   return {
+    runtimeDir,
     backstopConfigPath,
     runtimeConfigPath,
     scenarios,

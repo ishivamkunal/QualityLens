@@ -292,7 +292,7 @@ async function fetchSitemapPlaywright(urlStr, opts = {}) {
   try {
     let execPath = undefined;
     try {
-      const configPath = path.join(__dirname, '../../runtime-config.json');
+      const configPath = require('../../src/utils/project-paths').runtimeConfigPath();
       if (fs.existsSync(configPath)) {
         const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
         if (config.output && config.output.executablePath) {

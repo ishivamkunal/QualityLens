@@ -17,7 +17,7 @@
 
 const path = require('path');
 const fs   = require('fs');
-const { PROJECT_ROOT } = require('../../../src/utils/project-paths');
+const { PROJECT_ROOT, runtimeConfigPath } = require('../../../src/utils/project-paths');
 const BACKSTOP_DATA = path.join(PROJECT_ROOT, 'backstop_data');
 const browserProfile = require('../../../utils/browser-profile');
 
@@ -54,7 +54,7 @@ module.exports = async (page, scenario, viewport, isReference) => {
 
   let cfg = {};
   try {
-    cfg = JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT, 'runtime-config.json'), 'utf8'));
+    cfg = JSON.parse(fs.readFileSync(runtimeConfigPath(), 'utf8'));
   } catch (_) { return; }
 
   // ── Shield / HTTP Basic Auth ─────────────────────────────────────────────

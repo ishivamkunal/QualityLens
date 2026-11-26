@@ -28,7 +28,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { PROJECT_ROOT } = require('../../../src/utils/project-paths');
+const { runtimeConfigPath } = require('../../../src/utils/project-paths');
 const log = require('../../../utils/logger');
 const { DEFAULTS } = require('../stabilizer/defaults');
 
@@ -57,7 +57,7 @@ const isDebug = () => process.env.VQA_DEBUG === 'true' || process.env.DEBUG === 
 /** Read runtime-config.json fresh. Never require(): Node caches modules. */
 function loadRuntimeConfig() {
   try {
-    return JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT, 'runtime-config.json'), 'utf8'));
+    return JSON.parse(fs.readFileSync(runtimeConfigPath(), 'utf8'));
   } catch (_) {
     return {};
   }
