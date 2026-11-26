@@ -9,6 +9,7 @@ Status 2026-11-26. Read in order:
 5. [Plan](05-plan.md) — milestone status and the next tasks in order.
 6. [Validation](06-validation.md) — tests, benchmarks with method and caveats, cleanup checks.
 7. [Product guidance](07-product.md) — what can be claimed, comparison caveats, licensing choices, launch.
+8. [Visual calibration](08-visual-calibration.md) — measured pass/fail rule for screenshots; strict and tolerant profiles.
 
 ## In one paragraph
 

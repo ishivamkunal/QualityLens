@@ -147,6 +147,8 @@ export async function render(root, params, { setCrumbs }) {
             <label class="field"><span>Network</span><select class="input" id="networkProfile">
               <option value="none">Full speed</option><option value="4g">4G</option><option value="fast-3g">Fast 3G</option><option value="slow-3g">Slow 3G</option></select></label>
             <label class="field"><span>Lighthouse device</span><select class="input" id="auditFormFactor"><option value="desktop">Desktop</option><option value="mobile">Mobile (throttled)</option></select></label>
+            <label class="field"><span>Screenshot comparison</span><select class="input" id="visualSensitivity">
+              <option value="strict">Strict — baselines from this machine</option><option value="tolerant">Tolerant — baselines from another machine</option></select></label>
             <label class="field"><span>Lighthouse runs per page</span><select class="input" id="auditRuns"><option value="1">1 — fastest</option><option value="3">3 — median</option><option value="5">5 — median</option></select></label>
             <label class="field" style="grid-column:span 2"><span>Flag links to these hosts as leaks (one per line)</span><textarea class="input" id="linkLeakHostsRaw" rows="2" placeholder="staging.example.com&#10;uat"></textarea></label>
             <label class="field"><span>Hide before screenshots (CSS selectors)</span><textarea class="input" id="stickyHideRaw" rows="2" placeholder=".chat-widget"></textarea></label>
@@ -176,6 +178,7 @@ export async function render(root, params, { setCrumbs }) {
     $('#auditRuns').value = String((form.advancedSettings && form.advancedSettings.auditRuns) || 1);
     $('#stickyHideRaw').value = (form.customSelectors && form.customSelectors.stickyHideRaw) || '';
     $('#strictTls').checked = !!(form.advancedSettings && form.advancedSettings.strictTls);
+    $('#visualSensitivity').value = (form.advancedSettings && form.advancedSettings.visualSensitivity) || 'strict';
     $('#disableWebSecurity').checked = !!(form.advancedSettings && form.advancedSettings.disableWebSecurity);
     $('#action').value = form.action === 'test' || form.action === 'reference' ? form.action : 'reference-and-test';
     for (const [id] of CHECKS) $('#' + id).checked = !!form[id];
@@ -352,6 +355,7 @@ export async function render(root, params, { setCrumbs }) {
   }
   $('#delay').addEventListener('input', (e) => { const n = parseInt(e.target.value, 10); form.delay = Number.isFinite(n) && n >= 0 ? n : undefined; sync(); });
   $('#auditRuns').addEventListener('change', (e) => { form.advancedSettings = { ...form.advancedSettings, auditRuns: Number(e.target.value) }; sync(); });
+  $('#visualSensitivity').addEventListener('change', (e) => { form.advancedSettings = { ...form.advancedSettings, visualSensitivity: e.target.value }; sync(); });
   for (const id of ['strictTls', 'disableWebSecurity']) {
     $('#' + id).addEventListener('change', (e) => { form.advancedSettings = { ...form.advancedSettings, [id]: e.target.checked }; sync(); });
   }

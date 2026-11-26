@@ -159,6 +159,32 @@ function securitySettings(formData) {
   return { disableWebSecurity: adv.disableWebSecurity === true, strictTls: adv.strictTls === true };
 }
 
+/**
+ * How strictly screenshots are compared. Calibrated on real pages
+ * (bench/aa-calibrate.cjs, results in modernization/08-visual-calibration.md):
+ *
+ *   strict    same-machine captures are pixel-identical after preparation, so
+ *             any change above 0.01 % of pixels, or any tile whose structure
+ *             collapses (SSIM < 0.5), is a real change. Missed none of 24 real
+ *             edits; the old 1-2 % threshold missed 17.
+ *   tolerant  for baselines captured on another machine: anti-aliased pixels
+ *             are discounted and up to 2 % may differ, but a tile whose
+ *             structure collapses still fails. Passes font-rendering noise;
+ *             colour-only edits can slip through.
+ *
+ * An explicit formData.visualComparison still wins.
+ */
+const VISUAL_SENSITIVITY = {
+  strict: { mode: 'pixel', maxMismatch: 0.01, minTileSSIM: 0.5, ignoreAntialiasing: false },
+  tolerant: { mode: 'pixel', maxMismatch: 2, minTileSSIM: 0.5, ignoreAntialiasing: true },
+};
+
+function visualComparison(formData) {
+  if (formData && formData.visualComparison && typeof formData.visualComparison === 'object') return formData.visualComparison;
+  const key = formData && formData.advancedSettings && formData.advancedSettings.visualSensitivity;
+  return { ...(VISUAL_SENSITIVITY[key] || VISUAL_SENSITIVITY.strict) };
+}
+
 function hasShieldCredentials(auth) {
   return !!(auth && auth.username && auth.password);
 }
@@ -662,7 +688,7 @@ function generateRuntimeConfigs(formData, projectRoot, options = {}) {
     report:               ['browser'],
     engine:               'playwright',
     contextOptionsScript: 'runtime-context.js',
-    comparison:           formData.visualComparison || {mode:'pixel'},
+    comparison:           visualComparison(formData),
     maskSelectors:        formData.maskSelectors || [],
     stabilization:        {timeout:20000,quietMs:500,scrollLazy:true,strict:true},
     engineOptions: {
@@ -818,6 +844,8 @@ module.exports = {
   presetToComponents,
   ENGINE_ARGS,
   securitySettings,
+  visualComparison,
+  VISUAL_SENSITIVITY,
   CHROME_CANDIDATES,
   firstExistingPath,
   resolveTestUrl,

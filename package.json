@@ -13,6 +13,7 @@
     "native:test": "cargo test --release --manifest-path native/Cargo.toml",
     "bench:diff": "node bench/diff-parity.cjs",
     "bench:links": "node bench/links-parity.cjs",
+    "bench:aa": "node bench/aa-calibrate.cjs",
     "test:design": "node scripts/design-audit.cjs",
     "test:design:update": "node scripts/design-audit.cjs --update",
     "mcp": "node scripts/qualitylens-mcp.cjs",

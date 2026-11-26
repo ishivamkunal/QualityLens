@@ -58,8 +58,20 @@ test('capture browsers keep web security unless a run opts out, and TLS strictne
     assert.ok(bs.engineOptions.args.includes('--disable-web-security'));
     assert.equal(bs.engineOptions.ignoreHTTPSErrors, false);
     assert.equal(strict.runtimeConfig.strictTls, true);
+    // Screenshot comparison defaults to the calibrated strict profile.
+    assert.deepEqual(bp.comparison, { mode: 'pixel', maxMismatch: 0.01, minTileSSIM: 0.5, ignoreAntialiasing: false });
   } finally {
     fs.rmSync(path.join(PROJECTS_DIR, 'isolation_probe'), { recursive: true, force: true });
     fs.rmSync(path.join(PROJECTS_DIR, 'isolation-probe'), { recursive: true, force: true });
   }
+});
+
+test('screenshot comparison profiles: tolerant discounts anti-aliasing, explicit settings win', () => {
+  const { visualComparison } = require('../studio/config-generator');
+  assert.equal(visualComparison({}).maxMismatch, 0.01);
+  const tolerant = visualComparison({ advancedSettings: { visualSensitivity: 'tolerant' } });
+  assert.equal(tolerant.ignoreAntialiasing, true);
+  assert.equal(tolerant.minTileSSIM, 0.5);
+  assert.equal(visualComparison({ advancedSettings: { visualSensitivity: 'nonsense' } }).maxMismatch, 0.01);
+  assert.deepEqual(visualComparison({ visualComparison: { mode: 'ssim', minSSIM: 0.9 } }), { mode: 'ssim', minSSIM: 0.9 });
 });
