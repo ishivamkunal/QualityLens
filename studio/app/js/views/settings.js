@@ -45,7 +45,8 @@ node cli.js images    # broken images               (exit 1 on problems)
 node cli.js console   # browser errors              (exit 1 on problems)
 node cli.js a11y      # WCAG accessibility          (exit 1 on serious issues)
 node cli.js health    # pages up and sane           (exit 1 if a page is down)
-node cli.js audit     # Lighthouse                  (exit 1 on issues)</pre>
+node cli.js audit     # Lighthouse                  (exit 1 on issues)
+qlens verify backstop_data/projects/&lt;site&gt;/runs/&lt;run&gt;   # evidence untouched (exit 1 if changed)</pre>
       </section>
     </div>`;
   root.querySelectorAll('[data-delete]').forEach((b) => b.addEventListener('click', async () => {

@@ -98,8 +98,35 @@ async function renderDetail(root, params, { setCrumbs }) {
     <section class="panel pad" style="margin-top:22px">
       <div class="panel-head"><h2>Full reports</h2><div class="grow"></div><span class="muted">Self-contained files you can share</span></div>
       <div class="report-links">${reports.length ? reports.map(([k, url]) => `<a class="btn" href="${esc(safeUrl(url))}" target="_blank" rel="noopener">${esc(REPORT_NAMES[k] || k)} ${icon('external')}</a>`).join('') : '<span class="muted">This run produced no reports.</span>'}</div>
+    </section>
+
+    <section class="panel pad evidence" style="margin-top:22px" id="evidence" aria-live="polite">
+      <div class="panel-head"><h2>Evidence</h2><div class="grow"></div><button class="btn sm" id="ev-verify">${icon('shield')}Verify again</button></div>
+      <div id="ev-body"><span class="muted">Checking every file against the run's seal…</span></div>
     </section>`;
   animateIn(root);
+  const paintEvidence = async () => {
+    const body = root.querySelector('#ev-body');
+    if (!body) return;
+    body.innerHTML = '<span class="muted">Checking every file against the run seal…</span>';
+    let v;
+    try { v = await api(`/api/runs/${params.slug}/${params.runId}/evidence`); } catch (e) { body.innerHTML = `<span class="muted">Could not check the evidence: ${esc(e.message)}</span>`; return; }
+    const badge = { intact: ['good', 'Intact'], tampered: ['bad', 'Changed since sealing'], unsealed: ['muted', 'Not sealed'] }[v.status] || ['muted', v.status];
+    const list = (title, items) => (items.length ? `<div><strong>${title}</strong> <span class="muted">(${items.length})</span><ul class="ev-list">${items.slice(0, 20).map((p) => `<li class="mono">${esc(p)}</li>`).join('')}${items.length > 20 ? `<li class="muted">and ${items.length - 20} more</li>` : ''}</ul></div>` : '');
+    const check = (ok, label) => (ok == null ? '' : `<span class="badge ${ok ? 'good' : 'bad'}">${ok ? icon('check') : icon('alert')}${label}</span>`);
+    body.innerHTML = v.status === 'unsealed'
+      ? '<p class="muted" style="margin:0">This run finished before runs were sealed, or was stopped before sealing. New runs are sealed automatically.</p>'
+      : `<div class="row wrap" style="gap:8px"><span class="badge ${badge[0]}"><span class="pip"></span>${badge[1]}</span>
+          ${(() => { const off = v.changed.length + v.missing.length + v.added.length; return check(v.rootMatches && !off, off ? `${off} file${off === 1 ? '' : 's'} differ from the seal` : `All ${v.fileCount} files match`); })()}
+          ${check(v.chainMatches, 'Seal consistent')}
+          ${check(v.previousMatches, 'Linked to previous run')}
+          ${check(v.signatureValid, 'Signature valid')}
+          ${v.signed && v.signatureValid == null ? '<span class="badge muted">Signed · set QL_EVIDENCE_KEY to check</span>' : ''}</div>
+        <p class="muted" style="margin:10px 0 0;font-size:12.5px">Sealed ${esc(when(v.sealedAt))}. Every file's SHA-256 is recorded and chained to the site's previous run, so later edits show up here. Check from a terminal or CI with <span class="mono">qlens verify &lt;run folder&gt;</span>.</p>
+        <div class="ev-lists">${list('Changed', v.changed)}${list('Missing', v.missing)}${list('Added', v.added)}</div>`;
+  };
+  root.querySelector('#ev-verify')?.addEventListener('click', paintEvidence);
+  paintEvidence();
   root.querySelectorAll('.engine[data-href]').forEach((b) => b.addEventListener('click', () => { location.hash = b.dataset.href; }));
   return null;
 }

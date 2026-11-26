@@ -245,6 +245,7 @@ const runState = {
 };
 
 const { buildFindings, scoreRun, buildGraph, readPlan } = require("../engines/report/insights");
+const { sealRun, verify: verifyEvidence } = require("../engines/report/evidence");
 
 // Older runs predate the stored score; compute it once and remember it.
 const scoreCache = new Map();
@@ -1777,6 +1778,18 @@ async function runPipeline(formData) {
     }
   } catch (_) {}
 
+  // Seal the finished run: every file hashed and chained to the previous run,
+  // so later edits to the evidence are visible (engines/report/evidence.js).
+  runState.evidence = null;
+  try {
+    if (OUT && OUT.runDir && fs.existsSync(OUT.runDir)) {
+      runState.evidence = await sealRun(OUT.runDir);
+      logger.info(`Run sealed: ${runState.evidence.fileCount} files, chain ${String(runState.evidence.chain).slice(0, 12)}… (${runState.evidence.engine})`);
+    }
+  } catch (e) {
+    logger.warn(`Run evidence was not sealed: ${e.message}`);
+  }
+
   if (cancelled) {
     runState.state = "idle";
     sseSend("stopped", { message: "Run stopped. Reports finished before the stop are kept.", reports: currentReportUrls() });
@@ -2263,7 +2276,7 @@ async function handleRequest(req, res) {
     return;
   }
   {
-    const m = pathname.match(/^\/api\/runs\/([a-z0-9_-]{1,120})\/([0-9]{8}-[0-9]{6})(?:\/(findings|graph))?$/i);
+    const m = pathname.match(/^\/api\/runs\/([a-z0-9_-]{1,120})\/([0-9]{8}-[0-9]{6})(?:\/(findings|graph|evidence))?$/i);
     if (req.method === "GET" && m) {
       const runDir = path.join(PROJECTS_DIR, m[1], "runs", m[2]);
       if (!runDir.startsWith(PROJECTS_DIR + path.sep) || !fs.existsSync(runDir)) {
@@ -2274,6 +2287,7 @@ async function handleRequest(req, res) {
       try {
         if (m[3] === "findings") sendJson(res, 200, buildFindings(runDir, serveBase));
         else if (m[3] === "graph") sendJson(res, 200, buildGraph(runDir, serveBase));
+        else if (m[3] === "evidence") sendJson(res, 200, verifyEvidence(runDir));
         else sendJson(res, 200, runDetail(m[1], m[2], runDir, serveBase));
       } catch (e) {
         sendJson(res, 500, { error: `Could not read this run: ${e.message}` });

@@ -8,7 +8,7 @@
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
-use qlens::{crawl, diff, links};
+use qlens::{crawl, diff, evidence, links};
 use regex::Regex;
 use serde_json::{json, Value};
 use std::io::Write;
@@ -20,7 +20,7 @@ use tokio_util::sync::CancellationToken;
 const SCHEMA: u32 = 1;
 
 #[derive(Parser)]
-#[command(name = "qlens", version, about = "QualityLens native engine: visual diff, link validation and crawling")]
+#[command(name = "qlens", version, about = "QualityLens native engine: visual diff, link validation, crawling and run evidence")]
 struct Cli {
     /// Stream progress to stderr as NDJSON events.
     #[arg(long, global = true)]
@@ -120,6 +120,48 @@ enum Command {
         #[arg(long)]
         allow_private: bool,
     },
+    /// Seal a finished run: hash every file into evidence.json, chained to the
+    /// previous sealed run of the same site. Signed when QL_EVIDENCE_KEY is set.
+    Seal {
+        run: PathBuf,
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// Timestamp to record (RFC 3339); defaults to now.
+        #[arg(long)]
+        sealed_at: Option<String>,
+        /// Replace an existing seal. Later runs will then show a broken link.
+        #[arg(long)]
+        force: bool,
+    },
+    /// Check a sealed run against its evidence.json. Exit code 1 when tampered
+    /// or unsealed.
+    Verify {
+        run: PathBuf,
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+}
+
+/// The signing key, if configured. Never accepted on the command line.
+fn evidence_key() -> Option<Vec<u8>> {
+    std::env::var("QL_EVIDENCE_KEY").ok().filter(|k| !k.is_empty()).map(String::into_bytes)
+}
+
+/// Current UTC time as RFC 3339, without a date library.
+fn now_rfc3339() -> String {
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+    let (days, rem) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
+    // Civil-from-days (Howard Hinnant).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + if m <= 2 { 1 } else { 0 };
+    format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z", rem / 3600, rem % 3600 / 60, rem % 60)
 }
 
 fn event(enabled: bool, value: Value) {
@@ -310,6 +352,25 @@ async fn run(cli: Cli) -> Result<()> {
             })
             .await?;
             write_output(out.as_deref(), result.to_json(&seed, &opts))?;
+        }
+        Command::Seal { run, out, sealed_at, force } => {
+            let key = evidence_key();
+            let manifest = evidence::seal(&run, key.as_deref(), sealed_at.unwrap_or_else(now_rfc3339), force)?;
+            event(events, json!({ "event": "sealed", "files": manifest.file_count, "chain": manifest.chain }));
+            write_output(out.as_deref(), json!({
+                "status": "sealed", "run": manifest.run, "sealedAt": manifest.sealed_at, "fileCount": manifest.file_count,
+                "totalBytes": manifest.total_bytes, "root": manifest.root, "chain": manifest.chain,
+                "previous": manifest.previous, "signed": manifest.signature.is_some(),
+            }))?;
+        }
+        Command::Verify { run, out } => {
+            let key = evidence_key();
+            let verdict = evidence::verify(&run, key.as_deref())?;
+            let ok = verdict.status == "intact";
+            write_output(out.as_deref(), serde_json::to_value(&verdict)?)?;
+            if !ok {
+                std::process::exit(1);
+            }
         }
     }
     Ok(())
