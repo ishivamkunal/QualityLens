@@ -203,7 +203,7 @@ async function auditOnce(lighthouse, url, options) {
     try {
       context = await chromium.launchPersistentContext(profileDir, {
         ...launchOptions,
-        ...browserProfile.contextOptions(),
+        ...browserProfile.contextOptions({ strictTls: options.strictTls }),
         viewport: formFactor === 'mobile' ? { width: 390, height: 844 } : { width: 1440, height: 1015 },
         ...(auth && auth.username ? { httpCredentials: { username: auth.username, password: auth.password || '', origin } } : {}),
       });
@@ -243,7 +243,10 @@ async function auditOnce(lighthouse, url, options) {
     // Leave a neutral tab; Lighthouse opens its own target in this profile.
     await page.goto('about:blank').catch(() => {});
 
-    const authorization = basicAuthHeader(auth);
+    // Credentials are scoped to the audited origin by the browser profile's
+    // httpCredentials. 'all-origins' (legacy) also sends the header to every
+    // server the page loads from — third-party CDNs included — so it is opt-in.
+    const authorization = options.authMode === 'all-origins' ? basicAuthHeader(auth) : null;
     const runnerResult = await lighthouse(url, { port, logLevel: 'error' }, {
       extends: 'lighthouse:default',
       settings: lighthouseSettings({
@@ -372,6 +375,8 @@ async function runLighthouseAudits(urls, options = {}) {
           auth: options.auth || {},
           dismissConfig: options.dismissConfig || null,
           chromePath: options.chromePath || process.env.CHROME_PATH,
+          authMode: options.authMode || process.env.QA_AUDIT_AUTH_MODE || 'scoped',
+          strictTls: !!options.strictTls,
           state,
         }), timeoutMs));
       } catch (err) {

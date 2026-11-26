@@ -24,7 +24,6 @@ const ENGINE_ARGS = [
   '--no-sandbox',
   '--disable-setuid-sandbox',
   '--disable-dev-shm-usage',
-  '--disable-web-security',
   '--disable-gpu',
   '--disable-crash-reporter',
   '--disable-breakpad',
@@ -147,6 +146,17 @@ function parseSelectors(raw) {
 function parseCustomViewports(raw) {
   return (raw || '').split('\n').map(l => l.trim()).filter(l => /^\d+x\d+$/i.test(l))
     .map(l => { const [w, h] = l.toLowerCase().split('x').map(Number); return { label: `${w}x${h}`, width: w, height: h }; });
+}
+
+/**
+ * Browser security for checks. Same-origin protection stays on unless a
+ * site explicitly needs it off (an old cross-origin iframe gate, for example).
+ * TLS errors are tolerated by default for staging certificates; strictTls
+ * makes an invalid certificate fail the page instead.
+ */
+function securitySettings(formData) {
+  const adv = (formData && formData.advancedSettings) || {};
+  return { disableWebSecurity: adv.disableWebSecurity === true, strictTls: adv.strictTls === true };
 }
 
 function hasShieldCredentials(auth) {
@@ -580,6 +590,9 @@ function generateRuntimeConfigs(formData, projectRoot) {
     auditUrls,
     auditDismiss:         formData.auditDismiss !== false,
 
+    // Browser security
+    ...securitySettings(formData),
+
     // Health / smoke check
     checkHealth,
     checkA11y,
@@ -612,7 +625,8 @@ function generateRuntimeConfigs(formData, projectRoot) {
   };
 
   // ── Build runtime-backstop.json ─────────────────────────────────────────────
-  const engineOptions = { args: [...ENGINE_ARGS] };
+  const security = securitySettings(formData);
+  const engineOptions = { args: [...ENGINE_ARGS, ...(security.disableWebSecurity ? ['--disable-web-security'] : [])], ignoreHTTPSErrors: !security.strictTls };
   if (formData.browser === 'edge') {
     const edgePath = formData.edgePath || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
     engineOptions.executablePath = edgePath;
@@ -799,6 +813,7 @@ module.exports = {
   buildGateSteps,
   presetToComponents,
   ENGINE_ARGS,
+  securitySettings,
   CHROME_CANDIDATES,
   firstExistingPath,
   resolveTestUrl,

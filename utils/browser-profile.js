@@ -3,7 +3,9 @@
 // a browser profile, not an assurance that a site's WAF will grant access.
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36';
 const HEADERS = { 'Accept-Language': 'en-US,en;q=0.9' };
-const contextOptions = () => ({ userAgent: USER_AGENT, locale: 'en-US', extraHTTPHeaders: { ...HEADERS }, ignoreHTTPSErrors: true });
+// TLS errors are ignored by default because staging and preview sites often
+// use self-signed certificates; `strictTls` (Settings → per run) enforces them.
+const contextOptions = (opts = {}) => ({ userAgent: USER_AGENT, locale: 'en-US', extraHTTPHeaders: { ...HEADERS }, ignoreHTTPSErrors: !opts.strictTls });
 const launchOptions = (options = {}) => ({
   ...options,
   headless: true,

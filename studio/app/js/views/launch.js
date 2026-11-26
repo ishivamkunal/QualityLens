@@ -150,6 +150,8 @@ export async function render(root, params, { setCrumbs }) {
             <label class="field"><span>Lighthouse runs per page</span><select class="input" id="auditRuns"><option value="1">1 — fastest</option><option value="3">3 — median</option><option value="5">5 — median</option></select></label>
             <label class="field" style="grid-column:span 2"><span>Flag links to these hosts as leaks (one per line)</span><textarea class="input" id="linkLeakHostsRaw" rows="2" placeholder="staging.example.com&#10;uat"></textarea></label>
             <label class="field"><span>Hide before screenshots (CSS selectors)</span><textarea class="input" id="stickyHideRaw" rows="2" placeholder=".chat-widget"></textarea></label>
+            <label class="row" style="gap:10px;grid-column:1/-1"><span class="switch"><input type="checkbox" id="strictTls"><i></i></span><span><strong>Strict certificates</strong><br><span class="muted" style="font-size:12.5px">Treat an invalid HTTPS certificate as a failure. Off by default so staging sites with self-signed certificates still work.</span></span></label>
+            <label class="row" style="gap:10px;grid-column:1/-1"><span class="switch"><input type="checkbox" id="disableWebSecurity"><i></i></span><span><strong>Turn off same-origin protection</strong><br><span class="muted" style="font-size:12.5px">Only for a site whose entry gate needs cross-origin access. Leave off: pages under test then run with normal browser security.</span></span></label>
           </div>
         </details>
       </form>
@@ -173,6 +175,8 @@ export async function render(root, params, { setCrumbs }) {
     $('#delay').value = form.delay ?? '';
     $('#auditRuns').value = String((form.advancedSettings && form.advancedSettings.auditRuns) || 1);
     $('#stickyHideRaw').value = (form.customSelectors && form.customSelectors.stickyHideRaw) || '';
+    $('#strictTls').checked = !!(form.advancedSettings && form.advancedSettings.strictTls);
+    $('#disableWebSecurity').checked = !!(form.advancedSettings && form.advancedSettings.disableWebSecurity);
     $('#action').value = form.action === 'test' || form.action === 'reference' ? form.action : 'reference-and-test';
     for (const [id] of CHECKS) $('#' + id).checked = !!form[id];
     root.querySelectorAll('[data-vp]').forEach((c) => c.setAttribute('aria-pressed', String(form.viewportLabels.includes(c.dataset.vp))));
@@ -348,6 +352,9 @@ export async function render(root, params, { setCrumbs }) {
   }
   $('#delay').addEventListener('input', (e) => { const n = parseInt(e.target.value, 10); form.delay = Number.isFinite(n) && n >= 0 ? n : undefined; sync(); });
   $('#auditRuns').addEventListener('change', (e) => { form.advancedSettings = { ...form.advancedSettings, auditRuns: Number(e.target.value) }; sync(); });
+  for (const id of ['strictTls', 'disableWebSecurity']) {
+    $('#' + id).addEventListener('change', (e) => { form.advancedSettings = { ...form.advancedSettings, [id]: e.target.checked }; sync(); });
+  }
   $('#stickyHideRaw').addEventListener('input', (e) => { form.customSelectors = { ...form.customSelectors, stickyHideRaw: e.target.value }; sync(); });
   $('#action').addEventListener('change', (e) => { form.action = e.target.value; sync(); });
   for (const [id] of CHECKS) $('#' + id).addEventListener('change', (e) => { form[id] = e.target.checked; if (id === 'checkVisual') refreshGroups(); sync(); });

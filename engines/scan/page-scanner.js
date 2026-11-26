@@ -245,7 +245,7 @@ async function scanTarget(browser, target, viewport, cfg, shared) {
   };
 
   const contextOptions = {
-    ...browserProfile.contextOptions(),
+    ...browserProfile.contextOptions({ strictTls: cfg.strictTls === true }),
     viewport: { width: viewport.width, height: viewport.height },
   };
   if (viewport.userAgent) contextOptions.userAgent = viewport.userAgent;
@@ -499,7 +499,7 @@ async function runScan(options = {}) {
     targetTimeoutMs: clamp(scan.targetTimeoutMs, 30000, 300000, 120000),
   };
 
-  const launchOptions = browserProfile.launchOptions({ args: LAUNCH_ARGS.slice() });
+  const launchOptions = browserProfile.launchOptions({ args: [...LAUNCH_ARGS, ...(cfg.disableWebSecurity === true ? ['--disable-web-security'] : [])] });
   const executablePath = process.env.CHROME_PATH || scan.executablePath;
   if (executablePath && fs.existsSync(executablePath)) launchOptions.executablePath = executablePath;
 

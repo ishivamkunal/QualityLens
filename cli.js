@@ -392,6 +392,7 @@ async function main() {
         reportDir,
         // Clear cookie banners and access gates exactly as visual capture does.
         dismissConfig: cfg.auditDismiss === false ? null : cfg,
+        strictTls: cfg.strictTls === true,
         chromePath: (cfg.scan && cfg.scan.executablePath) || undefined,
         onProgress: (i, total, url, status, record) => {
           if (status === "done") log.success(`  [${i}/${total}] ${url}`);

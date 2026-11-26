@@ -57,3 +57,32 @@ test('audit failures are classified and the median run is reported whole', () =>
   const runs = [60, 90, 75].map((performance) => ({ scores: { performance }, tag: performance }));
   assert.equal(medianRecord(runs).tag, 75);
 });
+
+test('Lighthouse signs in to the audited origin without leaking the password to other servers', async () => {
+  const AUTH = 'Basic ' + Buffer.from('demo:s3cret').toString('base64');
+  const seen = { thirdPartyAuth: 0, thirdPartyHits: 0, mainOk: 0 };
+  const third = http.createServer((req, res) => {
+    seen.thirdPartyHits += 1;
+    if (req.headers.authorization) seen.thirdPartyAuth += 1;
+    res.writeHead(200, { 'Content-Type': 'image/svg+xml' });
+    res.end('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>');
+  });
+  const main = http.createServer((req, res) => {
+    if (req.headers.authorization !== AUTH) { res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="x"' }); res.end('no'); return; }
+    seen.mainOk += 1;
+    res.writeHead(200, { 'Content-Type': 'text/html' });
+    res.end(`<!doctype html><html lang="en"><head><title>Protected</title><meta name="viewport" content="width=device-width"></head><body><h1>Protected</h1><img alt="logo" src="http://localhost:${third.address().port}/logo.svg" width="10" height="10"></body></html>`);
+  });
+  await new Promise((r) => third.listen(0, '127.0.0.1', r));
+  await new Promise((r) => main.listen(0, '127.0.0.1', r));
+  try {
+    const [record] = await runLighthouseAudits([`http://127.0.0.1:${main.address().port}/`], { categories: ['performance'], auth: { username: 'demo', password: 's3cret' }, retries: 0 });
+    assert.equal(record.status, AUDIT_STATUS.SUCCESS, record.error);
+    assert.ok(seen.mainOk > 0, 'the protected page was reached with credentials');
+    assert.ok(seen.thirdPartyHits > 0, 'the page did load the third-party resource');
+    assert.equal(seen.thirdPartyAuth, 0, 'the password never reached the third-party server');
+  } finally {
+    await new Promise((r) => main.close(r));
+    await new Promise((r) => third.close(r));
+  }
+});
