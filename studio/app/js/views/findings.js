@@ -26,6 +26,8 @@ export async function render(root, params, { setCrumbs }) {
     text: '',
   };
   let selected = null;
+  // n / p step through the changed regions of the open visual finding.
+  let detailKeys = null;
   const pages = [...new Set(all.map((f) => f.page).filter(Boolean))];
   const devices = [...new Set(all.flatMap((f) => f.devices || []))];
   const siteRuns = runs.filter((r) => r.slug === params.slug).slice(0, 12);
@@ -89,8 +91,17 @@ export async function render(root, params, { setCrumbs }) {
     const host = $('#detail');
     if (!f) { host.innerHTML = '<div class="body empty">Select a finding to see its evidence.</div>'; return; }
     const visual = f.engine === 'visual' && f.referenceImage && f.screenshot;
+    const regions = visual ? (f.regions || []) : [];
     const media = visual
-      ? `<div class="compare" id="compare"><img src="${esc(safeUrl(f.referenceImage))}" alt="Baseline"><img class="after" src="${esc(safeUrl(f.screenshot))}" alt="Current"><div class="handle"></div><input type="range" min="0" max="100" value="50" aria-label="Slide between baseline and current screenshot"></div>`
+      ? `<div class="compare-scroll" id="compare-scroll"><div class="compare full" id="compare">
+          <img class="before" src="${esc(safeUrl(f.referenceImage))}" alt="Baseline">
+          <img class="after" src="${esc(safeUrl(f.screenshot))}" alt="Current">
+          <div class="handle"></div>
+          <input type="range" min="0" max="100" value="50" aria-label="Slide between baseline and current screenshot">
+          <div class="region-layer" aria-hidden="true">${regions.map((r, i) => `<div class="region" data-region="${i}"><span>${i + 1}</span></div>`).join('')}</div>
+        </div></div>
+        ${regions.length ? `<div class="region-bar"><span class="muted" id="region-label" aria-live="polite">${regions.length} changed region${regions.length === 1 ? '' : 's'} · press n for the next one</span>
+          <button class="btn sm" id="region-prev" aria-label="Previous change">‹ Prev</button><button class="btn sm primary" id="region-next" aria-label="Next change">Next change ›</button></div>` : ''}`
       : f.screenshot ? `<div class="shot-lg"><img src="${esc(safeUrl(f.screenshot))}" alt="Screenshot of ${esc(pathOnly(f.page))}"></div>` : '';
     const target = safeUrl(f.target);
     const page = safeUrl(f.page);
@@ -111,8 +122,42 @@ export async function render(root, params, { setCrumbs }) {
           ${f.where ? `<button class="btn sm ghost" id="copy-where">Copy location</button>` : ''}
         </div>
       </div>`;
+    detailKeys = null;
     const compare = host.querySelector('#compare');
-    if (compare) compare.querySelector('input').addEventListener('input', (e) => compare.style.setProperty('--pos', `${e.target.value}%`));
+    if (compare) {
+      compare.querySelector('input').addEventListener('input', (e) => compare.style.setProperty('--pos', `${e.target.value}%`));
+      const list = f.regions || [];
+      // Place region boxes once the screenshot's real size is known.
+      const img = compare.querySelector('img.after');
+      const place = () => {
+        const w = img.naturalWidth || 1;
+        const h = img.naturalHeight || 1;
+        list.forEach((r, i) => {
+          const box = compare.querySelector(`[data-region="${i}"]`);
+          if (!box) return;
+          Object.assign(box.style, {
+            left: `${(r.x / w) * 100}%`, top: `${(r.y / h) * 100}%`,
+            width: `${Math.max(0.6, (r.width / w) * 100)}%`, height: `${Math.max(0.4, (r.height / h) * 100)}%`,
+          });
+          box.title = `${r.changedPixels} changed pixels${r.antialiasedPixels ? `, ${r.antialiasedPixels} anti-aliased` : ''}${typeof r.worstSsim === 'number' ? ` · lowest local SSIM ${r.worstSsim.toFixed(3)}` : ''}`;
+        });
+      };
+      if (img.complete && img.naturalWidth) place(); else img.addEventListener('load', place, { once: true });
+      let current = -1;
+      const go = (step) => {
+        if (!list.length) return;
+        current = (current + step + list.length) % list.length;
+        compare.querySelectorAll('.region').forEach((b, i) => b.classList.toggle('active', i === current));
+        const box = compare.querySelector(`[data-region="${current}"]`);
+        const scroller = host.querySelector('#compare-scroll');
+        if (box && scroller) scroller.scrollTo({ top: Math.max(0, box.offsetTop - scroller.clientHeight / 3), behavior: 'smooth' });
+        const r = list[current];
+        host.querySelector('#region-label').textContent = `Change ${current + 1} of ${list.length} · ${Number(r.changedPixels || 0).toLocaleString()} px${r.antialiasedPixels ? ` (${r.antialiasedPixels} anti-aliased)` : ''}`;
+      };
+      host.querySelector('#region-next')?.addEventListener('click', () => go(1));
+      host.querySelector('#region-prev')?.addEventListener('click', () => go(-1));
+      if (list.length) detailKeys = (e) => go(e.key === 'p' ? -1 : 1);
+    }
     host.querySelector('#copy-where')?.addEventListener('click', () => navigator.clipboard?.writeText(f.where));
   };
 
@@ -150,9 +195,12 @@ export async function render(root, params, { setCrumbs }) {
     paintList();
   });
 
-  // j / k (or arrows inside the list) move through findings.
+  // j / k (or arrows inside the list) move through findings; n / p through changes.
   const onKey = (e) => {
-    if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+    const el = document.activeElement;
+    if (['INPUT', 'SELECT', 'TEXTAREA'].includes(el?.tagName) && el.type !== 'range') return;
+    if ((e.key === 'n' || e.key === 'p') && detailKeys) { e.preventDefault(); detailKeys(e); return; }
+    if (el?.type === 'range') return;
     const keys = { j: 1, k: -1, ArrowDown: 1, ArrowUp: -1 };
     if (!(e.key in keys)) return;
     const shown = all.filter(matches);

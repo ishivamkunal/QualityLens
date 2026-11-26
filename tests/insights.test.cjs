@@ -115,3 +115,28 @@ test('the app is the front door, the workspace moved, assets are confined', asyn
     await app.close();
   }
 });
+
+test('visual findings carry the changed regions for next-change review', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ql-vis-'));
+  const runDir = path.join(dir, '20261111-130000');
+  const reportDir = path.join(runDir, 'bitmaps_test', '20261111-130000');
+  fs.mkdirSync(reportDir, { recursive: true });
+  const regions = [
+    { x: 10, y: 20, width: 30, height: 40, changedPixels: 900, antialiasedPixels: 12, worstSsim: 0.41 },
+    { x: 100, y: 400, width: 8, height: 8, changedPixels: 50, antialiasedPixels: 0, worstSsim: 0.8 },
+  ];
+  fs.writeFileSync(path.join(reportDir, 'report.json'), JSON.stringify({ tests: [
+    { status: 'fail', pair: { label: 'home', url: 'https://shop.test/', viewportLabel: 'desktop', reference: 'r.png', test: 't.png', diffImage: 'd.png',
+      diff: { misMatchPercentage: '0.23848132163193', regions, antialiasedPixels: 12 } } },
+    { status: 'pass', pair: { label: 'about' } },
+  ] }));
+  try {
+    const visual = buildFindings(runDir, '/runs/x').findings.filter((f) => f.engine === 'visual');
+    assert.equal(visual.length, 1);
+    assert.deepEqual(visual[0].regions, regions);
+    assert.match(visual[0].detail, /0\.24% of pixels differ across 2 regions/);
+    assert.equal(visual[0].referenceImage, '/runs/x/html_report/r.png');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -456,6 +456,20 @@ details.disclosure > .body { padding: 0 16px 16px; }
 .compare .after { clip-path: inset(0 0 0 var(--pos)); }
 .compare .handle { position: absolute; top: 0; bottom: 0; left: var(--pos); width: 2px; background: var(--cyan); box-shadow: 0 0 14px var(--cyan); }
 .compare input { position: absolute; inset: 0; opacity: 0; cursor: ew-resize; width: 100%; height: 100%; margin: 0; }
+/* Full-length comparison: real proportions, scrollable, with change regions. */
+.compare-scroll { max-height: 62vh; overflow: auto; background: #000; border-bottom: 1px solid var(--line); }
+.compare.full { aspect-ratio: auto; overflow: visible; }
+.compare.full img { object-fit: fill; }
+.compare.full img.before { position: relative; display: block; width: 100%; height: auto; }
+.compare.full img.after { position: absolute; top: 0; left: 0; width: 100%; height: auto; inset: 0 auto auto 0; }
+.region-layer { position: absolute; inset: 0; pointer-events: none; }
+.region { position: absolute; border: 2px solid rgba(255, 95, 210, 0.85); border-radius: 4px; background: rgba(255, 95, 210, 0.08); transition: box-shadow 0.3s, border-color 0.3s, background 0.3s; }
+.region span { position: absolute; top: -10px; left: -10px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--magenta, #ff5fd2); color: #08020a; font: 700 11px/20px var(--mono, monospace); text-align: center; }
+.region.active { border-color: var(--cyan); box-shadow: 0 0 0 4px rgba(69, 240, 255, 0.25), 0 0 30px rgba(69, 240, 255, 0.6); background: rgba(69, 240, 255, 0.1); }
+.region.active span { background: var(--cyan); }
+.region-bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.region-bar .muted { flex: 1; font-size: 12.5px; }
+@media (prefers-reduced-motion: reduce) { .region { transition: none; } }
 .searchbox { position: relative; }
 .searchbox svg { position: absolute; left: 13px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); color: var(--dim); }
 .searchbox .input { padding-left: 38px; }

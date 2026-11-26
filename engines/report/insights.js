@@ -299,13 +299,16 @@ function buildFindings(runDir, serveBase) {
       engine: 'visual',
       severity: 'major',
       title: 'Visual change',
-      detail: `${label} on ${pair.viewportLabel || 'screen'}${mismatch != null ? ` — ${mismatch}% of pixels differ` : ''}.`,
+      detail: `${label} on ${pair.viewportLabel || 'screen'}${mismatch != null && !Number.isNaN(Number(mismatch)) ? ` — ${Number(Number(mismatch).toFixed(2))}% of pixels differ` : ''}${Array.isArray(pair.diff && pair.diff.regions) && pair.diff.regions.length ? ` across ${pair.diff.regions.length}${pair.diff.regions.length >= 50 ? '+' : ''} region${pair.diff.regions.length === 1 ? '' : 's'}` : ''}.`,
       page: pair.url || '',
       pageLabel: label,
       devices: [pair.viewportLabel].filter(Boolean),
       screenshot: visual.assetBase && pair.test ? `${visual.assetBase}/${pair.test.replace(/\\/g, '/')}` : null,
       diffImage: visual.assetBase && pair.diffImage ? `${visual.assetBase}/${pair.diffImage.replace(/\\/g, '/')}` : null,
       referenceImage: visual.assetBase && pair.reference ? `${visual.assetBase}/${pair.reference.replace(/\\/g, '/')}` : null,
+      // Changed regions from the native engine, for "next change" review.
+      regions: Array.isArray(pair.diff && pair.diff.regions) ? pair.diff.regions.slice(0, 50) : [],
+      antialiasedPixels: pair.diff ? pair.diff.antialiasedPixels : undefined,
       report: report('html_report/index.html'),
     });
   }
