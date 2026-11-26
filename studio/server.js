@@ -2135,9 +2135,20 @@ async function handleRequest(req, res) {
         version = require("child_process").execFileSync(bin, ["--version"], { encoding: "utf8", windowsHide: true, timeout: 5000 }).trim();
       } catch (_) {}
     }
+    // An installed binary (npm run native:install) carries a recorded checksum.
+    let checksum = null;
+    if (bin && fs.existsSync(`${bin}.sha256`)) {
+      try {
+        const expected = fs.readFileSync(`${bin}.sha256`, "utf8").split(/\s+/)[0];
+        const actual = require("crypto").createHash("sha256").update(fs.readFileSync(bin)).digest("hex");
+        checksum = expected === actual ? "verified" : "mismatch";
+        if (checksum === "mismatch") error = "The installed native binary does not match its recorded checksum. Reinstall it with npm run native:install.";
+      } catch (_) {}
+    }
     sendJson(res, 200, {
-      native: { available: !!bin, version, mode: (process.env.QL_NATIVE || "auto").toLowerCase(), error },
+      native: { available: !!bin, version, mode: (process.env.QL_NATIVE || "auto").toLowerCase(), error, checksum, path: bin ? path.relative(PROJECT_ROOT, bin) : null },
       engines: {
+        evidence: bin ? "SHA-256 chain (native)" : "SHA-256 chain (JavaScript)",
         visualDiff: bin ? "native (Rust)" : "JavaScript",
         links: bin ? "native (Rust)" : "JavaScript",
         crawl: bin ? "native (Rust)" : "unavailable — sitemap import only",

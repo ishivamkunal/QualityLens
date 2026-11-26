@@ -1,0 +1,58 @@
+name: Release
+# Push a tag such as v1.2.0 to build and publish the native engine for every
+# platform, with a SHA256SUMS file. Nothing here runs on ordinary pushes.
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  native:
+    name: qlens (${{ matrix.target }})
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, exe: qlens.exe, pack: zip }
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu, exe: qlens, pack: tar.gz }
+          - { os: macos-latest, target: aarch64-apple-darwin, exe: qlens, pack: tar.gz }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - run: cargo test --release --manifest-path native/Cargo.toml
+      - run: cargo build --release --locked --target ${{ matrix.target }} --manifest-path native/Cargo.toml
+      - name: Package
+        shell: bash
+        run: |
+          name="qlens-${GITHUB_REF_NAME}-${{ matrix.target }}"
+          mkdir -p dist/"$name"
+          cp native/target/${{ matrix.target }}/release/${{ matrix.exe }} LICENSE THIRD_PARTY_NOTICES.md dist/"$name"/
+          cd dist
+          if [ "${{ matrix.pack }}" = zip ]; then 7z a -bd "$name.zip" "$name" >/dev/null; else tar czf "$name.tar.gz" "$name"; fi
+          rm -rf "$name"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    needs: native
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        run: cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "QualityLens $GITHUB_REF_NAME" --generate-notes --draft

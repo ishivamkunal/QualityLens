@@ -11,6 +11,7 @@
     "test": "node --test tests/*.test.cjs platform/*.test.js",
     "native:build": "cargo build --release --manifest-path native/Cargo.toml",
     "native:test": "cargo test --release --manifest-path native/Cargo.toml",
+    "native:install": "node scripts/native-install.cjs",
     "bench:diff": "node bench/diff-parity.cjs",
     "bench:links": "node bench/links-parity.cjs",
     "bench:aa": "node bench/aa-calibrate.cjs",
