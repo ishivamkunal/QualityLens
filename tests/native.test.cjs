@@ -3,6 +3,7 @@
 // The Rust engine (native/) against the JavaScript engine and a local site.
 // Skipped when the binary has not been built (cargo build --release).
 
+const { listenSafe } = require('./helpers/listen.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -71,7 +72,7 @@ function site() {
 
 test('native crawler is bounded, scope-safe and respects robots.txt', { skip }, async () => {
   const server = site();
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  await listenSafe(server);
   const origin = `http://127.0.0.1:${server.address().port}`;
   try {
     const events = [];
@@ -107,7 +108,7 @@ test('cancelling a native crawl returns the partial result, marked partial', { s
       res.end(`<title>p${n}</title>` + [1, 2, 3, 4, 5].map((i) => `<a href="/p${n * 5 + i}">x</a>`).join(''));
     }, 150);
   });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  await listenSafe(server);
   const origin = `http://127.0.0.1:${server.address().port}`;
   try {
     const controller = new AbortController();
@@ -125,7 +126,7 @@ test('cancelling a native crawl returns the partial result, marked partial', { s
 
 test('native link check agrees with the JavaScript validator', { skip }, async () => {
   const server = site();
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  await listenSafe(server);
   const origin = `http://127.0.0.1:${server.address().port}`;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ql-native-links-'));
   try {

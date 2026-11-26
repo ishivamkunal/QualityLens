@@ -1,3 +1,4 @@
+const { listenSafe } = require('./helpers/listen.cjs');
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -10,7 +11,7 @@ test('audit refuses HTTP and soft-200 denial pages instead of returning scores',
     res.writeHead(req.url==='/denied'?403:200,{'Content-Type':'text/html'});
     res.end('<title>Access Denied</title><h1>Access Denied</h1>You do not have permission to access this server. Reference #fixture https://errors.edgesuite.net/fixture');
   });
-  await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  await listenSafe(server);
   try{
     const base='http://127.0.0.1:'+server.address().port;
     const results=await runLighthouseAudits([base+'/denied',base+'/soft-denied'],{categories:['accessibility']});

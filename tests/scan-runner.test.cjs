@@ -4,6 +4,7 @@
 // browser visit per page × screen must feed links, images, browser errors,
 // layout and health, and each report builder must reach the right verdict.
 
+const { listenSafe } = require('./helpers/listen.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -57,7 +58,7 @@ function startSite() {
     if (url === '/api/broken') return send(500, 'application/json', '{}');
     return send(404, 'text/html', '<h1>Not found</h1>');
   });
-  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
+  return listenSafe(server);
 }
 
 test('scan runner feeds links, images, browser errors and health from one visit', async () => {

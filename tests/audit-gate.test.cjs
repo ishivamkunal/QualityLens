@@ -4,6 +4,7 @@
 // The fixture shows real content only when the gate cookie is present and
 // records which requests carried it.
 
+const { listenSafe } = require('./helpers/listen.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -24,7 +25,7 @@ test('Lighthouse measures the page behind a cleared gate with a cold cache', asy
     res.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'max-age=3600' });
     res.end(GATED);
   });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await listenSafe(server);
   const url = `http://127.0.0.1:${server.address().port}/`;
   const dismissConfig = {
     entryGates: [{
@@ -73,8 +74,8 @@ test('Lighthouse signs in to the audited origin without leaking the password to 
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(`<!doctype html><html lang="en"><head><title>Protected</title><meta name="viewport" content="width=device-width"></head><body><h1>Protected</h1><img alt="logo" src="http://localhost:${third.address().port}/logo.svg" width="10" height="10"></body></html>`);
   });
-  await new Promise((r) => third.listen(0, '127.0.0.1', r));
-  await new Promise((r) => main.listen(0, '127.0.0.1', r));
+  await listenSafe(third);
+  await listenSafe(main);
   try {
     const [record] = await runLighthouseAudits([`http://127.0.0.1:${main.address().port}/`], { categories: ['performance'], auth: { username: 'demo', password: 's3cret' }, retries: 0 });
     assert.equal(record.status, AUDIT_STATUS.SUCCESS, record.error);
