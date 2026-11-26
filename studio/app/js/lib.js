@@ -1,0 +1,281 @@
+// Shared helpers: escaping, API, formatting, icons, the live run store, toasts.
+
+export const $ = (sel, root = document) => root.querySelector(sel);
+export const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+export function esc(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+/** Only http(s) and same-origin paths may become a link or image source. */
+export function safeUrl(value) {
+  const text = String(value || '');
+  return /^https?:\/\//i.test(text) || /^\/(?!\/)/.test(text) ? text : '';
+}
+
+export async function api(path, options = {}) {
+  const init = { ...options, headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(options.headers || {}) } };
+  if (init.body && typeof init.body !== 'string') init.body = JSON.stringify(init.body);
+  const res = await fetch(path, init);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  return data;
+}
+
+export const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+export function tone(score) {
+  if (score == null) return 'muted';
+  if (score >= 75) return 'good';
+  if (score >= 50) return 'warn';
+  return 'bad';
+}
+
+export function gradeLabel(score) {
+  if (score == null) return 'No data';
+  if (score >= 90) return 'Excellent';
+  if (score >= 75) return 'Good';
+  if (score >= 50) return 'Needs work';
+  return 'Critical';
+}
+
+export function duration(ms) {
+  if (!ms && ms !== 0) return '—';
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  return `${m}m ${String(s % 60).padStart(2, '0')}s`;
+}
+
+export function when(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  const diff = (Date.now() - d.getTime()) / 1000;
+  if (diff < 60) return 'just now';
+  if (diff < 3600) return `${Math.round(diff / 60)} min ago`;
+  if (diff < 86400) return `${Math.round(diff / 3600)} h ago`;
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ', ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+}
+
+export function shortUrl(url) {
+  try { const u = new URL(url); return u.hostname.replace(/^www\./, '') + (u.pathname === '/' ? '' : u.pathname); } catch (_) { return String(url || ''); }
+}
+
+export function pathOnly(url) {
+  try { const u = new URL(url); return u.pathname + u.search || '/'; } catch (_) { return String(url || ''); }
+}
+
+// ── Icons (stroke, 24 grid) ───────────────────────────────────────────────
+const P = {
+  logo: '<path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7a5 5 0 1 0 5 5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 12l7.5-7.5"/>',
+  radar: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
+  rocket: '<path d="M5 15c-1.5 1.5-2 4-2 6 2 0 4.5-.5 6-2"/><path d="M9 13l2 2"/><path d="M14.5 3.5C18 3 21 6 20.5 9.5L14 16l-6-6z"/><circle cx="15" cy="9" r="1.5"/>',
+  pulse: '<path d="M3 12h4l2-6 4 12 2-6h6"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
+  graph: '<circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M7 7.5l4 8.5M17 7.5l-4 8.5M7.5 6h9"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+  classic: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v5"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
+  terminal: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/>',
+  layout: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 9v12"/>',
+  heart: '<path d="M20.8 6.6a5 5 0 0 0-8.8-2.4 5 5 0 0 0-8.8 2.4C2.5 11 12 20 12 20s9.5-9 8.8-13.4z"/><path d="M6 11h3l1.5-2 2 4 1.5-2H18"/>',
+  gauge: '<path d="M4.5 18a9 9 0 1 1 15 0"/><path d="M12 13l4-4"/><circle cx="12" cy="13" r="1.4" fill="currentColor"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+  play: '<path d="M7 4l13 8-13 8z"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  external: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  alert: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>',
+  shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/>',
+  save: '<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8M8 21v-7h8v7"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  sitemap: '<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/>',
+  monitor: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  phone: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
+  tablet: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M11 18h2"/>',
+  spark: '<path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  refresh: '<path d="M20 11a8 8 0 0 0-14-5l-2 2M4 13a8 8 0 0 0 14 5l2-2"/><path d="M4 4v4h4M20 20v-4h-4"/>',
+  access: '<circle cx="12" cy="4.5" r="1.8"/><path d="M5 8.5l7 1.5 7-1.5M12 10v5M9 21l3-6 3 6"/>',
+  journey: '<circle cx="5" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 6h7a3 3 0 0 1 0 6H10a3 3 0 0 0 0 6h7"/>',
+  api: '<path d="M8 6l-5 6 5 6M16 6l5 6-5 6M14 4l-4 16"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5h.01"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+};
+export function icon(name, extra = '') {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${P[name] || ''}</svg>`;
+}
+
+export const ENGINES = {
+  health:  { name: 'Page health', icon: 'heart',    color: '#34f0a3', desc: 'Every page loads, with a heading and content.' },
+  links:   { name: 'Links',       icon: 'link',     color: '#45f0ff', desc: 'Dead links and links to staging or test sites.' },
+  images:  { name: 'Images',      icon: 'image',    color: '#5aaaff', desc: 'Broken images, soft 404s and missing alt text.' },
+  console: { name: 'Browser errors', icon: 'terminal', color: '#ff5fd2', desc: 'JavaScript exceptions and failed requests.' },
+  layout:  { name: 'Layout',      icon: 'layout',   color: '#ffc547', desc: 'Overlaps, clipped text and elements off screen.' },
+  a11y:    { name: 'Accessibility', icon: 'access', color: '#5ef0d0', desc: 'WCAG 2.2 A/AA failures, mapped to success criteria.' },
+  audit:   { name: 'Lighthouse',  icon: 'gauge',    color: '#8d7dff', desc: 'Performance, accessibility, best practices and SEO.' },
+  visual:  { name: 'Visual',      icon: 'eye',      color: '#ff8a5f', desc: 'Pixel changes against a baseline or another site.' },
+};
+export const ENGINE_ORDER = ['health', 'links', 'images', 'console', 'a11y', 'layout', 'audit', 'visual'];
+
+// ── Tools (browser journeys, API tests) run on the workspace engine ───────
+// Its runs belong to a project; the app finds or creates one for the address
+// so people never have to manage projects by hand.
+export async function ensureProject(url) {
+  const target = new URL(url).href;
+  const projects = await api('/api/v3/projects');
+  const found = projects.find((p) => p.url === target);
+  if (found) return found;
+  return api('/api/v3/projects', { method: 'POST', body: { name: new URL(target).hostname.replace(/^www\./, ''), url: target } });
+}
+
+/** Poll a tool run until it leaves the queue. */
+export async function waitForRun(id, onUpdate, { timeoutMs = 180000 } = {}) {
+  const started = Date.now();
+  for (;;) {
+    const run = await api(`/api/v3/runs/${encodeURIComponent(id)}`);
+    if (onUpdate) onUpdate(run);
+    if (!['queued', 'running'].includes(run.status)) return run;
+    if (Date.now() - started > timeoutMs) throw new Error('The run is taking longer than expected. It will appear in the history when it finishes.');
+    await new Promise((r) => setTimeout(r, 1200));
+  }
+}
+
+export const RUN_STATUS = {
+  passed: ['good', 'Passed'], failed: ['bad', 'Failed'], error: ['bad', 'Error'],
+  'needs-review': ['warn', 'Needs review'], queued: ['muted', 'Queued'], running: ['info', 'Running'],
+};
+
+// ── Toasts ────────────────────────────────────────────────────────────────
+export function toast(message, kind = '') {
+  const host = $('#toasts');
+  if (!host) return;
+  const el = document.createElement('div');
+  el.className = `toast ${kind}`;
+  el.textContent = message;
+  host.append(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .4s'; }, 4200);
+  setTimeout(() => el.remove(), 4700);
+}
+
+// ── Live run store (one EventSource for the whole app) ────────────────────
+const listeners = new Set();
+export const live = {
+  state: 'idle',
+  stage: '',
+  label: '',
+  pct: 0,
+  plan: null,
+  targets: new Map(),
+  reports: {},
+  findings: {},
+  score: null,
+  error: null,
+  logs: [],
+  startedAt: null,
+  last: null,
+  connected: false,
+};
+export function subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); }
+function emit(type, data) { for (const fn of listeners) { try { fn(type, data); } catch (e) { console.error(e); } } }
+
+const targetKey = (t) => `${t.label}\n${t.viewport}`;
+
+function applyStatus(status) {
+  live.state = status.state === 'done' ? 'success' : status.state;
+  live.stage = status.stage || '';
+  live.error = status.error || null;
+  live.findings = status.findings || {};
+  live.reports = status.reports || {};
+  live.score = status.score || null;
+  live.plan = status.plan || null;
+  live.targets = new Map((status.targets || []).map((t) => [targetKey(t), t]));
+  if (live.plan && live.plan.startedAt) live.startedAt = new Date(live.plan.startedAt).getTime();
+}
+
+export async function refreshStatus() {
+  try { applyStatus(await api('/api/status')); emit('status', live); } catch (_) { /* offline */ }
+}
+
+export function connectLive() {
+  const source = new EventSource('/api/stream');
+  source.addEventListener('open', () => { live.connected = true; refreshStatus(); });
+  source.addEventListener('plan', (e) => {
+    const plan = JSON.parse(e.data);
+    live.plan = plan;
+    live.state = 'running';
+    live.targets = new Map((plan.targets || []).map((t) => [targetKey(t), t]));
+    live.startedAt = Date.now();
+    live.reports = {};
+    live.findings = {};
+    live.score = null;
+    live.error = null;
+    live.logs = [];
+    live.pct = 2;
+    live.sub = null;
+    live.stage = '';
+    live.label = '';
+    emit('plan', plan);
+  });
+  source.addEventListener('progress', (e) => {
+    const d = JSON.parse(e.data);
+    if (d.pct != null) live.pct = d.pct;
+    if (d.stage) live.stage = d.stage;
+    if (d.label) live.label = d.label;
+    if (d.current && d.total) {
+      const span = d.phase === 'audit' ? 9 : d.phase === 'scan' ? 12 : 18;
+      live.pct = Math.max(live.pct, Math.min(99, (live.pct || 0) + 0.0001));
+      live.sub = { phase: d.phase, current: d.current, total: d.total, pct: Math.min(99, (d.pct ?? live.pct) + span * (d.current / d.total)) };
+    }
+    emit('progress', d);
+  });
+  source.addEventListener('target', (e) => {
+    const t = JSON.parse(e.data);
+    live.targets.set(targetKey(t), { ...(live.targets.get(targetKey(t)) || {}), ...t });
+    emit('target', t);
+  });
+  source.addEventListener('log', (e) => {
+    const d = JSON.parse(e.data);
+    if (!d.line) return;
+    live.logs.push({ at: Date.now(), line: d.line });
+    if (live.logs.length > 600) live.logs.splice(0, live.logs.length - 600);
+    emit('log', d);
+  });
+  source.addEventListener('report-ready', (e) => {
+    const d = JSON.parse(e.data);
+    if (d.kind && d.url) live.reports[d.kind] = d.url;
+    emit('report', d);
+  });
+  source.addEventListener('complete', (e) => {
+    const d = JSON.parse(e.data);
+    live.state = d.hasFindings ? 'issues' : 'success';
+    live.reports = d.reports || live.reports;
+    live.findings = d.findings || {};
+    live.score = d.score || null;
+    live.pct = 100;
+    live.last = { slug: d.slug, runId: d.runId };
+    emit('complete', d);
+  });
+  source.addEventListener('stopped', (e) => {
+    const d = JSON.parse(e.data);
+    live.state = 'idle';
+    live.reports = d.reports || live.reports;
+    emit('stopped', d);
+  });
+  source.addEventListener('error', (e) => {
+    if (!e.data) { live.connected = false; emit('connection', false); return; }
+    const d = JSON.parse(e.data);
+    live.state = 'error';
+    live.error = d.message;
+    live.reports = d.reports || live.reports;
+    emit('failed', d);
+  });
+  return source;
+}

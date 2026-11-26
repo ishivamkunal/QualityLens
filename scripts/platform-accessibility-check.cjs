@@ -72,7 +72,7 @@ async function waitForRun(base, id) {
     });
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    await page.goto(base + "/#accessibility");
+    await page.goto(base + "/workspace?legacy=1#accessibility");
     await page.locator('[data-page="accessibility"]').first().waitFor();
     await page.locator("#content h1").waitFor();
     await page

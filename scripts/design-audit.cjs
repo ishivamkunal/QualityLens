@@ -449,7 +449,7 @@ async function gotoPage(page, id) {
     /* populated matrix: axe + overflow at every width, screenshots where binned */
     for (const width of MATRIX_WIDTHS) {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto(base + "/#overview");
+      await page.goto(base + "/workspace?legacy=1#overview");
       await page.locator("#nav .nav-item").first().waitFor();
       await page.locator("#content h1").first().waitFor();
       for (const id of PAGES) {
@@ -485,7 +485,7 @@ async function gotoPage(page, id) {
 
     /* computed styles — raw material for the report */
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto(base + "/#overview");
+    await page.goto(base + "/workspace?legacy=1#overview");
     await page.locator("#content h1").first().waitFor();
     audit.styles = await page.evaluate(STYLE_PROBE, STYLE_SELECTORS);
 
@@ -510,7 +510,7 @@ async function gotoPage(page, id) {
     });
 
     /* keyboard-only path */
-    await page.goto(base + "/#overview");
+    await page.goto(base + "/workspace?legacy=1#overview");
     await page.locator("#content h1").first().waitFor();
     const reached = { pages: new Set(), controls: new Set(), noOutline: [] };
     for (let i = 0; i < 60; i += 1) {
@@ -589,7 +589,7 @@ async function gotoPage(page, id) {
     emptyPage.on("pageerror", (e) => audit.pageErrors.push(e.message));
     for (const width of EMPTY_WIDTHS) {
       await emptyPage.setViewportSize({ width, height: 900 });
-      await emptyPage.goto(emptyBase + "/#overview");
+      await emptyPage.goto(emptyBase + "/workspace?legacy=1#overview");
       await emptyPage.locator("#content h1").first().waitFor();
       for (const id of PAGES) {
         await gotoPage(emptyPage, id);
@@ -615,7 +615,7 @@ async function gotoPage(page, id) {
       const errorPage = await context.newPage();
       await errorPage.setViewportSize({ width, height: 900 });
       await errorPage.route("**/api/v3/overview", (route) => route.abort());
-      await errorPage.goto(base + "/#overview");
+      await errorPage.goto(base + "/workspace?legacy=1#overview");
       await errorPage
         .locator(".error-state")
         .first()
@@ -645,7 +645,7 @@ async function gotoPage(page, id) {
     await enginePage.setViewportSize({ width: 1440, height: 900 });
     const engineErrors = [];
     enginePage.on("pageerror", (e) => engineErrors.push(e.message));
-    const engineResponse = await enginePage.goto(base + "/engines");
+    const engineResponse = await enginePage.goto(base + "/engines?legacy=1");
     await enginePage.waitForTimeout(1500);
     const engineProbe = await enginePage.evaluate(() => ({
       title: document.title,

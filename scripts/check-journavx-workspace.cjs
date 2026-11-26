@@ -11,7 +11,7 @@ fs.mkdirSync(out,{recursive:true});
  const request=async(route,data)=>{const res=await fetch(base+route,{method:data?'POST':'GET',headers:data?{'Content-Type':'application/json',Origin:base}:undefined,body:data?JSON.stringify(data):undefined});const result=await res.json();if(!res.ok)throw Error(JSON.stringify(result));return result;};
  try{
   // Loading the engine entry mirrors the CLI's existing common launch patch.
-  await fetch(base+'/engines');
+  await fetch(base+'/engines?legacy=1');
   const project=await request('/api/v3/projects',{name:'JOURNAVX isolated live check',url:'https://www.journavx.com/'});
   const queued=await request('/api/v3/runs',{projectId:project.id,type:'visual',browser:'chromium',viewport:{width:1440,height:1000}});
   let run;

@@ -11,11 +11,11 @@ const path = require('path');
  * glossary, and HTTP-status filtering.
  */
 
-const CATEGORY_ORDER = ['broken', 'env-leak', 'blocked', 'redirect', 'external', 'ok', 'skipped'];
+const CATEGORY_ORDER = ['broken', 'env-leak', 'blocked', 'unchecked', 'redirect', 'external', 'ok', 'skipped'];
 
 const CATEGORY_LABEL = {
   ok: 'OK', redirect: 'Redirect', 'env-leak': 'Environment leak',
-  external: 'External', broken: 'Broken', blocked: 'Blocked / restricted', skipped: 'Skipped',
+  external: 'External', broken: 'Broken', blocked: 'Blocked / restricted', skipped: 'Skipped', unchecked: 'Not checked',
 };
 
 const CATEGORY_DESC = {
@@ -26,9 +26,10 @@ const CATEGORY_DESC = {
   broken: 'The link could not be reached or returned a client/server error (HTTP 4xx/5xx), or failed at the network/DNS/TLS layer. Dead links that should be fixed.',
   blocked: 'The destination returned an access-control response — 401, 403, or 429. On CDN/WAF-protected sites this usually means bot-protection intercepted the automated request; the link may work for a real signed-in user. Review rather than assume broken.',
   skipped: 'The link could not be evaluated — e.g. a non-HTTP scheme (mailto:, tel:), an in-page anchor, or an unparseable URL.',
+  unchecked: 'The run stopped (cancelled or reached its time limit) before this link was checked. It is not counted as OK.',
 };
 
-const CATEGORY_ICON = { ok: '\u2714', redirect: '\u21BB', 'env-leak': '\u26A0', external: '\u2197', broken: '\u2718', blocked: '\u26D4', skipped: '\u2014' };
+const CATEGORY_ICON = { ok: '\u2714', redirect: '\u21BB', 'env-leak': '\u26A0', external: '\u2197', broken: '\u2718', blocked: '\u26D4', skipped: '\u2014', unchecked: '\u23F8' };
 
 const CRITICAL_CATEGORIES = ['broken', 'env-leak'];
 
@@ -38,7 +39,7 @@ function escapeHtml(str) {
 }
 
 function buildSummary(pages) {
-  const s = { ok: 0, redirect: 0, 'env-leak': 0, external: 0, broken: 0, blocked: 0, skipped: 0, total: 0 };
+  const s = { ok: 0, redirect: 0, 'env-leak': 0, external: 0, broken: 0, blocked: 0, skipped: 0, unchecked: 0, total: 0 };
   for (const page of pages || []) {
     for (const link of page.links || []) {
       s.total += 1;

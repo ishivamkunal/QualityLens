@@ -1,0 +1,110 @@
+// Settings and the in-app guide.
+
+import { api, esc, icon, toast } from '../lib.js';
+
+export async function settings(root, _params, { setCrumbs }) {
+  setCrumbs(['Settings']);
+  root.innerHTML = '<div class="panel skeleton" style="height:360px"></div>';
+  const [health, ai, configs, engine] = await Promise.all([
+    api('/health').catch(() => ({})),
+    api('/api/v3/ai/status').catch(() => ({})),
+    api('/api/configs').catch(() => []),
+    api('/api/engine').catch(() => null),
+  ]);
+  const row = (title, body, side) => `<div class="row wrap" style="justify-content:space-between;padding:14px 0;border-top:1px solid var(--line);gap:16px">
+    <div style="max-width:62ch"><strong>${title}</strong><div class="muted" style="font-size:13px">${body}</div></div><div>${side}</div></div>`;
+  root.innerHTML = `
+    <div style="margin-bottom:20px"><p class="eyebrow">Settings</p><h1 class="title" style="font-size:34px">This installation</h1></div>
+    <div class="grid cols-2" style="align-items:start">
+      <section class="panel pad">
+        <div class="panel-head"><h2>Saved setups</h2><div class="grow"></div><a class="btn sm" href="#/launch">${icon('rocket')}New scan</a></div>
+        <div id="s-configs">${configs.length ? configs.map((c) => `<div class="row" style="justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)" data-config="${esc(c.slug)}">
+          <span><strong>${esc(c.name || c.slug)}</strong> <span class="muted mono" style="font-size:12px">${esc(c.slug)}</span></span>
+          <span class="row" style="gap:6px"><a class="btn sm" href="#/launch?setup=${encodeURIComponent(c.slug)}">Open</a><button class="btn sm ghost" data-delete="${esc(c.slug)}" aria-label="Delete ${esc(c.name || c.slug)}">${icon('trash')}</button></span></div>`).join('') : '<p class="muted" style="margin:0">No saved setups. Use <strong>Save</strong> on New scan to keep a website\'s pages, checks and access steps.</p>'}</div>
+      </section>
+      <section class="panel pad">
+        <div class="panel-head"><h2>Instance</h2></div>
+        ${row('Version', 'QualityLens', `<span class="badge info">${esc(health.version || '3.x')}</span>`)}
+        ${row('Where checks run', 'On this computer, in real Chromium, Firefox and WebKit browsers. Nothing is uploaded.', `<span class="badge good">${esc(health.mode || 'local')}</span>`)}
+        ${row('Where results are kept', 'Reports, screenshots and history: <span class="mono">backstop_data/projects/</span>. Tool runs: <span class="mono">qualitylens-data/</span>.', '')}
+        ${row('Passwords', 'Site passwords and sign-in details are used for one run and never written to disk.', `<span class="badge good">${icon('shield', 'style="width:12px;height:12px"')}Not stored</span>`)}
+        ${row('AI summaries (optional)', esc(ai.message || ai.reason || 'Set QL_AI_ENDPOINT to a local model server to enable summaries. Every check works without it.'), `<span class="badge ${ai.available || ai.connected ? 'good' : 'muted'}">${ai.available || ai.connected ? 'Connected' : 'Off'}</span>`)}
+      </section>
+      <section class="panel pad" style="grid-column:1/-1">
+        <div class="panel-head"><h2>Engines</h2><div class="grow"></div>${engine ? `<span class="badge ${engine.native.available ? 'good' : 'muted'}">${engine.native.available ? esc(engine.native.version || 'native engine') : 'Native engine not built'}</span>` : ''}</div>
+        ${engine ? `<div class="grid cols-2" style="gap:6px 28px">${Object.entries({ visualDiff: 'Visual comparison', links: 'Link checking', crawl: 'Page discovery', browser: 'Browser checks', lighthouse: 'Performance audit' }).map(([k, l]) => `<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:9px 0"><span>${l}</span><span class="muted">${esc(engine.engines[k])}</span></div>`).join('')}</div>
+        <p class="muted" style="font-size:12.5px;margin:12px 0 0">${engine.native.available ? 'The Rust engine produces the same results as the JavaScript engine, faster and with bounded memory. Set QL_NATIVE=off to compare.' : 'Build the Rust engine with <span class="mono">cargo build --release</span> in <span class="mono">native/</span> to enable page discovery and faster checks. Everything else works without it.'}${engine.native.error ? ` <span style="color:var(--bad)">${esc(engine.native.error)}</span>` : ''}</p>` : '<p class="muted">Engine status is unavailable.</p>'}
+      </section>
+      <section class="panel pad" style="grid-column:1/-1">
+        <div class="panel-head"><h2>Automate it (CI)</h2></div>
+        <p class="muted" style="margin:0 0 12px">After a run has been set up once in the app, each check can run from the command line and fails the build when it finds problems.</p>
+        <pre class="console" style="height:auto">qlens crawl https://example.com --max-pages 200   # discover pages (Rust)
+node cli.js scan      # visit every page and screen once
+node cli.js links     # broken links and leaks      (exit 1 on problems)
+node cli.js images    # broken images               (exit 1 on problems)
+node cli.js console   # browser errors              (exit 1 on problems)
+node cli.js a11y      # WCAG accessibility          (exit 1 on serious issues)
+node cli.js health    # pages up and sane           (exit 1 if a page is down)
+node cli.js audit     # Lighthouse                  (exit 1 on issues)</pre>
+      </section>
+    </div>`;
+  root.querySelectorAll('[data-delete]').forEach((b) => b.addEventListener('click', async () => {
+    if (!confirm('Delete this saved setup? Its run history is kept.')) return;
+    try { await api(`/api/configs/${encodeURIComponent(b.dataset.delete)}`, { method: 'DELETE' }); b.closest('[data-config]').remove(); toast('Setup deleted.', ''); }
+    catch (e) { toast(e.message, 'bad'); }
+  }));
+  return null;
+}
+
+const GUIDE = [
+  ['rocket', 'New scan', '#/launch', 'Paste the pages of a website (or import its sitemap), choose what to look for, choose screen sizes, then press Launch scan. Cookie banners, confirmation gates and sign-in are set up in step 04.'],
+  ['pulse', 'Live', '#/live', 'Opens automatically when a scan starts. Every page × screen is a tile that lights up as it is inspected. Stop ends the whole run.'],
+  ['radar', 'Overview', '#/', 'The headline quality score for each website, a score per check, the trend across runs and the most recent runs.'],
+  ['list', 'Findings', '#/findings', 'Every problem from every check in one list, worst first, with the screenshot and where on the page it is.'],
+  ['access', 'Accessibility', '#/accessibility', 'WCAG 2.2 failures grouped by rule and success criterion, plus the checks only a person can do.'],
+  ['graph', 'Site map', '#/map', 'How your pages link together. Broken links and links to staging sites glow red and pink.'],
+  ['clock', 'Runs', '#/runs', 'The full history. Open a run for its score, screenshots, Core Web Vitals and shareable reports.'],
+  ['journey', 'Browser journeys', '#/journeys', 'Script a user flow — click, type, check — and replay it in Chromium, Firefox or WebKit with a video and trace.'],
+  ['api', 'API tests', '#/api', 'Call an endpoint and check its status and response.'],
+];
+
+export async function help(root, _params, { setCrumbs }) {
+  setCrumbs(['How it works']);
+  root.innerHTML = `
+    <div style="margin-bottom:22px"><p class="eyebrow">Guide</p><h1 class="title" style="font-size:34px">Everything is in the menu on the left</h1>
+      <p class="lede">Three steps cover most work: <strong>New scan</strong> → watch it in <strong>Live</strong> → fix what <strong>Findings</strong> shows. The rest of the menu goes deeper.</p></div>
+    <div class="engines" style="grid-template-columns:repeat(auto-fill,minmax(280px,1fr))">
+      ${GUIDE.map(([ic, name, href, text], i) => `<a class="engine" href="${href}" style="text-decoration:none">
+        <div class="row"><div class="ico" style="color:var(--cyan)">${icon(ic)}</div><div class="name">${i < 3 ? `<span class="mono muted">${i + 1}.</span> ` : ''}${esc(name)}</div></div>
+        <div class="muted" style="font-size:13px">${esc(text)}</div></a>`).join('')}
+    </div>
+    <section class="panel pad" style="margin-top:22px">
+      <div class="panel-head"><h2>What each check finds</h2></div>
+      <div class="grid cols-2" style="gap:10px 28px;font-size:13.5px">
+        <div><strong>Page health</strong> <span class="muted">— the page loads, has a heading and content, and how fast.</span></div>
+        <div><strong>Links</strong> <span class="muted">— dead links, and links to staging, test or preview sites.</span></div>
+        <div><strong>Images</strong> <span class="muted">— broken images, soft 404s and missing alt text.</span></div>
+        <div><strong>Browser errors</strong> <span class="muted">— JavaScript exceptions and failed requests.</span></div>
+        <div><strong>Accessibility</strong> <span class="muted">— WCAG 2.2 A/AA failures (axe-core).</span></div>
+        <div><strong>Layout</strong> <span class="muted">— overlaps, clipped text, elements off screen.</span></div>
+        <div><strong>Lighthouse</strong> <span class="muted">— performance, best practices, SEO and Core Web Vitals.</span></div>
+        <div><strong>Visual</strong> <span class="muted">— pixel changes against a saved baseline or another website.</span></div>
+      </div>
+    </section>
+    <section class="panel pad" style="margin-top:22px">
+      <div class="panel-head"><h2>How the quality score works</h2></div>
+      <p class="muted" style="margin:0 0 12px">The score summarises the checks that ran; it is a prioritisation aid, not a certification. Checks that did not run are left out rather than counted as perfect, and the raw findings always stay one click away.</p>
+      <table class="runs-table"><thead><tr><th>Check</th><th>Weight</th><th>Score for that check</th></tr></thead><tbody>
+        <tr><td>Page health</td><td class="mono">3</td><td class="muted">healthy 100, needs review 65, down 0 — averaged over pages</td></tr>
+        <tr><td>Links</td><td class="mono">2</td><td class="muted">100 − 500 × (broken + leaks) ÷ links − 100 × blocked ÷ links</td></tr>
+        <tr><td>Browser errors</td><td class="mono">2</td><td class="muted">100 − (15 per blocking error + 3 per console.error) ÷ page × screen</td></tr>
+        <tr><td>Accessibility</td><td class="mono">2</td><td class="muted">100 − (12 critical, 7 serious, 3 moderate, 1 minor per rule per page) ÷ pages</td></tr>
+        <tr><td>Lighthouse</td><td class="mono">2</td><td class="muted">mean of category averages × share of pages audited</td></tr>
+        <tr><td>Visual</td><td class="mono">2</td><td class="muted">share of screenshots that passed</td></tr>
+        <tr><td>Images</td><td class="mono">1.5</td><td class="muted">100 − 500 × broken ÷ images − 60 × missing alt ÷ images</td></tr>
+        <tr><td>Layout</td><td class="mono">1</td><td class="muted">100 − (12 critical, 6 high, 2 medium, 0.5 low issues) ÷ page × screen</td></tr>
+      </tbody></table>
+      <p class="muted" style="font-size:12.5px;margin:12px 0 0">Each check is clamped to 0–100; the overall score is their weighted mean. 90+ Excellent, 75+ Good, 50+ Needs work, below 50 Critical. Defined in <span class="mono">engines/report/insights.js</span>.</p>
+    </section>`;
+  return null;
+}

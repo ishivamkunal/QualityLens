@@ -237,8 +237,118 @@ const runState = {
   healthReportPath: null,
   findings: {},
   stage: "",
+  plan: null,
+  targets: {},
+  runBase: "",
+  score: null,
   cancelRequested: false,
 };
+
+const { buildFindings, scoreRun, buildGraph, readPlan } = require("../engines/report/insights");
+
+// Older runs predate the stored score; compute it once and remember it.
+const scoreCache = new Map();
+function runScore(runDir, summary) {
+  if (typeof summary.score === "number" || summary.score === null && summary.engineScores) return { score: summary.score, engines: summary.engineScores || {} };
+  const key = runDir + "@" + (summary.finishedAt || "");
+  if (!scoreCache.has(key)) {
+    try {
+      const s = scoreRun(runDir);
+      scoreCache.set(key, { score: s.score, engines: s.engines });
+    } catch (_) {
+      scoreCache.set(key, { score: null, engines: {} });
+    }
+  }
+  return scoreCache.get(key);
+}
+
+/** Every finished run, newest first, with its score. */
+function listRuns() {
+  const runs = [];
+  if (!fs.existsSync(PROJECTS_DIR)) return runs;
+  for (const project of fs.readdirSync(PROJECTS_DIR, { withFileTypes: true })) {
+    if (!project.isDirectory()) continue;
+    const runsDir = path.join(PROJECTS_DIR, project.name, "runs");
+    if (!fs.existsSync(runsDir)) continue;
+    for (const run of fs.readdirSync(runsDir, { withFileTypes: true })) {
+      if (!run.isDirectory()) continue;
+      const runDir = path.join(runsDir, run.name);
+      const summary = readJsonSafe(path.join(runDir, "run-summary.json"));
+      if (!summary || !summary.finishedAt) continue;
+      const quality = runScore(runDir, summary);
+      if (!summary.pages) {
+        try {
+          const plan = readPlan(runDir);
+          summary.pages = plan.pages.length;
+          summary.viewports = plan.viewports.map((v) => v.label);
+        } catch (_) {}
+      }
+      runs.push({
+        slug: project.name,
+        runId: summary.runId || run.name,
+        siteName: summary.siteName || project.name,
+        action: summary.action,
+        outcome: summary.outcome,
+        error: summary.error || null,
+        finishedAt: summary.finishedAt,
+        startedAt: summary.startedAt,
+        durationMs: summary.durationMs || 0,
+        checks: summary.checks || null,
+        findings: summary.findings || {},
+        pages: summary.pages || 0,
+        viewports: summary.viewports || [],
+        score: quality.score,
+        engineScores: quality.engines,
+        reports: summary.reports || {},
+      });
+    }
+  }
+  return runs.sort((a, b) => String(b.finishedAt).localeCompare(String(a.finishedAt)));
+}
+
+function runDetail(slug, runId, runDir, serveBase) {
+  const summary = readJsonSafe(path.join(runDir, "run-summary.json")) || {};
+  const plan = readPlan(runDir);
+  const quality = scoreRun(runDir);
+  const health = readJsonSafe(path.join(runDir, "health-results.json"));
+  const audit = readJsonSafe(path.join(runDir, "audit-results.json"));
+  const { thumbName } = require("../engines/report/insights");
+  const thumbs = [];
+  for (const page of plan.pages || [])
+    for (const viewport of plan.viewports || []) {
+      const name = thumbName(page.label, viewport.label);
+      const healthCheck = ((health && health.pages) || [])
+        .find((p) => p.pageLabel === page.label)?.checks?.find((c) => c.viewport === viewport.label);
+      thumbs.push({
+        label: page.label,
+        url: page.url,
+        viewport: viewport.label,
+        thumb: fs.existsSync(path.join(runDir, "scan-thumbs", name)) ? `${serveBase}/scan-thumbs/${encodeURIComponent(name)}` : null,
+        verdict: healthCheck ? healthCheck.verdict : null,
+        loadMs: healthCheck ? healthCheck.loadMs : null,
+      });
+    }
+  return {
+    slug,
+    runId,
+    siteName: summary.siteName || slug,
+    action: summary.action,
+    outcome: summary.outcome || "unknown",
+    error: summary.error || null,
+    startedAt: summary.startedAt,
+    finishedAt: summary.finishedAt,
+    durationMs: summary.durationMs || 0,
+    checks: summary.checks || plan.checks || {},
+    findings: summary.findings || {},
+    reports: summary.reports || {},
+    plan,
+    thumbs,
+    score: quality.score,
+    grade: quality.grade,
+    engineScores: quality.engines,
+    vitals: ((audit && audit.results) || []).filter((r) => r.metrics).map((r) => ({ url: r.url, scores: r.scores, metrics: r.metrics })),
+  };
+}
 let activeChild = null;
 const sseClients = new Set();
 
@@ -416,6 +526,17 @@ function logLine(line) {
   if (trimmed.startsWith("@@progress ")) {
     try {
       sseSend("progress", JSON.parse(trimmed.slice(11)));
+    } catch (_) {}
+    return;
+  }
+  if (trimmed.startsWith("@@target ")) {
+    try {
+      const target = JSON.parse(trimmed.slice(9));
+      if (target.thumb && runState.runBase)
+        target.thumb = `${runState.runBase}/${target.thumb}`;
+      const key = `${target.label}\n${target.viewport}`;
+      runState.targets[key] = { ...(runState.targets[key] || {}), ...target };
+      sseSend("target", runState.targets[key]);
     } catch (_) {}
     return;
   }
@@ -636,7 +757,15 @@ async function runBackstop(action, shieldEnv, extraArgs = []) {
     "runtime-backstop.json",
     ...extraArgs,
   ];
-  return spawnStreaming(cmd, args, PROJECT_ROOT, shieldEnv, { shell: true });
+  // The visual comparator uses the Rust engine when it is built (QL_NATIVE=off disables it).
+  let nativeEnv = {};
+  try {
+    const bin = require("../engines/native/qlens").nativeBinary();
+    if (bin) nativeEnv = { QL_NATIVE_BIN: bin };
+  } catch (e) {
+    sseSend("log", { line: `[QA] ⚠ ${e.message}` });
+  }
+  return spawnStreaming(cmd, args, PROJECT_ROOT, { ...shieldEnv, ...nativeEnv }, { shell: true });
 }
 
 function runCli(subcommand, shieldEnv) {
@@ -721,6 +850,12 @@ function reportNote(kind, OUT) {
       if (a.accessibilityIssuePages)
         parts.push(`${a.accessibilityIssuePages} page(s) with accessibility issues`);
       return parts.join(", ");
+    }
+    if (kind === "a11y") {
+      const a =
+        (readJsonSafe(path.join(OUT.runDir, "a11y-results.json")) || {})
+          .summary || {};
+      return a.rules ? `${a.rules} WCAG rule${a.rules === 1 ? "" : "s"} failing` : "";
     }
     if (kind === "health") {
       const h =
@@ -1166,6 +1301,7 @@ function resolveChecks(formData) {
     console: false,
     layout: false,
     health: flag === "health",
+    a11y: false,
     audit: flag === "audit",
   });
   if (action === "links-only") return only("links");
@@ -1179,6 +1315,7 @@ function resolveChecks(formData) {
     console: formData.checkConsole === true,
     layout: formData.checkLayout === true,
     health: formData.checkHealth === true,
+    a11y: formData.checkA11y === true,
     audit: formData.runAudit === true,
   };
 }
@@ -1191,6 +1328,7 @@ const REPORT_KEYS = {
   consoleExcel: "consoleExcelPath",
   layout: "layoutReportPath",
   health: "healthReportPath",
+  a11y: "a11yReportPath",
   audit: "auditReportPath",
 };
 
@@ -1213,6 +1351,10 @@ async function runPipeline(formData) {
   runState.findings = {};
   runState.stage = "";
   runState.cancelRequested = false;
+  runState.plan = null;
+  runState.targets = {};
+  runState.runBase = "";
+  runState.score = null;
   resetRunReports();
 
   const action = formData.action || "test";
@@ -1238,8 +1380,9 @@ async function runPipeline(formData) {
   formData.checkConsole = checks.console;
   formData.checkLayout = checks.layout;
   formData.checkHealth = checks.health;
+  formData.checkA11y = checks.a11y;
   formData.runAudit = checks.audit;
-  const scanChecks = ["links", "images", "console", "layout", "health"].filter(
+  const scanChecks = ["links", "images", "console", "layout", "health", "a11y"].filter(
     (name) => checks[name],
   );
 
@@ -1275,9 +1418,31 @@ async function runPipeline(formData) {
       consoleExcel: o.consoleExcel || null,
       layoutReport: o.layoutReport || null,
       healthReport: o.healthReport || null,
+      a11yReport: o.a11yReport || null,
       auditReport: o.auditReport || null,
     };
     if (OUT.runDir) fs.mkdirSync(OUT.runDir, { recursive: true });
+
+    // The plan drives the live matrix: every page × screen the run will check.
+    const planScan = generated.runtimeConfig.scan || {};
+    runState.runBase = toServeUrl(OUT.runDir) || "";
+    runState.plan = {
+      slug: OUT.slug,
+      runId,
+      siteName: formData.siteName,
+      action,
+      startedAt: new Date(runStartedAt).toISOString(),
+      checks: { ...checks },
+      pages: (planScan.pages || []).map((p) => ({ label: p.label, url: p.url })),
+      viewports: (planScan.viewports || []).map((v) => ({ label: v.label, width: v.width, height: v.height })),
+    };
+    for (const page of runState.plan.pages)
+      for (const viewport of runState.plan.viewports)
+        runState.targets[`${page.label}\n${viewport.label}`] = { label: page.label, viewport: viewport.label, state: "queued" };
+    try {
+      fs.writeFileSync(path.join(OUT.runDir, "run-plan.json"), JSON.stringify(runState.plan, null, 2), "utf8");
+    } catch (_) {}
+    sseSend("plan", { ...runState.plan, targets: Object.values(runState.targets) });
 
     try {
       if (OUT.configDir) {
@@ -1489,6 +1654,14 @@ async function runPipeline(formData) {
           emitReportReady("consoleExcel", OUT.consoleExcel, "");
         }
       }
+      if (checks.a11y) {
+        stage(87, "a11y", "Mapping accessibility issues to WCAG…");
+        await reportStep("a11y", "a11y", OUT.a11yReport, {
+          clean: "[QA] Accessibility check complete — no serious WCAG failures.",
+          found: "[QA] Accessibility check complete — WCAG failures were found (see the report).",
+          missing: "The accessibility check produced no report.",
+        });
+      }
       if (checks.layout) {
         stage(88, "layout", "Building the layout report…");
         await reportStep("layout", "layout", OUT.layoutReport, {
@@ -1523,6 +1696,7 @@ async function runPipeline(formData) {
       [checks.console, "consoleReportPath", "Browser errors"],
       [checks.layout, "layoutReportPath", "Layout"],
       [checks.health, "healthReportPath", "Health"],
+      [checks.a11y, "a11yReportPath", "Accessibility"],
       [checks.audit, "auditReportPath", "Lighthouse"],
     ];
     const missing = required
@@ -1544,6 +1718,11 @@ async function runPipeline(formData) {
   const findings = OUT ? collectFindings(OUT) : {};
   const hasFindings = Object.values(findings).some((count) => count > 0);
   runState.findings = findings;
+  let quality = null;
+  try {
+    if (OUT && OUT.runDir) quality = scoreRun(OUT.runDir);
+  } catch (_) {}
+  runState.score = quality;
   const outcome = cancelled
     ? "stopped"
     : failure
@@ -1570,6 +1749,10 @@ async function runPipeline(formData) {
             error: failure && !cancelled ? failure.message : null,
             checks,
             findings,
+            score: quality ? quality.score : null,
+            engineScores: quality ? quality.engines : {},
+            pages: runState.plan ? runState.plan.pages.length : 0,
+            viewports: runState.plan ? runState.plan.viewports.map((v) => v.label) : [],
             reports: {
               comparison: reports.qa || null,
               link: reports.link || null,
@@ -1578,6 +1761,7 @@ async function runPipeline(formData) {
               consoleExcel: reports.consoleExcel || null,
               layout: reports.layout || null,
               health: reports.health || null,
+              a11y: reports.a11y || null,
               audit: reports.audit || null,
             },
           },
@@ -1603,8 +1787,11 @@ async function runPipeline(formData) {
     const reports = currentReportUrls();
     sseSend("complete", {
       action,
+      slug: OUT ? OUT.slug : "",
+      runId,
       findings,
       hasFindings,
+      score: quality,
       reports,
       reportUrl: reports.qa || null,
       linkReportUrl: reports.link || null,
@@ -1636,6 +1823,7 @@ function collectFindings(OUT) {
   const images = read("image-results.json").summary || {};
   const consoleResults = read("console-results.json");
   const health = read("health-results.json").summary || {};
+  const a11y = read("a11y-results.json").summary || {};
   const audit = read("audit-results.json").summary || {};
   let layout = 0;
   const layoutDir = path.join(OUT.runDir || "", "layout-data");
@@ -1652,6 +1840,7 @@ function collectFindings(OUT) {
     console: consoleResults.totalErrors || 0,
     layout,
     health: (health.down || 0) + (health["needs-review"] || 0),
+    a11y: a11y.rules || 0,
     audit: (audit.accessibilityIssues || 0) + (audit.failedPages || 0),
   };
 }
@@ -1913,6 +2102,81 @@ async function handleRequest(req, res) {
     return;
   }
 
+  // Which engines this installation runs (shown in Settings).
+  if (req.method === "GET" && pathname === "/api/engine") {
+    const { nativeBinary } = require("../engines/native/qlens");
+    let bin = null;
+    let error = null;
+    try {
+      bin = nativeBinary();
+    } catch (e) {
+      error = e.message;
+    }
+    let version = null;
+    if (bin) {
+      try {
+        version = require("child_process").execFileSync(bin, ["--version"], { encoding: "utf8", windowsHide: true, timeout: 5000 }).trim();
+      } catch (_) {}
+    }
+    sendJson(res, 200, {
+      native: { available: !!bin, version, mode: (process.env.QL_NATIVE || "auto").toLowerCase(), error },
+      engines: {
+        visualDiff: bin ? "native (Rust)" : "JavaScript",
+        links: bin ? "native (Rust)" : "JavaScript",
+        crawl: bin ? "native (Rust)" : "unavailable — sitemap import only",
+        browser: "Playwright (Chromium, Firefox, WebKit)",
+        lighthouse: "Google Lighthouse (Node)",
+      },
+    });
+    return;
+  }
+
+  // Discover the pages of a website with the bounded native crawler.
+  if (req.method === "POST" && pathname === "/api/crawl") {
+    const body = await readBody(req);
+    const { nativeBinary, runNative } = require("../engines/native/qlens");
+    if (!nativeBinary()) {
+      sendJson(res, 200, { ok: false, error: "Page discovery needs the native engine (build native/ with cargo). Use sitemap import instead.", fallback: "sitemap" });
+      return;
+    }
+    let start;
+    try {
+      start = new URL(String(body.url || "").trim());
+      if (!["http:", "https:"].includes(start.protocol)) throw new Error();
+    } catch (_) {
+      sendJson(res, 400, { ok: false, error: "Enter a full website address starting with https://." });
+      return;
+    }
+    const clamp = (v, lo, hi, d) => (Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Math.round(Number(v)))) : d);
+    const args = [
+      "crawl", start.href,
+      "--max-pages", String(clamp(body.maxPages, 1, 1000, 100)),
+      "--max-depth", String(clamp(body.maxDepth, 0, 20, 5)),
+      "--max-duration-sec", String(clamp(body.maxDurationSec, 10, 300, 90)),
+      "--scope", ["host", "site", "prefix"].includes(body.scope) ? body.scope : "site",
+    ];
+    if (body.exclude) args.push("--exclude", String(body.exclude).slice(0, 300));
+    if (body.ignoreRobots === true) args.push("--ignore-robots");
+    const controller = new AbortController();
+    req.on("close", () => { if (!res.writableEnded) controller.abort(); });
+    try {
+      const { result } = await runNative(args, { signal: controller.signal, timeoutMs: 330000 });
+      sendJson(res, 200, {
+        ok: true,
+        urls: result.urls,
+        pages: result.pages.length,
+        failed: result.pages.filter((p) => p.error || (p.status || 0) >= 400).length,
+        partial: result.partial,
+        limitsHit: result.limitsHit,
+        skipped: result.skipped,
+        durationMs: result.durationMs,
+      });
+    } catch (e) {
+      sendJson(res, 200, { ok: false, error: `Page discovery failed: ${e.message}` });
+    }
+    return;
+  }
+
   if (req.method === "POST" && pathname === "/api/fetch-sitemap") {
     const body = await readBody(req);
     const auth = body.auth && body.auth.username ? body.auth : null;
@@ -1966,9 +2230,52 @@ async function handleRequest(req, res) {
       stage: runState.stage || "",
       error: runState.error,
       findings: runState.findings || {},
+      score: runState.score || null,
+      plan: runState.plan || null,
+      targets: Object.values(runState.targets || {}),
       reports: currentReportUrls(),
     });
     return;
+  }
+
+  // ── Run explorer API: runs, findings, score, site map ─────────────────────
+  if (req.method === "GET" && (pathname === "/api/runs" || pathname === "/api/sites")) {
+    const runs = listRuns();
+    if (pathname === "/api/runs") {
+      sendJson(res, 200, runs.slice(0, 200));
+      return;
+    }
+    const sites = new Map();
+    for (const run of runs) {
+      if (!sites.has(run.slug))
+        sites.set(run.slug, { slug: run.slug, siteName: run.siteName, latest: run, trend: [] });
+      if (typeof run.score === "number") sites.get(run.slug).trend.push({ runId: run.runId, score: run.score, at: run.finishedAt });
+    }
+    sendJson(
+      res,
+      200,
+      [...sites.values()].map((s) => ({ ...s, trend: s.trend.slice(0, 20).reverse() })),
+    );
+    return;
+  }
+  {
+    const m = pathname.match(/^\/api\/runs\/([a-z0-9_-]{1,120})\/([0-9]{8}-[0-9]{6})(?:\/(findings|graph))?$/i);
+    if (req.method === "GET" && m) {
+      const runDir = path.join(PROJECTS_DIR, m[1], "runs", m[2]);
+      if (!runDir.startsWith(PROJECTS_DIR + path.sep) || !fs.existsSync(runDir)) {
+        sendJson(res, 404, { error: "Run not found" });
+        return;
+      }
+      const serveBase = toServeUrl(runDir);
+      try {
+        if (m[3] === "findings") sendJson(res, 200, buildFindings(runDir, serveBase));
+        else if (m[3] === "graph") sendJson(res, 200, buildGraph(runDir, serveBase));
+        else sendJson(res, 200, runDetail(m[1], m[2], runDir, serveBase));
+      } catch (e) {
+        sendJson(res, 500, { error: `Could not read this run: ${e.message}` });
+      }
+      return;
+    }
   }
 
   if (req.method === "GET" && pathname === "/api/history") {
@@ -2068,6 +2375,7 @@ async function handleRequest(req, res) {
         "checkConsole",
         "checkLayout",
         "checkHealth",
+        "checkA11y",
         "runAudit",
       ].some((key) => formData[key] === true)
     ) {

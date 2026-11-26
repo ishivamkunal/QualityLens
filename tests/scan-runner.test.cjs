@@ -69,6 +69,7 @@ test('scan runner feeds links, images, browser errors and health from one visit'
     imageDataDir: path.join(run, 'image-data'),
     consoleDataDir: path.join(run, 'console-data'),
     healthDataDir: path.join(run, 'health-data'),
+    thumbsDir: path.join(run, 'scan-thumbs'),
   };
   const cfg = {
     output: out,

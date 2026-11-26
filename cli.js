@@ -105,7 +105,23 @@ async function main() {
       const started = Date.now();
       const summary = await runScan({
         cfg,
+        onTargetStart: (target) =>
+          console.log(`@@target ${JSON.stringify({ ...target, state: "scanning" })}`),
         onProgress: ({ current, total, result }) => {
+          console.log(
+            `@@target ${JSON.stringify({
+              label: result.label,
+              viewport: result.viewport,
+              state: "done",
+              ok: result.ok,
+              verdict: result.verdict,
+              status: result.status,
+              error: result.error || "",
+              ms: result.ms,
+              thumb: result.thumb || null,
+              counts: result.counts || null,
+            })}`,
+          );
           const took = result.ms ? ` ${(result.ms / 1000).toFixed(1)}s` : "";
           const line = `[${current}/${total}] ${result.label} (${result.viewport})${took}`;
           if (result.ok) log.success(line);
@@ -140,10 +156,43 @@ async function main() {
       const reportPath = outPath(cfg, "linkReport", "link-report.html");
 
       log.info("Validating links from: " + linkDataDir);
-      const results = await validateLinks(linkDataDir, {
-        leakHosts: cfg.linkLeakHosts || [],
-        ...shieldAuthorization(cfg),
-      });
+      const auth = shieldAuthorization(cfg);
+      let results = null;
+      // Rust engine first (bounded per-host concurrency, cancellation-safe
+      // partial results); the JavaScript validator is the fallback.
+      const { nativeBinary, runNative } = require("./engines/native/qlens");
+      if (nativeBinary() && fs.existsSync(linkDataDir)) {
+        try {
+          const args = ["links", linkDataDir];
+          for (const host of cfg.linkLeakHosts || []) args.push("--leak-host", host);
+          const env = {};
+          if (auth.authorization) {
+            env.QL_LINK_AUTH = auth.authorization;
+            args.push("--auth-env", "QL_LINK_AUTH");
+            for (const host of auth.authHosts) args.push("--auth-host", host);
+          }
+          let last = 0;
+          const { result } = await runNative(args, {
+            env,
+            onEvent: (ev) => {
+              if (ev.event === "link" && (ev.done - last >= 50 || ev.done === ev.total)) {
+                last = ev.done;
+                log.info(`  ...${ev.done}/${ev.total} checked (native engine)`);
+              }
+            },
+          });
+          results = result;
+          log.info(`Native engine checked ${result.checkedServerSide} link(s) in ${(result.durationMs / 1000).toFixed(1)} s.`);
+        } catch (e) {
+          log.warn(`Native link engine failed (${e.message}); using the JavaScript engine.`);
+        }
+      }
+      if (!results) {
+        results = await validateLinks(linkDataDir, {
+          leakHosts: cfg.linkLeakHosts || [],
+          ...auth,
+        });
+      }
       // The reporter owns link-results.json (written beside the report).
       const report = writeLinkReport(results, {
         outputPath: reportPath,
@@ -283,6 +332,21 @@ async function main() {
       log.success("Health report: " + report.htmlPath);
       log.info("Summary: " + JSON.stringify(report.summary));
       process.exit(report.summary.down > 0 ? 1 : 0);
+    }
+
+    // ── a11y ───────────────────────────────────────────────────────────────
+    case "a11y": {
+      log.section("Accessibility (WCAG)");
+      const { writeA11yReport } = require("./engines/a11y/a11y-reporter");
+      const cfg = readConfig();
+      const report = writeA11yReport(outPath(cfg, "a11yDataDir", "a11y-data"), {
+        htmlPath: outPath(cfg, "a11yReport", "a11y-report.html"),
+        jsonPath: outPath(cfg, "a11yResults", "a11y-results.json"),
+        siteName: cfg.siteName || "",
+      });
+      log.success("Accessibility report: " + report.htmlPath);
+      log.info("Summary: " + JSON.stringify(report.summary));
+      process.exit(report.summary.critical + report.summary.serious > 0 ? 1 : 0);
     }
 
     // ── audit ──────────────────────────────────────────────────────────────

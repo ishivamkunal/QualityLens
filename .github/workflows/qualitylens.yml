@@ -5,15 +5,47 @@ on:
 permissions:
   contents: read
 jobs:
+  native:
+    name: Native engine (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native
+      - run: cargo test --release
+      - run: cargo build --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qlens-${{ matrix.os }}
+          path: native/target/release/qlens*
+          if-no-files-found: error
+
   checks:
+    needs: native
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
+      - uses: actions/download-artifact@v4
+        with:
+          name: qlens-ubuntu-latest
+          path: bin
+      - run: chmod +x bin/qlens
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      # The native tests use bin/qlens; set QL_NATIVE=off to test the JavaScript engines alone.
       - run: npm test

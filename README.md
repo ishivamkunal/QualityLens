@@ -12,9 +12,14 @@ to exercise its comparison, baseline and browser/report workflows.
 QualityLens runs as **one local server on one origin**: the modern quality workspace (overview, runs, visual review, accessibility, responsive lab, automation, API, AI, settings) and the original engine studio (links, console, images, layout, Lighthouse, visual regression) are served together, so a single address reaches every engine. `run.bat` and `npm run studio` both start it.
 
 ```bash
-npm run studio             # One server: http://127.0.0.1:7891
-                           #   quality workspace at /
-                           #   engine studio at /engines
+npm run studio             # Open http://127.0.0.1:7891 — one dashboard, everything
+                           # in the left menu:
+                           #   Website quality: Overview · New scan · Live · Findings
+                           #                    Accessibility · Site map · Runs
+                           #   Tools:           Browser journeys · API tests
+                           #   Help:            How it works · Settings
+                           # (/workspace and /engines forward into it; add ?legacy=1
+                           #  to reach the earlier screens, used only by their audits)
                            #   design-system inventory at /components.html
 npm run studio:legacy      # Engine studio only, isolated runner: http://127.0.0.1:7893
 npm test                   # Platform, browser, persistence, security, design-token and MCP tests

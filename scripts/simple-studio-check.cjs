@@ -37,7 +37,7 @@ const results=[];
   browser=await chromium.launch({headless:true});
   const page=await browser.newPage({viewport:{width:1440,height:1050}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(base+'/engines');
+  await page.goto(base+'/engines?legacy=1');
   await page.locator('#advanced-toggle').waitFor();
   assert.equal(await page.locator('.tab-item:visible').count(),3);
   await page.locator('#runBtn').click();

@@ -118,7 +118,7 @@ function renderNav() {
 }
 const safeNativeReport = run => [run.reports?.comparison,...Object.values(run.reports || {})].find(url => typeof url === 'string' && url.startsWith('/backstop_data/')) || '/#visual-results';
 function nativeRunRow(run) {
-  return `<tr><td><a class="run-link" href="${esc(safeNativeReport(run))}" target="_blank" rel="noopener">${esc(run.name)}</a><div class="muted">${esc(run.runId)}</div></td><td>Website checks</td><td><span class="badge ${run.status === 'issues-found' ? 'needs-review' : ''}">${run.status === 'issues-found' ? 'Findings to review' : 'Completed'}</span></td><td>See report</td><td>${date(run.createdAt)}</td></tr>`;
+  return `<tr><td><a class="run-link" href="${esc(safeNativeReport(run))}" target="_blank" rel="noopener">${esc(run.name)}</a><div class="muted">${esc(run.runId)}</div></td><td>Website checks</td><td><span class="badge ${({'issues-found':'needs-review',failed:'failed',stopped:''})[run.status] || ''}">${({'issues-found':'Findings to review',failed:'Failed',stopped:'Stopped'})[run.status] || 'Completed'}</span></td><td>See report</td><td>${date(run.createdAt)}</td></tr>`;
 }
 function runTable(runs) {
   if(!runs.length && state.nativeHistoryError) return '<p class="muted">Saved website checks are currently unavailable.</p>';

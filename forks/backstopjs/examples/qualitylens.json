@@ -1,0 +1,24 @@
+{
+  "id": "qualitylens-example",
+  "engine": "playwright",
+  "browsers": ["chromium", "firefox", "webkit"],
+  "viewports": [{ "label": "desktop", "width": 1440, "height": 900 }],
+  "scenarios": [
+    {
+      "label": "Home",
+      "url": "https://example.com",
+      "selectors": ["document"],
+      "maskSelectors": []
+    }
+  ],
+  "comparison": { "mode": "hybrid", "maxMismatch": 0.1, "minSSIM": 0.995 },
+  "stabilization": { "timeout": 8000, "quietMs": 250, "strict": true },
+  "asyncCaptureLimit": 2,
+  "paths": {
+    "bitmaps_reference": "backstop_data/bitmaps_reference",
+    "bitmaps_test": "backstop_data/bitmaps_test",
+    "html_report": "backstop_data/html_report"
+  },
+  "report": ["browser"],
+  "openReport": false
+}

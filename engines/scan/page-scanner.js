@@ -49,6 +49,41 @@ const LAUNCH_ARGS = [
   '--disable-blink-features=AutomationControlled',
 ];
 
+// axe-core is evaluated as a string through the DevTools protocol, so a
+// site's Content Security Policy cannot block it (a <script> tag could be).
+let axeSource = null;
+const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice'];
+async function auditAccessibility(page) {
+  if (!axeSource) axeSource = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+  const loaded = await page.evaluate(() => !!window.axe).catch(() => false);
+  if (!loaded) await page.evaluate(axeSource);
+  const report = await page.evaluate((tags) => window.axe.run(document, {
+    runOnly: { type: 'tag', values: tags },
+    resultTypes: ['violations', 'incomplete'],
+  }), AXE_TAGS);
+  const node = (n) => ({
+    target: (n.target || []).map((t) => (Array.isArray(t) ? t.join(' ') : String(t))).join(' ').slice(0, 300),
+    html: String(n.html || '').slice(0, 300),
+    summary: String(n.failureSummary || '').slice(0, 500),
+  });
+  const rule = (v) => ({
+    id: v.id,
+    impact: v.impact || 'moderate',
+    help: v.help,
+    description: v.description,
+    helpUrl: v.helpUrl,
+    tags: v.tags,
+    nodeCount: (v.nodes || []).length,
+    nodes: (v.nodes || []).slice(0, 20).map(node),
+  });
+  return {
+    engine: { name: 'axe-core', version: report.testEngine && report.testEngine.version },
+    violations: report.violations.map(rule),
+    // "Needs review": axe could not decide automatically (e.g. contrast over images).
+    incomplete: report.incomplete.map(rule).map((r) => ({ ...r, nodes: r.nodes.slice(0, 5) })),
+  };
+}
+
 /** "Alive but guarded" — bot protection, not an outage. */
 const GUARDED_STATUS = new Set([401, 403, 429, 999]);
 
@@ -266,10 +301,21 @@ async function scanTarget(browser, target, viewport, cfg, shared) {
 
     const usable = !health.navigationError && !health.accessDenied && !(health.status >= 400);
     let prepared = null;
+    let thumb = null;
     if (usable) {
       prepared = await preparePage(page, target, viewport, cfg, shared.state, { expandDisclosures: false });
       health.gate = prepared.gate ? { name: prepared.gate.name, ran: !!prepared.gate.ran, ok: prepared.gate.ok !== false } : null;
       health.settled = !!(prepared.stability && prepared.stability.domSettled && prepared.stability.pixelStable);
+    }
+    // A thumbnail of what the page looked like for every engine — the live
+    // matrix, findings and health report all show it.
+    if (!health.navigationError && out.thumbsDir) {
+      try {
+        await page.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
+        fs.mkdirSync(out.thumbsDir, { recursive: true });
+        await page.screenshot({ path: path.join(out.thumbsDir, `${name}.jpg`), type: 'jpeg', quality: 60, animations: 'disabled', timeout: 8000 });
+        thumb = `scan-thumbs/${name}.jpg`;
+      } catch (_) { /* a missing thumbnail never fails a check */ }
     }
 
     // ── Links ────────────────────────────────────────────────────────────
@@ -352,6 +398,19 @@ async function scanTarget(browser, target, viewport, cfg, shared) {
       }
     }
 
+    // ── Accessibility (axe-core, WCAG 2.2 A/AA) ─────────────────────────
+    if (usable && checks.a11y) {
+      try {
+        const data = await auditAccessibility(page);
+        writeJson(out.a11yDataDir, name, {
+          requestedUrl: target.url, pageUrl: page.url(), pageLabel: target.label, viewport: viewport.label, ...data,
+        });
+        health.a11yViolations = data.violations.length;
+      } catch (e) {
+        log.warn(`Accessibility scan failed for ${target.label} (${viewport.label}): ${e.message}`);
+      }
+    }
+
     // ── Console / network errors (read last so late errors are included) ──
     const errors = collectConsoleErrors(page);
     health.blockingErrors = errors.filter((e) => BLOCKING_TYPES.has(e.type)).length;
@@ -366,26 +425,30 @@ async function scanTarget(browser, target, viewport, cfg, shared) {
 
     // ── Health ───────────────────────────────────────────────────────────
     if (checks.health) {
-      if (usable) {
-        health.facts = await readPageFacts(page).catch(() => null);
-        try {
-          await page.evaluate(() => window.scrollTo(0, 0));
-          const shotDir = path.join(out.healthDataDir, 'shots');
-          fs.mkdirSync(shotDir, { recursive: true });
-          await page.screenshot({ path: path.join(shotDir, `${name}.jpg`), type: 'jpeg', quality: 55, animations: 'disabled' });
-          health.screenshot = `health-data/shots/${name}.jpg`;
-        } catch (_) { /* a missing thumbnail never fails the check */ }
-      }
+      if (usable) health.facts = await readPageFacts(page).catch(() => null);
+      if (thumb) health.screenshot = thumb;
       const graded = gradeHealth(health, slowMs);
       health.verdict = graded.verdict;
       health.reasons = graded.reasons;
       writeJson(out.healthDataDir, name, health);
     }
 
+    const graded = health.verdict ? { verdict: health.verdict } : gradeHealth({ ...health, facts: health.facts || { h1Visible: true, textLength: 999 } }, slowMs);
     return {
       label: target.label,
+      url: target.url,
       viewport: viewport.label,
       ok: usable,
+      verdict: graded.verdict,
+      thumb,
+      counts: {
+        links: health.linkCount || 0,
+        images: health.imageCount || 0,
+        errors: errors.length,
+        blocking: health.blockingErrors || 0,
+        layout: health.layoutIssues || 0,
+        a11y: health.a11yViolations || 0,
+      },
       status: health.status,
       error: health.navigationError || health.accessDenied || (health.status >= 400 ? `HTTP ${health.status}` : ''),
       ms: Date.now() - startedAt,
@@ -407,12 +470,12 @@ async function runScan(options = {}) {
   const viewports = Array.isArray(scan.viewports) && scan.viewports.length
     ? scan.viewports
     : [{ label: 'desktop', width: 1440, height: 1015 }];
-  const checks = { links: false, images: false, console: false, layout: false, health: false, ...(scan.checks || {}) };
+  const checks = { links: false, images: false, console: false, layout: false, health: false, a11y: false, ...(scan.checks || {}) };
   if (!pages.length) throw new Error('The scan has no pages. Add at least one URL.');
   if (!Object.values(checks).some(Boolean)) throw new Error('The scan has no checks selected.');
 
   const out = cfg.output || {};
-  const required = { links: 'linkDataDir', images: 'imageDataDir', console: 'consoleDataDir', layout: 'layoutDataDir', health: 'healthDataDir' };
+  const required = { links: 'linkDataDir', images: 'imageDataDir', console: 'consoleDataDir', layout: 'layoutDataDir', health: 'healthDataDir', a11y: 'a11yDataDir' };
   for (const [check, key] of Object.entries(required)) {
     if (!checks[check]) continue;
     if (!out[key]) throw new Error(`Output folder for the ${check} check is not configured (${key}).`);
@@ -476,12 +539,13 @@ async function runScan(options = {}) {
     const drain = async (queue) => {
       while (queue.length && !isCancelled()) {
         const current = queue.shift();
+        if (options.onTargetStart) options.onTargetStart({ label: current.page.label, viewport: current.viewport.label });
         let result;
         try {
           if (!browser.isConnected()) browser = await launch();
           result = await scanTarget(browser, current.page, current.viewport, cfg, shared);
         } catch (e) {
-          result = { label: current.page.label, viewport: current.viewport.label, ok: false, error: (e && e.message ? e.message : String(e)).split('\n')[0].slice(0, 200) };
+          result = { label: current.page.label, url: current.page.url, viewport: current.viewport.label, ok: false, verdict: 'down', error: (e && e.message ? e.message : String(e)).split('\n')[0].slice(0, 200) };
           if (checks.health && out.healthDataDir) {
             writeJson(out.healthDataDir, safeName(current.page.label, current.viewport.label), {
               pageUrl: current.page.url, pageLabel: current.page.label, viewport: current.viewport.label,

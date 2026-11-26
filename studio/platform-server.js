@@ -86,6 +86,17 @@ function start(options = {}) {
     // paths, so only the entry path is rewritten; the rest is already reachable.
     const engineEntry =
       url.pathname === "/engines" || url.pathname === "/engines/";
+    // The engine studio's job (set up and run checks) now lives in New scan.
+    if (
+      req.method === "GET" &&
+      engineEntry &&
+      url.searchParams.get("legacy") !== "1" &&
+      url.searchParams.get("workspace") !== "1"
+    ) {
+      res.writeHead(302, { Location: "/#/launch" });
+      res.end();
+      return;
+    }
     const engineOwned =
       engineEntry ||
       (url.pathname.startsWith("/api/") &&
@@ -130,8 +141,33 @@ function start(options = {}) {
       stream(res, "components.html", "text/html; charset=utf-8");
       return;
     }
+    // Mission control is the front door; the earlier workspace stays reachable.
     if (req.method === "GET" && url.pathname === "/") {
+      stream(res, "app/index.html", "text/html; charset=utf-8");
+      return;
+    }
+    // One product, one dashboard: the earlier workspace and engine studio
+    // forward into it. ?legacy=1 keeps them reachable for their own audits.
+    const legacy = url.searchParams.get("legacy") === "1";
+    if (req.method === "GET" && (url.pathname === "/workspace" || url.pathname === "/workspace/")) {
+      if (!legacy) {
+        res.writeHead(302, { Location: "/" });
+        res.end();
+        return;
+      }
       stream(res, "platform.html", "text/html; charset=utf-8");
+      return;
+    }
+    if (req.method === "GET" && url.pathname.startsWith("/app/")) {
+      const appRoot = path.join(__dirname, "app");
+      const target = path.join(appRoot, decodeURIComponent(url.pathname.slice(5)));
+      const types = { ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml" };
+      const type = types[path.extname(target).toLowerCase()];
+      if (!type || !target.startsWith(appRoot + path.sep) || !fs.existsSync(target)) {
+        json(res, 404, { error: "Not found" });
+        return;
+      }
+      stream(res, path.relative(__dirname, target), type);
       return;
     }
     const asset = SHELL_ASSETS[url.pathname];

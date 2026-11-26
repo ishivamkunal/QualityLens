@@ -4,7 +4,7 @@ runtime-config.json
 runtime-backstop.json
 
 # All backstop output data (generated at runtime)
-backstop_data/
+/backstop_data/
 docs/
 
 # User-specific saved run presets (ship examples only)
@@ -17,3 +17,6 @@ studio/saved-configs/*
 models/*.gguf
 qualitylens-data/
 test-results/
+
+# Rust build output
+native/target/

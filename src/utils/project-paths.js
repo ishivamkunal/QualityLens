@@ -95,7 +95,14 @@ function projectPaths(slug, runId) {
     healthReport:  path.join(run, 'health-report.html'),
     healthResults: path.join(run, 'health-results.json'),
 
+    // Accessibility (axe-core, WCAG)
+    a11yDataDir:   path.join(run, 'a11y-data'),
+    a11yReport:    path.join(run, 'a11y-report.html'),
+    a11yResults:   path.join(run, 'a11y-results.json'),
+
     // Scan runner + machine-readable run summary
+    thumbsDir:     path.join(run, 'scan-thumbs'),
+    runPlan:       path.join(run, 'run-plan.json'),
     scanSummary:   path.join(run, 'scan-summary.json'),
     runSummary:    path.join(run, 'run-summary.json'),
     auditHistory:  path.join(base, 'audit-history.json'),

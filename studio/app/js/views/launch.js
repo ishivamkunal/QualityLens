@@ -1,0 +1,528 @@
+// Launch: describe a scan, see what it will cost, start it.
+
+import { api, esc, icon, toast, ENGINES, live } from '../lib.js';
+
+const DRAFT_KEY = 'qualitylens.launch.draft.v1';
+const CHECKS = [
+  ['checkHealth', 'health', 4], ['checkLinks', 'links', 3], ['checkImages', 'images', 2], ['checkConsole', 'console', 1],
+  ['checkA11y', 'a11y', 2], ['checkLayout', 'layout', 3], ['runAudit', 'audit', 25], ['checkVisual', 'visual', 7],
+];
+const SCREENS = [
+  ['desktop', 'Desktop', '1440 × 1015', 'monitor'],
+  ['iPad', 'Tablet', '768 × 1024', 'tablet'],
+  ['phone', 'Phone', '390 × 844', 'phone'],
+];
+const PROFILES = [
+  ['custom', 'Standard — steps per site below'],
+  ['cookie-banner', 'Cookie banner sites'],
+  ['access-gate', 'Confirmation gate sites (no delay)'],
+  ['minimal', 'Static sites, no pop-ups'],
+];
+
+function defaults() {
+  return {
+    siteName: '', urlsRaw: '', testBaseUrl: '', compareMode: 'baseline', action: 'reference-and-test', template: 'custom',
+    checkHealth: true, checkLinks: true, checkImages: true, checkConsole: true, checkA11y: true, checkLayout: false, runAudit: false, checkVisual: false,
+    viewportLabels: ['desktop', 'phone'], devicePresets: [], networkProfile: 'none', auditFormFactor: 'desktop',
+    advancedSettings: { auditRuns: 1 }, concurrency: 3, delay: undefined, linkLeakHostsRaw: '',
+    excludeExtensions: '.pdf, .png, .jpg, .jpeg, .webp, .svg, .gif, .mp4, .zip, .docx, .xlsx, .css, .js',
+    customSelectors: { stickyHideRaw: '', cookieConsentRaw: '', gateConfirmRaw: '' },
+    siteGroups: [],
+  };
+}
+
+export async function render(root, params, { setCrumbs }) {
+  setCrumbs(['New scan']);
+  let form = defaults();
+  try { form = { ...form, ...(JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null') || {}) }; } catch (_) { /* fresh */ }
+  let loadedSlug = form.configSlug || '';
+  const groups = new Map((form.siteGroups || []).map((g) => [g.key, g]));
+  const creds = {};
+  const shield = { source: { on: false, user: '', pass: '' }, target: { on: false, user: '', pass: '' } };
+
+  const [components, catalog, configs, devicesRes] = await Promise.all([
+    api('/api/gate-components').catch(() => []),
+    api('/api/catalog').catch(() => ({ sites: {} })),
+    api('/api/configs').catch(() => []),
+    api('/api/device-presets').catch(() => ({ devices: [] })),
+  ]);
+  const devices = (devicesRes.devices || []).map((d) => d.name || d).filter(Boolean).slice(0, 12);
+  const valueKeys = components.filter((c) => c.type === 'select' || c.type === 'text').map((c) => c.key);
+
+  const urls = () => form.urlsRaw.split('\n').map((s) => s.trim()).filter(Boolean);
+  const visualCross = () => form.checkVisual && form.compareMode === 'cross-env';
+
+  root.innerHTML = `
+    <div class="row wrap" style="justify-content:space-between;margin-bottom:22px">
+      <div><p class="eyebrow">New scan</p><h1 class="title">Launch a <span class="grad-text">quality sweep</span></h1>
+        <p class="lede">Pick the pages and what to look for. Every check runs in a real browser; you can watch it happen live.</p></div>
+      <div class="row wrap">
+        <select class="input" id="setup-select" aria-label="Saved setups" style="width:240px">
+          <option value="">Saved setups…</option>${configs.map((c) => `<option value="${esc(c.slug)}">${esc(c.name || c.slug)}</option>`).join('')}
+        </select>
+        <button class="btn" id="save-setup">${icon('save')}Save</button>
+        <button class="btn ghost" id="delete-setup" title="Delete the selected setup">${icon('trash')}</button>
+      </div>
+    </div>
+    <div class="launch-grid">
+      <form class="stack" id="launch-form" novalidate style="gap:22px">
+        <section class="panel pad">
+          <div class="step"><span class="n">01</span><h2>Where</h2></div>
+          <div class="grid cols-2" style="gap:14px">
+            <label class="field"><span>Website name</span><input class="input" id="siteName" placeholder="e.g. Acme storefront" autocomplete="off"></label>
+            <div class="field"><span>Find pages automatically</span>
+              <div class="row"><input class="input" id="sitemap-url" placeholder="https://example.com or a sitemap.xml" aria-label="Website or sitemap address">
+                <button class="btn" type="button" id="crawl-btn" title="Follow the site's links (up to 100 pages, 90 seconds)">${icon('graph')}Discover</button>
+                <button class="btn ghost" type="button" id="sitemap-btn" title="Read the site's sitemap.xml">${icon('sitemap')}Sitemap</button></div></div>
+          </div>
+          <label class="field" style="margin-top:14px"><span>Pages to check — one address per line</span>
+            <textarea class="input" id="urlsRaw" rows="5" placeholder="https://example.com&#10;https://example.com/pricing"></textarea></label>
+          <p class="muted" id="url-hint" style="margin:8px 0 0;font-size:12.5px"></p>
+        </section>
+
+        <section class="panel pad">
+          <div class="step"><span class="n">02</span><h2>What to look for</h2></div>
+          <div class="checks-grid">
+            ${CHECKS.map(([id, key]) => `
+              <label class="check-card">
+                <input type="checkbox" id="${id}">
+                <div class="top"><div class="ico">${icon(ENGINES[key].icon)}</div><div class="tick">${icon('check')}</div></div>
+                <h3>${esc(ENGINES[key].name)}</h3>
+                <p>${esc(ENGINES[key].desc)}</p>
+              </label>`).join('')}
+          </div>
+          <div id="visual-options" style="margin-top:18px" hidden>
+            <div class="row wrap" style="gap:18px">
+              <div class="field"><span>Compare screenshots with</span>
+                <div class="segmented" role="group" aria-label="Visual comparison mode">
+                  <button type="button" data-mode="baseline">Saved baseline</button>
+                  <button type="button" data-mode="cross-env">Another website</button>
+                </div></div>
+              <label class="field" id="action-field" style="min-width:280px"><span>Baseline</span>
+                <select class="input" id="action">
+                  <option value="reference-and-test">Create it if missing, then compare</option>
+                  <option value="test">Compare with the existing baseline</option>
+                  <option value="reference">Capture a new baseline only</option>
+                </select></label>
+              <label class="field" id="target-field" style="flex:1;min-width:260px" hidden><span>Compare against (base address)</span>
+                <input class="input" id="testBaseUrl" placeholder="https://staging.example.com"></label>
+            </div>
+            <p class="muted" id="baseline-note" style="margin:10px 0 0;font-size:12.5px"></p>
+          </div>
+        </section>
+
+        <section class="panel pad">
+          <div class="step"><span class="n">03</span><h2>Screens</h2></div>
+          <div class="chips" id="screens">
+            ${SCREENS.map(([id, name, size, ic]) => `<button type="button" class="chip" data-vp="${id}"><span style="width:16px;height:16px;display:inline-flex">${icon(ic)}</span>${name}<span class="count">${size}</span></button>`).join('')}
+          </div>
+          ${devices.length ? `<details class="disclosure" style="margin-top:14px"><summary>Device emulation <span class="muted" style="font-weight:500">(touch, pixel density, user agent)</span></summary><div class="body"><div class="chips" id="devices">${devices.map((d) => `<button type="button" class="chip" data-device="${esc(d)}">${esc(d)}</button>`).join('')}</div></div></details>` : ''}
+        </section>
+
+        <section class="panel pad">
+          <div class="step"><span class="n">04</span><h2>Access</h2><span class="muted" style="font-size:13px">Cookie banners, confirmation gates, sign-in and password-protected sites</span></div>
+          <div id="gates"></div>
+          <details class="disclosure" style="margin-top:14px">
+            <summary>${icon('shield', 'style="width:16px;height:16px"')}Password-protected site (HTTP Basic / Shield)</summary>
+            <div class="body stack">
+              ${['source', 'target'].map((side) => `
+                <div class="${side === 'target' ? 'target-only' : ''}">
+                  <label class="row" style="gap:10px"><span class="switch"><input type="checkbox" data-shield="${side}"><i></i></span><span>${side === 'source' ? 'The checked website needs a password' : 'The comparison website needs a password'}</span></label>
+                  <div class="grid cols-2" style="gap:10px;margin-top:10px" data-shield-fields="${side}" hidden>
+                    <label class="field"><span>Username</span><input class="input" data-shield-user="${side}" autocomplete="off"></label>
+                    <label class="field"><span>Password</span><input class="input" type="password" data-shield-pass="${side}" autocomplete="new-password"></label>
+                  </div>
+                </div>`).join('')}
+              <p class="muted" style="margin:0;font-size:12.5px">Used for this run only. Passwords are never saved in setups or drafts.</p>
+            </div>
+          </details>
+        </section>
+
+        <details class="disclosure panel">
+          <summary>${icon('spark', 'style="width:16px;height:16px"')}Fine-tuning</summary>
+          <div class="body grid cols-3" style="gap:14px">
+            <label class="field"><span>Site profile</span><select class="input" id="template">${PROFILES.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')}</select></label>
+            <label class="field"><span>Pages in parallel</span><input class="input" type="number" id="concurrency" min="1" max="8"></label>
+            <label class="field"><span>Wait before preparing (ms)</span><input class="input" type="number" id="delay" min="0" step="250" placeholder="Profile default"></label>
+            <label class="field"><span>Network</span><select class="input" id="networkProfile">
+              <option value="none">Full speed</option><option value="4g">4G</option><option value="fast-3g">Fast 3G</option><option value="slow-3g">Slow 3G</option></select></label>
+            <label class="field"><span>Lighthouse device</span><select class="input" id="auditFormFactor"><option value="desktop">Desktop</option><option value="mobile">Mobile (throttled)</option></select></label>
+            <label class="field"><span>Lighthouse runs per page</span><select class="input" id="auditRuns"><option value="1">1 — fastest</option><option value="3">3 — median</option><option value="5">5 — median</option></select></label>
+            <label class="field" style="grid-column:span 2"><span>Flag links to these hosts as leaks (one per line)</span><textarea class="input" id="linkLeakHostsRaw" rows="2" placeholder="staging.example.com&#10;uat"></textarea></label>
+            <label class="field"><span>Hide before screenshots (CSS selectors)</span><textarea class="input" id="stickyHideRaw" rows="2" placeholder=".chat-widget"></textarea></label>
+          </div>
+        </details>
+      </form>
+
+      <aside class="panel summary-card" aria-label="Scan summary">
+        <p class="eyebrow">This scan</p>
+        <div class="big"><span id="sum-targets">0</span><span class="muted" style="font-size:16px;font-weight:600"> page × screen</span></div>
+        <ul class="summary-list" id="sum-list"></ul>
+        <p class="form-error" id="form-error" role="alert"></p>
+        <button class="btn primary xl" style="width:100%" id="launch-btn">${icon('rocket')}Launch scan</button>
+        <p class="muted" style="font-size:12px;margin:12px 0 0;text-align:center">Ctrl + Enter launches from anywhere on this page.</p>
+      </aside>
+    </div>`;
+
+  const $ = (sel) => root.querySelector(sel);
+  const fields = ['siteName', 'urlsRaw', 'testBaseUrl', 'template', 'concurrency', 'networkProfile', 'auditFormFactor', 'linkLeakHostsRaw'];
+
+  // ── Form → screen ───────────────────────────────────────────────────────
+  const fill = () => {
+    for (const id of fields) if ($('#' + id)) $('#' + id).value = form[id] ?? '';
+    $('#delay').value = form.delay ?? '';
+    $('#auditRuns').value = String((form.advancedSettings && form.advancedSettings.auditRuns) || 1);
+    $('#stickyHideRaw').value = (form.customSelectors && form.customSelectors.stickyHideRaw) || '';
+    $('#action').value = form.action === 'test' || form.action === 'reference' ? form.action : 'reference-and-test';
+    for (const [id] of CHECKS) $('#' + id).checked = !!form[id];
+    root.querySelectorAll('[data-vp]').forEach((c) => c.setAttribute('aria-pressed', String(form.viewportLabels.includes(c.dataset.vp))));
+    root.querySelectorAll('[data-device]').forEach((c) => c.setAttribute('aria-pressed', String((form.devicePresets || []).includes(c.dataset.device))));
+  };
+
+  const saveDraft = () => {
+    form.configSlug = loadedSlug;
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...form, siteGroups: [...groups.values()] })); } catch (_) { /* ignore */ }
+  };
+
+  const sync = () => {
+    $('#visual-options').hidden = !form.checkVisual;
+    root.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === form.compareMode)));
+    $('#target-field').hidden = !visualCross();
+    $('#action-field').hidden = visualCross();
+    root.querySelectorAll('.target-only').forEach((el) => { el.hidden = !visualCross(); });
+    const list = urls();
+    const invalid = list.filter((u) => { try { return !/^https?:$/.test(new URL(u).protocol); } catch (_) { return true; } });
+    $('#url-hint').textContent = invalid.length
+      ? `${invalid.length} line${invalid.length === 1 ? ' is' : 's are'} not a full web address (start with https://).`
+      : list.length ? `${list.length} page${list.length === 1 ? '' : 's'} on ${new Set(list.map((u) => { try { return new URL(u).hostname; } catch (_) { return ''; } })).size} site(s).` : '';
+    paintSummary();
+    saveDraft();
+  };
+
+  const paintSummary = () => {
+    const pages = urls().length;
+    const screens = form.viewportLabels.length + (form.devicePresets || []).length;
+    const targets = pages * screens;
+    const chosen = CHECKS.filter(([id]) => form[id]);
+    const conc = Math.max(1, Number(form.concurrency) || 3);
+    const scanSecs = chosen.some(([, k]) => !['audit', 'visual'].includes(k)) ? (targets * 6) / conc : 0;
+    const visualSecs = form.checkVisual ? targets * 7 * (form.compareMode === 'cross-env' ? 2 : 1) / 2 : 0;
+    const auditSecs = form.runAudit ? pages * 25 * (Number(form.advancedSettings.auditRuns) || 1) : 0;
+    const eta = Math.round(scanSecs + visualSecs + auditSecs + 8);
+    $('#sum-targets').textContent = targets;
+    $('#sum-list').innerHTML = `
+      <li>Pages <strong>${pages}</strong></li>
+      <li>Screens <strong>${esc([...form.viewportLabels, ...(form.devicePresets || [])].join(', ') || 'none')}</strong></li>
+      <li>Checks <strong>${chosen.length ? chosen.map(([, k]) => esc(ENGINES[k].name)).join(', ') : 'none'}</strong></li>
+      <li>Access steps <strong>${[...groups.values()].reduce((n, g) => n + (g.components || []).length, 0) || 'none'}</strong></li>
+      <li>Estimated time <strong>${eta < 60 ? `~${eta}s` : `~${Math.round(eta / 60)} min`}</strong></li>`;
+    $('#launch-btn').disabled = live.state === 'running';
+    if (live.state === 'running') $('#form-error').textContent = 'A scan is already running — open Live to watch it.';
+  };
+
+  // ── Access gates per site ───────────────────────────────────────────────
+  const defaultGroup = (g) => {
+    const host = (g.hosts && g.hosts[0]) || g.key;
+    const cat = catalog.sites ? catalog.sites[host.replace(/^www\./i, '').toLowerCase()] : null;
+    const state = { key: g.key, name: g.suggestedName || host, hosts: g.hosts || [], components: ['cookie'], values: {}, login: { enabled: false } };
+    if (!cat) return state;
+    const hg = cat.homepageGates || {};
+    const comps = new Set();
+    if (hg.cookie && hg.cookie.present) { comps.add('cookie'); if (hg.cookie.acceptSelector) state.values.cookie = hg.cookie.acceptSelector; }
+    if (hg.gateConfirm && hg.gateConfirm.present) { comps.add('gate'); if (hg.gateConfirm.affirmSelector) state.values.gate = hg.gateConfirm.affirmSelector; }
+    const f = hg.form || {};
+    if (f.openTrigger) { comps.add('openGate'); state.values.openGate = f.openTrigger; }
+    for (const key of ['region', 'role', 'country', 'license']) if (f[key] && f[key].selector) { comps.add(key); state.values[key] = { selector: f[key].selector, value: '' }; }
+    if (f.submitSelector) { comps.add('submit'); state.values.submit = f.submitSelector; }
+    state.components = [...comps];
+    const login = cat.innerLoginGate;
+    if (login && login.present) state.login = { enabled: !!login.requiresCredentials, signInSelector: login.signInSelector || '', userSelector: login.userFieldSelector || '', passSelector: login.passFieldSelector || '', submitSelector: login.submitSelector || '' };
+    state.fromCatalog = true;
+    return state;
+  };
+
+  const normalize = (g) => {
+    const set = new Set(g.components || []);
+    const needsSubmit = valueKeys.some((k) => set.has(k));
+    if (needsSubmit) set.add('submit');
+    g.components = components.map((c) => c.key).filter((k) => set.has(k));
+    return needsSubmit;
+  };
+
+  const paintGates = () => {
+    const host = $('#gates');
+    if (!groups.size) { host.innerHTML = '<p class="muted" style="margin:0">Add a page above to set up its cookie banner, gate or sign-in. Sites without steps are opened directly.</p>'; return; }
+    host.innerHTML = [...groups.values()].map((g) => {
+      const locked = normalize(g);
+      const c = creds[g.key] || {};
+      return `<div class="site-card" data-group="${esc(g.key)}">
+        <div class="row wrap"><strong>${esc((g.hosts && g.hosts[0]) || g.key)}</strong>${g.fromCatalog ? '<span class="badge info">From the site catalog</span>' : ''}<div class="grow"></div>
+          <span class="muted" style="font-size:12px">${g.components.length ? `${g.components.length} step${g.components.length === 1 ? '' : 's'}, run before every check` : 'Opened directly'}</span></div>
+        <details class="disclosure" style="margin-top:10px;background:transparent"><summary>Entry steps</summary><div class="body">
+          ${components.map((comp) => {
+            const on = g.components.includes(comp.key);
+            const isLocked = comp.key === 'submit' && locked;
+            let fieldsHtml = '';
+            if (on && comp.type === 'selector') {
+              fieldsHtml = `<input class="input mono" data-g-sel="${comp.key}" placeholder="${esc(comp.placeholder || 'CSS selector')}${Array.isArray(comp.default) && comp.default.length ? ' — built-in defaults if empty' : ''}" value="${esc(typeof g.values[comp.key] === 'string' ? g.values[comp.key] : '')}">`
+                + (comp.key === 'gate' ? `<input class="input" style="margin-top:6px" data-g-text placeholder="Button text, e.g. Yes (optional)" value="${esc(g.values.gateConfirmText || '')}">` : '');
+            } else if (on) {
+              const v = g.values[comp.key] && typeof g.values[comp.key] === 'object' ? g.values[comp.key] : {};
+              fieldsHtml = `<div class="grid cols-2" style="gap:8px"><input class="input mono" data-g-pair="${comp.key}" data-part="selector" placeholder="Selector, e.g. ${esc(comp.selectorPlaceholder || '')}" value="${esc(v.selector || '')}"><input class="input" data-g-pair="${comp.key}" data-part="value" placeholder="Value, e.g. ${esc(comp.valuePlaceholder || '')}" value="${esc(v.value || '')}"></div>`;
+            }
+            return `<div class="gate-step"><span class="switch"><input type="checkbox" data-g-toggle="${comp.key}" ${on ? 'checked' : ''} ${isLocked ? 'disabled' : ''} aria-label="${esc(comp.label)}"><i></i></span>
+              <div><strong>${esc(comp.label)}</strong>${isLocked ? ' <span class="muted">(needed by the steps above)</span>' : ''}<div class="muted" style="font-size:12.5px">${esc(comp.description || '')}</div>${fieldsHtml ? `<div style="margin-top:8px">${fieldsHtml}</div>` : ''}</div></div>`;
+          }).join('')}
+        </div></details>
+        <details class="disclosure" style="margin-top:10px;background:transparent" ${g.login && g.login.enabled ? 'open' : ''}><summary>${icon('key', 'style="width:16px;height:16px"')}Sign in before checking</summary><div class="body stack">
+          <label class="row" style="gap:10px"><span class="switch"><input type="checkbox" data-login-toggle ${g.login && g.login.enabled ? 'checked' : ''}><i></i></span><span>Sign in once, then check every page with that session</span></label>
+          ${g.login && g.login.enabled ? `<div class="grid cols-2" style="gap:8px">
+            ${[['loginStartPath', 'Sign-in page path', '/login'], ['signInSelector', 'Button that opens the form', 'a.sign-in'], ['userSelector', 'Username field', 'input[type=email]'], ['passSelector', 'Password field', 'input[type=password]'], ['submitSelector', 'Submit button', 'button[type=submit]']].map(([k, l, p]) => `<label class="field"><span>${l}</span><input class="input mono" data-login="${k}" placeholder="${esc(p)}" value="${esc(g.login[k] || '')}"></label>`).join('')}
+            <span></span>
+            <label class="field"><span>Username</span><input class="input" data-cred="username" autocomplete="off" value="${esc(c.username || '')}"></label>
+            <label class="field"><span>Password</span><input class="input" type="password" data-cred="password" autocomplete="new-password" value="${esc(c.password || '')}"></label>
+          </div><p class="muted" style="margin:0;font-size:12.5px">The password is used for this run only and is never saved.</p>` : ''}
+        </div></details>
+      </div>`;
+    }).join('');
+  };
+
+  let groupTimer = null;
+  const refreshGroups = () => {
+    clearTimeout(groupTimer);
+    groupTimer = setTimeout(async () => {
+      const raw = [form.urlsRaw, visualCross() ? form.testBaseUrl : ''].filter(Boolean).join('\n');
+      if (!raw.trim()) { groups.clear(); paintGates(); sync(); return; }
+      try {
+        const res = await api('/api/group-hosts', { method: 'POST', body: { urlsRaw: raw } });
+        const keys = new Set((res.groups || []).map((g) => g.key));
+        for (const key of [...groups.keys()]) if (!keys.has(key)) { groups.delete(key); delete creds[key]; }
+        for (const g of res.groups || []) {
+          if (!groups.has(g.key)) groups.set(g.key, defaultGroup(g));
+          else groups.get(g.key).hosts = g.hosts;
+        }
+        paintGates();
+        sync();
+      } catch (_) { /* keep the previous groups */ }
+    }, 350);
+  };
+
+  const gatesHost = $('#gates');
+  gatesHost.addEventListener('change', (e) => {
+    const card = e.target.closest('[data-group]');
+    const g = card && groups.get(card.dataset.group);
+    if (!g) return;
+    if (e.target.dataset.gToggle) {
+      const set = new Set(g.components);
+      if (e.target.checked) set.add(e.target.dataset.gToggle); else set.delete(e.target.dataset.gToggle);
+      g.components = [...set];
+      g.fromCatalog = false;
+      paintGates();
+      card.ownerDocument.querySelector(`[data-group="${CSS.escape(g.key)}"] details`)?.setAttribute('open', '');
+    } else if (e.target.hasAttribute('data-login-toggle')) {
+      g.login = { ...(g.login || {}), enabled: e.target.checked };
+      paintGates();
+    }
+    sync();
+  });
+  gatesHost.addEventListener('input', (e) => {
+    const card = e.target.closest('[data-group]');
+    const g = card && groups.get(card.dataset.group);
+    if (!g) return;
+    const t = e.target;
+    if (t.dataset.gSel) g.values[t.dataset.gSel] = t.value;
+    else if (t.hasAttribute('data-g-text')) g.values.gateConfirmText = t.value;
+    else if (t.dataset.gPair) { const v = typeof g.values[t.dataset.gPair] === 'object' && g.values[t.dataset.gPair] ? g.values[t.dataset.gPair] : {}; v[t.dataset.part] = t.value; g.values[t.dataset.gPair] = v; }
+    else if (t.dataset.login) g.login[t.dataset.login] = t.value;
+    else if (t.dataset.cred) (creds[g.key] ||= {})[t.dataset.cred] = t.value;
+    saveDraft();
+  });
+
+  // ── Screen → form ──────────────────────────────────────────────────────
+  for (const id of fields) {
+    $('#' + id).addEventListener('input', (e) => {
+      form[id] = id === 'concurrency' ? Number(e.target.value) || 3 : e.target.value;
+      if (id === 'urlsRaw' || id === 'testBaseUrl') refreshGroups();
+      sync();
+    });
+  }
+  $('#delay').addEventListener('input', (e) => { const n = parseInt(e.target.value, 10); form.delay = Number.isFinite(n) && n >= 0 ? n : undefined; sync(); });
+  $('#auditRuns').addEventListener('change', (e) => { form.advancedSettings = { ...form.advancedSettings, auditRuns: Number(e.target.value) }; sync(); });
+  $('#stickyHideRaw').addEventListener('input', (e) => { form.customSelectors = { ...form.customSelectors, stickyHideRaw: e.target.value }; sync(); });
+  $('#action').addEventListener('change', (e) => { form.action = e.target.value; sync(); });
+  for (const [id] of CHECKS) $('#' + id).addEventListener('change', (e) => { form[id] = e.target.checked; if (id === 'checkVisual') refreshGroups(); sync(); });
+  root.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => { form.compareMode = b.dataset.mode; refreshGroups(); sync(); checkBaseline(); }));
+  root.querySelectorAll('[data-vp]').forEach((c) => c.addEventListener('click', () => {
+    const set = new Set(form.viewportLabels);
+    if (set.has(c.dataset.vp)) set.delete(c.dataset.vp); else set.add(c.dataset.vp);
+    form.viewportLabels = SCREENS.map(([id]) => id).filter((id) => set.has(id));
+    c.setAttribute('aria-pressed', String(set.has(c.dataset.vp)));
+    sync();
+  }));
+  root.querySelectorAll('[data-device]').forEach((c) => c.addEventListener('click', () => {
+    const set = new Set(form.devicePresets || []);
+    if (set.has(c.dataset.device)) set.delete(c.dataset.device); else set.add(c.dataset.device);
+    form.devicePresets = [...set];
+    c.setAttribute('aria-pressed', String(set.has(c.dataset.device)));
+    sync();
+  }));
+  root.querySelectorAll('[data-shield]').forEach((box) => box.addEventListener('change', () => {
+    shield[box.dataset.shield].on = box.checked;
+    root.querySelector(`[data-shield-fields="${box.dataset.shield}"]`).hidden = !box.checked;
+  }));
+  root.querySelectorAll('[data-shield-user],[data-shield-pass]').forEach((input) => input.addEventListener('input', () => {
+    const side = input.dataset.shieldUser || input.dataset.shieldPass;
+    shield[side][input.dataset.shieldUser ? 'user' : 'pass'] = input.value;
+  }));
+
+  const checkBaseline = async () => {
+    const note = $('#baseline-note');
+    if (!form.checkVisual || form.compareMode === 'cross-env') { note.textContent = form.checkVisual ? 'Both websites are captured fresh in this run; saved baselines are not touched.' : ''; return; }
+    const slug = loadedSlug || (form.siteName.trim() || 'my-project').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    try {
+      const res = await api(`/api/baseline-status?config=${encodeURIComponent(slug)}`);
+      note.textContent = res.exists ? `A baseline of ${res.imageCount} screenshot${res.imageCount === 1 ? '' : 's'} exists for “${form.siteName || slug}”.` : `No baseline for “${form.siteName || slug}” yet — the first run will create it.`;
+    } catch (_) { note.textContent = ''; }
+  };
+  $('#siteName').addEventListener('change', checkBaseline);
+
+  // ── Sitemap import ─────────────────────────────────────────────────────
+  // Discover: the native crawler follows links within the site, bounded by
+  // pages, depth and time, and respects robots.txt.
+  $('#crawl-btn').addEventListener('click', async () => {
+    const target = $('#sitemap-url').value.trim() || urls()[0];
+    if (!target) { toast('Enter the website address to discover its pages.', 'bad'); return; }
+    const btn = $('#crawl-btn');
+    btn.disabled = true; btn.innerHTML = `${icon('refresh')}Discovering… (up to 90 s)`;
+    try {
+      const res = await api('/api/crawl', { method: 'POST', body: { url: /^https?:\/\//i.test(target) ? target : `https://${target}`, maxPages: 100 } });
+      if (!res.ok) throw new Error(res.error);
+      if (!res.urls.length) throw new Error('No pages were found. The site may block crawlers; try Sitemap or paste addresses.');
+      form.urlsRaw = res.urls.join('\n');
+      $('#urlsRaw').value = form.urlsRaw;
+      const limits = res.limitsHit.length ? ` Stopped at the ${res.limitsHit.map((l) => ({ maxPages: 'page', maxDepth: 'depth', maxDuration: 'time' }[l] || l)).join(' and ')} limit.` : '';
+      toast(`Found ${res.urls.length} page${res.urls.length === 1 ? '' : 's'} in ${(res.durationMs / 1000).toFixed(1)} s.${limits}${res.failed ? ` ${res.failed} could not be opened.` : ''}`, 'good');
+      refreshGroups(); sync();
+    } catch (e) { toast(e.message, 'bad'); }
+    btn.disabled = false; btn.innerHTML = `${icon('graph')}Discover`;
+  });
+
+  $('#sitemap-btn').addEventListener('click', async () => {
+    const target = $('#sitemap-url').value.trim() || urls()[0];
+    if (!target) { toast('Enter a website or sitemap address to import from.', 'bad'); return; }
+    const btn = $('#sitemap-btn');
+    btn.disabled = true; btn.innerHTML = `${icon('refresh')}Importing…`;
+    try {
+      const res = await api('/api/fetch-sitemap', { method: 'POST', body: { url: target, excludeExtensions: form.excludeExtensions.split(',').map((s) => s.trim().replace(/^\./, '')).filter(Boolean) } });
+      if (!res.ok || !res.urls || !res.urls.length) throw new Error(res.error || 'No pages were found in that sitemap.');
+      form.urlsRaw = res.urls.join('\n');
+      $('#urlsRaw').value = form.urlsRaw;
+      toast(`Imported ${res.urls.length} page${res.urls.length === 1 ? '' : 's'}${res.excludedDocs ? ` (skipped ${res.excludedDocs} files)` : ''}.`, 'good');
+      refreshGroups(); sync();
+    } catch (e) { toast(e.message, 'bad'); }
+    btn.disabled = false; btn.innerHTML = `${icon('sitemap')}Sitemap`;
+  });
+
+  // ── Saved setups ───────────────────────────────────────────────────────
+  $('#setup-select').addEventListener('change', async (e) => {
+    const slug = e.target.value;
+    if (!slug) return;
+    try {
+      const cfg = await api(`/api/configs/${encodeURIComponent(slug)}`);
+      const d = cfg.formData || {};
+      form = { ...defaults(), ...d, advancedSettings: { auditRuns: 1, ...(d.advancedSettings || {}) }, customSelectors: { ...defaults().customSelectors, ...(d.customSelectors || {}) } };
+      if (!Array.isArray(form.viewportLabels)) form.viewportLabels = ['desktop'];
+      groups.clear();
+      for (const g of d.siteGroups || []) if (g && g.key) groups.set(g.key, { values: {}, login: { enabled: false }, ...g });
+      loadedSlug = slug;
+      fill(); paintGates(); sync(); checkBaseline();
+      toast(`Loaded “${cfg.name || slug}”.`, 'good');
+    } catch (err) { toast(err.message, 'bad'); }
+  });
+  $('#save-setup').addEventListener('click', async () => {
+    const name = (prompt('Name this setup', form.siteName || 'My website') || '').trim();
+    if (!name) return;
+    try {
+      const res = await api('/api/configs', { method: 'POST', body: { name, formData: { ...form, siteName: form.siteName || name, siteGroups: [...groups.values()] } } });
+      loadedSlug = res.slug;
+      const select = $('#setup-select');
+      if (!select.querySelector(`option[value="${CSS.escape(res.slug)}"]`)) select.add(new Option(res.name, res.slug));
+      select.value = res.slug;
+      saveDraft();
+      toast(`Saved “${res.name}”. Passwords are not stored.`, 'good');
+    } catch (e) { toast(e.message, 'bad'); }
+  });
+  $('#delete-setup').addEventListener('click', async () => {
+    const select = $('#setup-select');
+    if (!select.value) { toast('Choose a saved setup to delete.', ''); return; }
+    if (!confirm(`Delete the saved setup “${select.selectedOptions[0].text}”? Its run history is kept.`)) return;
+    try {
+      await api(`/api/configs/${encodeURIComponent(select.value)}`, { method: 'DELETE' });
+      select.selectedOptions[0].remove();
+      select.value = '';
+      loadedSlug = '';
+      saveDraft();
+      toast('Setup deleted.', '');
+    } catch (e) { toast(e.message, 'bad'); }
+  });
+
+  // ── Launch ─────────────────────────────────────────────────────────────
+  const validate = () => {
+    const list = urls();
+    if (!list.length) return 'Add at least one page to check.';
+    const bad = list.find((u) => { try { return !/^https?:$/.test(new URL(u).protocol); } catch (_) { return true; } });
+    if (bad) return `“${bad}” is not a full web address. Start it with https://.`;
+    if (!CHECKS.some(([id]) => form[id])) return 'Choose at least one thing to look for.';
+    if (!form.viewportLabels.length && !(form.devicePresets || []).length) return 'Choose at least one screen.';
+    if (visualCross() && !/^https?:\/\//i.test(form.testBaseUrl.trim())) return 'Enter the address of the website to compare against.';
+    for (const side of ['source', 'target']) if (shield[side].on && (side === 'source' || visualCross()) && !shield[side].user.trim()) return 'Enter the username for the password-protected site, or turn that option off.';
+    const missing = [...groups.values()].find((g) => g.login && g.login.enabled && !(creds[g.key] && creds[g.key].username));
+    if (missing) return `Enter the sign-in username for ${(missing.hosts && missing.hosts[0]) || missing.key}.`;
+    return '';
+  };
+
+  const launch = async () => {
+    const problem = validate();
+    $('#form-error').textContent = problem;
+    if (problem) return;
+    const cross = visualCross();
+    const payload = {
+      ...form,
+      siteName: form.siteName.trim() || undefined,
+      configSlug: loadedSlug || undefined,
+      action: form.checkVisual ? (cross ? 'reference-and-test' : form.action) : 'test',
+      siteGroups: [...groups.values()].map((g) => ({ key: g.key, name: g.name, hosts: g.hosts, components: g.components, values: g.values, login: g.login })),
+      innerLoginCreds: Object.fromEntries(Object.entries(creds).filter(([k, c]) => groups.get(k)?.login?.enabled && c.username)),
+      shieldApplyToReference: shield.source.on,
+      shieldApplyToTest: cross ? shield.target.on : shield.source.on,
+      referenceShieldAuth: shield.source.on ? { username: shield.source.user.trim(), password: shield.source.pass } : undefined,
+      shieldAuth: (cross ? shield.target.on : shield.source.on) ? { username: (cross ? shield.target.user : shield.source.user).trim(), password: cross ? shield.target.pass : shield.source.pass } : undefined,
+    };
+    if (form.action === 'reference' && form.checkVisual && !cross) payload.action = 'reference';
+    const btn = $('#launch-btn');
+    btn.disabled = true; btn.innerHTML = `${icon('refresh')}Launching…`;
+    try {
+      await api('/api/run', { method: 'POST', body: payload });
+      location.hash = '#/live';
+    } catch (e) {
+      $('#form-error').textContent = e.message;
+      btn.disabled = false; btn.innerHTML = `${icon('rocket')}Launch scan`;
+    }
+  };
+  $('#launch-btn').addEventListener('click', launch);
+  const onKey = (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); launch(); } };
+  document.addEventListener('keydown', onKey);
+
+  fill();
+  if (loadedSlug) $('#setup-select').value = loadedSlug;
+  // Deep links: #/launch?check=a11y turns a check on, ?setup=slug opens a saved setup.
+  const query = (params && params.query) || new URLSearchParams();
+  const want = CHECKS.find(([, key]) => key === query.get('check'));
+  if (want) { form[want[0]] = true; $('#' + want[0]).checked = true; }
+  if (query.get('setup')) { const sel = $('#setup-select'); sel.value = query.get('setup'); sel.dispatchEvent(new Event('change')); }
+  paintGates();
+  refreshGroups();
+  sync();
+  checkBaseline();
+  return () => { document.removeEventListener('keydown', onKey); clearTimeout(groupTimer); };
+}

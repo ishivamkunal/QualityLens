@@ -509,6 +509,7 @@ function generateRuntimeConfigs(formData, projectRoot) {
   const checkConsole = formData.checkConsole === true;
   const checkLayout = formData.checkLayout === true;
   const checkHealth = formData.checkHealth === true || formData.action === 'health-only';
+  const checkA11y = formData.checkA11y === true;
 
   // ── Audit settings ────────────────────────────────────────────────────────────
   const runAudit = formData.runAudit === true || formData.action === 'audit-only';
@@ -581,12 +582,13 @@ function generateRuntimeConfigs(formData, projectRoot) {
 
     // Health / smoke check
     checkHealth,
+    checkA11y,
 
     // Scan runner: one visit per page × screen feeds every non-visual check
     scan: {
       pages: scanPages,
       viewports: scanViewports,
-      checks: { links: checkLinks, images: checkImages, console: checkConsole, layout: checkLayout, health: checkHealth },
+      checks: { links: checkLinks, images: checkImages, console: checkConsole, layout: checkLayout, health: checkHealth, a11y: checkA11y },
       concurrency: Math.min(resolveCaptureLimit(formData), 6),
       navTimeoutMs: NAV_TIMEOUT_MS,
       slowMs: Number(formData.healthSlowMs) > 0 ? Number(formData.healthSlowMs) : 5000,

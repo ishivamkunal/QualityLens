@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Quality Lens · Visual review</title>
+    <link rel="stylesheet" href="report.css" />
+  </head>
+  <body>
+    <a class="skip" href="#workspace">Skip to comparison</a>
+    <header>
+      <a class="brand" href="index.html"
+        ><span class="logo">QL</span
+        ><span>Quality Lens<small>VISUAL REVIEW</small></span></a
+      >
+      <div id="run-title"></div>
+      <a id="back-results" hidden>Back to results</a>
+      <button id="export-report" class="primary">Export review report</button>
+      <button id="export" disabled>Baseline update JSON</button>
+    </header>
+    <section class="summary" aria-label="Run summary">
+      <div><span>Snapshots</span><strong id="total">—</strong></div>
+      <div><span>Within tolerance</span><strong id="passed">—</strong></div>
+      <div><span>Differences / errors</span><strong id="failed">—</strong></div>
+      <div>
+        <span>Selected for approval</span><strong id="selected-count">0</strong>
+      </div>
+    </section>
+    <div class="layout">
+      <aside aria-label="Snapshots">
+        <label
+          >Find a snapshot<input
+            id="search"
+            type="search"
+            placeholder="Page, viewport or browser"
+        /></label>
+        <div class="filters">
+          <label
+            >Status<select id="status">
+              <option value="all">All snapshots</option>
+              <option value="fail">Differences / errors</option>
+              <option value="pass">Within tolerance</option>
+            </select></label
+          ><label
+            >Browser<select id="browser">
+              <option value="all">All browsers</option>
+            </select></label
+          >
+        </div>
+        <p id="count" role="status"></p>
+        <label
+          >Review decision<select id="review-filter">
+            <option value="all">All decisions</option>
+            <option value="unreviewed">Not reviewed</option>
+            <option value="bug">Marked as bug</option>
+            <option value="approved">Approved</option>
+          </select></label
+        >
+        <div id="snapshots"></div>
+        <details class="history">
+          <summary>Previous runs</summary>
+          <div id="history"></div>
+        </details>
+      </aside>
+      <main id="workspace" tabindex="-1">
+        <div id="empty" class="empty"><h1>Loading visual evidence…</h1></div>
+        <section id="detail" hidden>
+          <div class="snapshot-navigation">
+            <button id="previous-snapshot">Previous</button
+            ><span id="snapshot-position"></span
+            ><button id="next-snapshot">Next</button>
+          </div>
+          <div class="detail-heading">
+            <div>
+              <p class="eyebrow" id="identity"></p>
+              <h1 id="label"></h1>
+              <p id="selector"></p>
+            </div>
+            <label class="approve"
+              ><input type="checkbox" id="approve" />Approve visual
+              change</label
+            >
+          </div>
+          <p id="error" role="alert" hidden></p>
+          <div class="review-controls">
+            <button id="mark-issue">Mark as bug</button>
+            <button id="reset-review">Reset review</button>
+            <button id="next-review">Next unreviewed</button>
+            <span id="review-state" role="status"></span>
+          </div>
+          <label
+            >Review notes / expected result<textarea
+              id="review-notes"
+              rows="2"
+              maxlength="4000"
+              placeholder="Describe the issue or why this change is expected"
+            ></textarea>
+          </label>
+          <div id="comparison-tools">
+            <div class="controls">
+              <button id="fullscreen">Expand comparison</button>
+              <label
+                >View<select id="mode">
+                  <option value="split">Side by side</option>
+                  <option value="slider">Comparison slider</option>
+                  <option value="overlay">Overlay</option>
+                  <option value="heatmap">Diff heatmap</option>
+                </select></label
+              ><label
+                >Zoom<select id="zoom">
+                  <option value="fit">Fit</option>
+                  <option value="0.5">50%</option>
+                  <option value="1">100%</option>
+                  <option value="2">200%</option>
+                  <option value="4">400%</option>
+                </select></label
+              ><label id="blend-label"
+                >Comparison position<input
+                  id="blend"
+                  type="range"
+                  min="0"
+                  max="100"
+                  value="50"
+              /></label>
+            </div>
+            <div id="viewer" class="viewer"></div>
+          </div>
+          <div id="metrics" class="metrics"></div>
+          <details class="evidence">
+            <summary>Capture & comparison details</summary>
+            <pre id="evidence"></pre>
+          </details>
+          <p class="hint">
+            Scroll either image to move both. Arrow keys navigate snapshots when
+            a snapshot is focused. Click an image to inspect it at full size.
+            Review decisions are saved in this browser when storage is
+            available. PDF reports document decisions; only applying baseline
+            JSON updates baselines.
+          </p>
+        </section>
+      </main>
+    </div>
+    <footer>
+      Independent visual testing · Forked from BackstopJS · MIT © Garris Shipon
+      and contributors.
+    </footer>
+    <div id="notice" role="status"></div>
+    <dialog
+      id="fullscreen-dialog"
+      class="fullscreen-dialog"
+      aria-label="Expanded comparison"
+    >
+      <button id="close-fullscreen">Close comparison (Esc)</button>
+      <div id="expanded-content"></div>
+    </dialog>
+    <dialog
+      id="image-dialog"
+      class="fullscreen-dialog"
+      aria-label="Full size screenshot"
+    >
+      <div class="controls">
+        <button id="close-image">Close image (Esc)</button
+        ><button id="image-fit">Toggle fit / actual size</button>
+      </div>
+      <div class="image-scroll">
+        <img id="full-image" alt="Selected screenshot" />
+      </div>
+    </dialog>
+    <dialog id="report-dialog" aria-labelledby="report-heading">
+      <h2 id="report-heading">Export review evidence</h2>
+      <p>
+        Download a PDF with review decisions, notes and embedded screenshots for
+        a Jira attachment. Long screenshots are split into readable pages.
+        Nothing is sent to Jira.
+      </p>
+      <label
+        >Report content<select id="report-scope">
+          <option value="all">Execution report — all snapshots</option>
+          <option value="bugs">Bug report — marked bugs only</option>
+        </select></label
+      >
+      <p id="review-summary" role="status"></p>
+      <label
+        ><input type="checkbox" id="pdf-detail" /> Full-width screenshot pages
+        (long images split across pages; larger PDF)</label
+      >
+      <button id="print-report" class="primary">Download PDF</button>
+      <button id="close-report">Cancel</button>
+    </dialog>
+    <dialog id="approval-dialog">
+      <form method="dialog">
+        <h2>Apply your reviewed changes</h2>
+        <p>
+          The downloaded JSON selects these snapshots. Run this command with
+          your Backstop configuration:
+        </p>
+        <pre>
+backstop approve --config=backstop.json --review=qualitylens-approval.json</pre>
+        <p>
+          The engine checks that neither the captures nor the baseline changed,
+          archives the previous baseline, and applies the selected images
+          together.
+        </p>
+        <button class="primary">Done</button>
+      </form>
+    </dialog>
+    <script src="report.js"></script>
+    <script src="config.js"></script>
+  </body>
+</html>

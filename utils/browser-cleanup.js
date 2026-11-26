@@ -78,10 +78,18 @@ function cleanStalePuppeteerDirs(tmpRoot) {
   let entries = [];
   try { entries = fs.readdirSync(tmpRoot); } catch (_) { return; }
   const now = Date.now();
-  const staleThreshold = 10 * 60 * 1000; // 10 minutes
+  // Puppeteer profiles: 10 minutes. Playwright and QualityLens temp profiles
+  // (left behind when a run is stopped hard): 1 hour, so a long live run is
+  // never touched.
+  const rules = [
+    [/^puppeteer(?:_dev)?_chrome_profile/i, 10 * 60 * 1000],
+    [/^(playwright_chromiumdev_profile-|qualitylens-audit-|qlens-)/i, 60 * 60 * 1000],
+  ];
 
   for (const name of entries) {
-    if (!/^puppeteer(?:_dev)?_chrome_profile/i.test(name)) continue;
+    const rule = rules.find(([re]) => re.test(name));
+    if (!rule) continue;
+    const staleThreshold = rule[1];
     const full = path.join(tmpRoot, name);
     try {
       const st = fs.statSync(full);

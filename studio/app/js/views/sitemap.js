@@ -1,0 +1,292 @@
+// Site map: a live force-directed graph of pages and the links between them.
+
+import { api, esc, icon, safeUrl, reducedMotion } from '../lib.js';
+
+const STATUS = {
+  broken: { color: '#ff5572', label: 'Broken link target' },
+  'env-leak': { color: '#ff5fd2', label: 'Non-production target' },
+  blocked: { color: '#ffc547', label: 'Blocked / guarded' },
+  redirect: { color: '#5aaaff', label: 'Redirects' },
+  ok: { color: '#45f0ff', label: 'Internal page' },
+  external: { color: '#8d7dff', label: 'External site' },
+  skipped: { color: '#5a6684', label: 'Not checked' },
+};
+const VERDICT = { healthy: '#34f0a3', 'needs-review': '#ffc547', down: '#ff5572' };
+
+export async function render(root, params, { setCrumbs }) {
+  setCrumbs(['Site map']);
+  if (!params.slug) {
+    root.innerHTML = `<section class="panel pad empty"><div class="orb"></div><h3>No site map yet</h3><p>Run a scan with the Links check to map how your pages connect.</p><a class="btn primary" href="#/launch">${icon('rocket')}Launch a scan</a></section>`;
+    return null;
+  }
+  root.innerHTML = '<div class="panel skeleton map-stage"></div>';
+  const [graph, detail] = await Promise.all([
+    api(`/api/runs/${params.slug}/${params.runId}/graph`),
+    api(`/api/runs/${params.slug}/${params.runId}`),
+  ]);
+  setCrumbs(['Site map', detail.siteName]);
+
+  if (!graph.edges.length) {
+    root.innerHTML = `<section class="panel pad empty"><div class="orb"></div><h3>No links in this run</h3><p>The site map is built from the Links check. Run a scan with Links turned on.</p>
+      <div class="row" style="justify-content:center"><a class="btn primary" href="#/launch">${icon('rocket')}Launch a scan</a><a class="btn" href="#/findings/${esc(params.slug)}/${esc(params.runId)}">Findings</a></div></section>`;
+    return null;
+  }
+
+  const problems = graph.nodes.filter((n) => ['broken', 'env-leak', 'blocked'].includes(n.status)).length;
+  root.innerHTML = `
+    <div class="row wrap" style="justify-content:space-between;margin-bottom:16px">
+      <div><p class="eyebrow">Site map</p><h1 class="title" style="font-size:32px">${esc(detail.siteName)}</h1>
+        <p class="lede">${graph.totals.nodes} destinations · ${graph.totals.edges} links${problems ? ` · <span style="color:var(--bad)">${problems} problem target${problems === 1 ? '' : 's'}</span>` : ''}${graph.totals.shownNodes < graph.totals.nodes ? ` · showing the ${graph.totals.shownNodes} most connected` : ''}</p></div>
+      <div class="row wrap">
+        <button class="chip" id="t-external" aria-pressed="true">External sites</button>
+        <button class="chip" id="t-problems" aria-pressed="false">Only problems</button>
+        <button class="btn sm" id="t-fit">${icon('refresh')}Re-center</button>
+      </div>
+    </div>
+    <section class="panel map-stage">
+      <canvas id="map" role="img" aria-label="Graph of ${graph.nodes.length} pages and their links. Use the list in the side panel for details."></canvas>
+      <div class="map-overlay"><div class="panel legend">
+        ${['ok', 'redirect', 'external', 'broken', 'env-leak', 'blocked'].map((k) => `<span><i style="background:${STATUS[k].color}"></i>${STATUS[k].label}</span>`).join('')}
+        <span><i style="background:transparent;border:2px solid #34f0a3"></i>Scanned page (ring = health)</span>
+      </div></div>
+      <div class="map-tip" id="tip" hidden></div>
+      <aside class="panel map-side" id="side"></aside>
+    </section>`;
+
+  const canvas = root.querySelector('#map');
+  const ctx = canvas.getContext('2d');
+  const side = root.querySelector('#side');
+  const tip = root.querySelector('#tip');
+  const show = { external: true, problems: false };
+
+  const byId = new Map();
+  const nodes = graph.nodes.map((n, i) => {
+    const a = (i / graph.nodes.length) * Math.PI * 2;
+    const r = n.scanned ? 60 : 220 + Math.random() * 120;
+    const node = { ...n, x: Math.cos(a) * r, y: Math.sin(a) * r, vx: 0, vy: 0, radius: n.scanned ? 11 + Math.min(10, Math.sqrt(n.outbound)) : 4 + Math.min(8, Math.sqrt(n.inbound) * 1.6) };
+    byId.set(n.id, node);
+    return node;
+  });
+  const edges = graph.edges.map((e) => ({ ...e, s: byId.get(e.source), t: byId.get(e.target), phase: Math.random() }));
+  const visible = (n) => (show.external || n.kind !== 'external') && (!show.problems || n.scanned || ['broken', 'env-leak', 'blocked'].includes(n.status));
+
+  let view = { x: 0, y: 0, k: 1 };
+  let alpha = 1;
+  let hover = null;
+  let selected = null;
+  let running = true;
+  let dragging = null, panning = null, moved = false;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  const resize = () => {
+    const r = canvas.getBoundingClientRect();
+    canvas.width = Math.round(r.width * dpr);
+    canvas.height = Math.round(r.height * dpr);
+  };
+  resize();
+  const fitView = () => {
+    const shown = nodes.filter(visible);
+    if (!shown.length) return;
+    const xs = shown.map((n) => n.x), ys = shown.map((n) => n.y);
+    const w = Math.max(...xs) - Math.min(...xs) + 120, h = Math.max(...ys) - Math.min(...ys) + 120;
+    const r = canvas.getBoundingClientRect();
+    view.k = Math.min(2.4, Math.max(0.2, Math.min((r.width - 360) / w, r.height / h)));
+    view.x = -((Math.max(...xs) + Math.min(...xs)) / 2) * view.k - 160;
+    view.y = -((Math.max(...ys) + Math.min(...ys)) / 2) * view.k;
+  };
+
+  const tick = () => {
+    const shown = nodes.filter(visible);
+    for (let i = 0; i < shown.length; i++) {
+      const a = shown[i];
+      for (let j = i + 1; j < shown.length; j++) {
+        const b = shown[j];
+        let dx = a.x - b.x, dy = a.y - b.y;
+        let d2 = dx * dx + dy * dy || 0.01;
+        if (d2 > 160000) continue;
+        const f = (900 * alpha) / d2;
+        const d = Math.sqrt(d2);
+        dx /= d; dy /= d;
+        a.vx += dx * f * 40; a.vy += dy * f * 40;
+        b.vx -= dx * f * 40; b.vy -= dy * f * 40;
+      }
+    }
+    for (const e of edges) {
+      if (!visible(e.s) || !visible(e.t)) continue;
+      const dx = e.t.x - e.s.x, dy = e.t.y - e.s.y;
+      const d = Math.sqrt(dx * dx + dy * dy) || 1;
+      const rest = e.t.kind === 'external' ? 170 : 110;
+      const f = ((d - rest) / d) * 0.02 * alpha;
+      e.s.vx += dx * f; e.s.vy += dy * f;
+      e.t.vx -= dx * f; e.t.vy -= dy * f;
+    }
+    for (const n of shown) {
+      if (n === dragging) continue;
+      n.vx -= n.x * 0.004 * alpha; n.vy -= n.y * 0.004 * alpha;
+      n.vx *= 0.82; n.vy *= 0.82;
+      n.x += n.vx; n.y += n.vy;
+    }
+    alpha = Math.max(0.02, alpha * 0.992);
+  };
+
+  const toScreen = (n) => [(n.x * view.k + view.x) * dpr + canvas.width / 2, (n.y * view.k + view.y) * dpr + canvas.height / 2];
+  let t0 = performance.now();
+  const draw = (now = performance.now()) => {
+    const t = (now - t0) / 1000;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const focus = selected || hover;
+    const linked = new Set();
+    if (focus) for (const e of edges) { if (e.s === focus) linked.add(e.t); if (e.t === focus) linked.add(e.s); }
+
+    for (const e of edges) {
+      if (!visible(e.s) || !visible(e.t)) continue;
+      const [x1, y1] = toScreen(e.s); const [x2, y2] = toScreen(e.t);
+      const bad = e.category === 'broken' || e.category === 'env-leak';
+      const lit = focus && (e.s === focus || e.t === focus);
+      ctx.strokeStyle = bad ? STATUS[e.category].color : lit ? 'rgba(69,240,255,0.8)' : 'rgba(130,170,255,0.13)';
+      ctx.globalAlpha = focus && !lit ? 0.25 : bad ? 0.75 : 1;
+      ctx.lineWidth = (bad || lit ? 1.6 : 1) * dpr;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      // Pulses travel along problem links.
+      if (bad && !reducedMotion()) {
+        const p = (t * 0.5 + e.phase) % 1;
+        ctx.fillStyle = STATUS[e.category].color;
+        ctx.shadowColor = STATUS[e.category].color; ctx.shadowBlur = 10 * dpr;
+        ctx.beginPath(); ctx.arc(x1 + (x2 - x1) * p, y1 + (y2 - y1) * p, 2.4 * dpr, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+    }
+    ctx.globalAlpha = 1;
+    for (const n of nodes) {
+      if (!visible(n)) continue;
+      const [x, y] = toScreen(n);
+      const r = n.radius * Math.max(0.6, Math.min(1.6, view.k)) * dpr;
+      const color = n.scanned ? '#eaf0ff' : (STATUS[n.status] || STATUS.ok).color;
+      const dim = focus && n !== focus && !linked.has(n);
+      ctx.globalAlpha = dim ? 0.25 : 1;
+      if (['broken', 'env-leak'].includes(n.status) || n === focus) {
+        ctx.shadowColor = n === focus ? '#45f0ff' : color; ctx.shadowBlur = 18 * dpr;
+      }
+      ctx.fillStyle = n.scanned ? '#0b111e' : color;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+      if (n.scanned) {
+        ctx.strokeStyle = VERDICT[n.verdict] || '#45f0ff';
+        ctx.lineWidth = 3 * dpr;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = color;
+        ctx.beginPath(); ctx.arc(x, y, r * 0.35, 0, Math.PI * 2); ctx.fill();
+      }
+      if (n.scanned || n === focus || linked.has(n) || view.k > 1.4) {
+        ctx.fillStyle = dim ? 'rgba(234,240,255,0.4)' : '#eaf0ff';
+        ctx.font = `${(n.scanned ? 12 : 11) * dpr}px "Segoe UI", system-ui, sans-serif`;
+        ctx.fillText(String(n.label).slice(0, 34), x + r + 6 * dpr, y + 4 * dpr);
+      }
+      ctx.globalAlpha = 1;
+    }
+  };
+
+  const loop = (now) => {
+    if (!running || !canvas.isConnected) return;
+    if (!document.hidden) {
+      if (alpha > 0.03) tick();
+      draw(now);
+    }
+    requestAnimationFrame(loop);
+  };
+
+  // Settle off-screen first so the first frame is already readable.
+  for (let i = 0; i < 180; i++) tick();
+  alpha = 0.3;
+  fitView();
+  if (reducedMotion()) draw(); else requestAnimationFrame(loop);
+
+  // ── Interaction ──────────────────────────────────────────────────────
+  const pick = (cx, cy) => {
+    const r = canvas.getBoundingClientRect();
+    const x = ((cx - r.left) - r.width / 2 - view.x) / view.k;
+    const y = ((cy - r.top) - r.height / 2 - view.y) / view.k;
+    let best = null, bestD = Infinity;
+    for (const n of nodes) {
+      if (!visible(n)) continue;
+      const d = Math.hypot(n.x - x, n.y - y);
+      if (d < n.radius + 6 / view.k && d < bestD) { best = n; bestD = d; }
+    }
+    return best;
+  };
+  canvas.addEventListener('pointerdown', (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    moved = false;
+    const n = pick(e.clientX, e.clientY);
+    if (n) dragging = n; else panning = { x: e.clientX - view.x, y: e.clientY - view.y };
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (dragging) {
+      moved = true;
+      const r = canvas.getBoundingClientRect();
+      dragging.x = ((e.clientX - r.left) - r.width / 2 - view.x) / view.k;
+      dragging.y = ((e.clientY - r.top) - r.height / 2 - view.y) / view.k;
+      dragging.vx = dragging.vy = 0;
+      alpha = Math.max(alpha, 0.25);
+      if (reducedMotion()) draw();
+      return;
+    }
+    if (panning) { moved = true; view.x = e.clientX - panning.x; view.y = e.clientY - panning.y; if (reducedMotion()) draw(); return; }
+    const n = pick(e.clientX, e.clientY);
+    hover = n;
+    if (n) {
+      const r = root.querySelector('.map-stage').getBoundingClientRect();
+      tip.hidden = false;
+      tip.style.left = `${e.clientX - r.left + 14}px`;
+      tip.style.top = `${e.clientY - r.top + 14}px`;
+      tip.innerHTML = `<strong>${esc(n.label)}</strong><br><span class="muted">${esc((STATUS[n.status] || STATUS.ok).label)}${n.scanned ? ` · scanned${n.verdict ? ' · ' + esc(n.verdict) : ''}` : ''}<br>${n.inbound} in · ${n.outbound} out</span>`;
+    } else tip.hidden = true;
+    if (reducedMotion()) draw();
+  });
+  canvas.addEventListener('pointerup', (e) => {
+    if (!moved) { const n = pick(e.clientX, e.clientY); selected = n; paintSide(); }
+    dragging = null; panning = null;
+  });
+  canvas.addEventListener('pointerleave', () => { hover = null; tip.hidden = true; });
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const r = canvas.getBoundingClientRect();
+    const mx = e.clientX - r.left - r.width / 2, my = e.clientY - r.top - r.height / 2;
+    const k = Math.min(4, Math.max(0.15, view.k * (e.deltaY < 0 ? 1.12 : 0.89)));
+    view.x = mx - ((mx - view.x) * k) / view.k;
+    view.y = my - ((my - view.y) * k) / view.k;
+    view.k = k;
+    if (reducedMotion()) draw();
+  }, { passive: false });
+
+  const paintSide = () => {
+    if (!selected) {
+      const worst = nodes.filter((n) => ['broken', 'env-leak', 'blocked'].includes(n.status));
+      side.innerHTML = `<p class="eyebrow">Overview</p><h3 style="margin:6px 0 12px">${worst.length ? `${worst.length} problem destination${worst.length === 1 ? '' : 's'}` : 'Every link destination is healthy'}</h3>
+        <div class="stack" style="gap:8px">${(worst.length ? worst : nodes.filter((n) => n.scanned)).slice(0, 30).map((n) => `<button class="filter-option" data-node="${esc(n.id)}"><span class="sev-dot" style="background:${n.scanned ? (VERDICT[n.verdict] || '#45f0ff') : STATUS[n.status].color}"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(n.label)}</span><span class="c">${n.inbound}</span></button>`).join('')}</div>
+        <p class="muted" style="font-size:12px;margin-top:14px">Drag to move, scroll to zoom, click a dot for details.</p>`;
+    } else {
+      const inbound = edges.filter((e) => e.t === selected);
+      const outbound = edges.filter((e) => e.s === selected);
+      const url = safeUrl(selected.url);
+      side.innerHTML = `<button class="btn sm ghost" id="side-back">${icon('x')}Close</button>
+        ${selected.thumb ? `<img src="${esc(safeUrl(selected.thumb))}" alt="" style="width:100%;border-radius:12px;margin:12px 0;border:1px solid var(--line)">` : ''}
+        <p class="eyebrow" style="margin-top:12px">${esc((STATUS[selected.status] || STATUS.ok).label)}${selected.scanned ? ' · scanned page' : ''}</p>
+        <h3 style="margin:6px 0;word-break:break-all">${esc(selected.label)}</h3>
+        ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener" style="word-break:break-all;font-size:12.5px">${esc(selected.url)}</a>` : ''}
+        <div class="counters" style="margin:14px 0"><div class="counter"><div class="n">${inbound.length}</div><div class="l">pages link here</div></div><div class="counter"><div class="n">${outbound.length}</div><div class="l">links out</div></div></div>
+        ${inbound.length ? `<p class="eyebrow">Linked from</p>${inbound.slice(0, 12).map((e) => `<button class="filter-option" data-node="${esc(e.s.id)}"><span class="sev-dot" style="background:${(STATUS[e.category] || STATUS.ok).color}"></span>${esc(e.s.label)}</button>`).join('')}` : ''}
+        ${selected.scanned ? `<a class="btn sm" style="margin-top:12px" href="#/findings/${esc(params.slug)}/${esc(params.runId)}">${icon('list')}Findings</a>` : ''}`;
+      side.querySelector('#side-back').addEventListener('click', () => { selected = null; paintSide(); if (reducedMotion()) draw(); });
+    }
+    side.querySelectorAll('[data-node]').forEach((b) => b.addEventListener('click', () => { selected = byId.get(b.dataset.node); paintSide(); if (reducedMotion()) draw(); }));
+  };
+  paintSide();
+
+  root.querySelector('#t-external').addEventListener('click', (e) => { show.external = !show.external; e.currentTarget.setAttribute('aria-pressed', String(show.external)); alpha = 0.5; fitView(); if (reducedMotion()) draw(); });
+  root.querySelector('#t-problems').addEventListener('click', (e) => { show.problems = !show.problems; e.currentTarget.setAttribute('aria-pressed', String(show.problems)); alpha = 0.5; fitView(); if (reducedMotion()) draw(); });
+  root.querySelector('#t-fit').addEventListener('click', () => { fitView(); if (reducedMotion()) draw(); });
+  const onResize = () => { resize(); if (reducedMotion()) draw(); };
+  window.addEventListener('resize', onResize);
+  return () => { running = false; window.removeEventListener('resize', onResize); };
+}
