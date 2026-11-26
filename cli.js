@@ -23,7 +23,7 @@ if (fs.existsSync(patchPath)) {
  * cli.js — QualityLens entry point
  *
  *   node cli.js studio     Start the dashboard (port 7891)
- *   node cli.js engine     Engine studio only
+ *   node cli.js engine     Engine API only (no dashboard)
  *   node cli.js scan       Visit every page × screen once and collect evidence
  *                          for the links, images, console, layout and health checks
  *   node cli.js links      Validate collected links and write the link report

@@ -8,6 +8,28 @@ An end-to-end learning guide for understanding, explaining, debugging, and exten
 
 This is a guide to this repository, not a promise that reading one document makes you fluent in every part of JavaScript. The practice exercises are essential: reading, running, changing, and explaining a small example builds understanding.
 
+> **What has changed since this guide was written (QualityLens 3.0).** The
+> JavaScript lessons and the engine walk-throughs still apply. These parts of
+> the product moved on:
+>
+> * **One dashboard.** `studio/app/` (Overview, New scan, Live, Findings,
+>   Accessibility, Site map, Runs) replaces `studio/dashboard.html` and the
+>   earlier workspace screen, which were removed. `/engines` and `/workspace`
+>   forward into it.
+> * **Per-run configuration.** `runtime-config.json` and
+>   `runtime-backstop.json` are written into each run's folder; child
+>   processes find them through `QL_RUNTIME_DIR` (see `src/utils/project-paths.js`).
+> * **Shared scan runner.** `engines/scan/page-scanner.js` visits each page and
+>   screen once for links, images, console, layout, health and accessibility.
+> * **Native engine.** `native/` (Rust, `qlens`) handles screenshot comparison,
+>   link checks, crawling and run evidence; the JavaScript engines remain the
+>   fallback.
+> * **Visual comparison** is calibrated (strict by default) and changes can be
+>   approved as the new baseline from Findings.
+> * **Evidence.** Every finished run is sealed in `evidence.json`.
+>
+> The README and `modernization/` describe the current system.
+
 ## Contents
 
 1. [How to study this guide](#1-how-to-study-this-guide)

@@ -1,6 +1,6 @@
 // Findings explorer: every problem from every engine, filterable, with evidence.
 
-import { api, esc, icon, safeUrl, ENGINES, ENGINE_ORDER, pathOnly, when } from '../lib.js';
+import { api, esc, icon, safeUrl, ENGINES, ENGINE_ORDER, pathOnly, when, toast } from '../lib.js';
 
 const SEVERITIES = [['critical', 'Critical'], ['major', 'Major'], ['minor', 'Minor']];
 
@@ -26,6 +26,9 @@ export async function render(root, params, { setCrumbs }) {
     text: '',
   };
   let selected = null;
+  // Screenshots approved as the new baseline during this visit.
+  const approved = [];
+  const approvableCount = all.filter((x) => x.approveFile).length;
   // n / p step through the changed regions of the open visual finding.
   let detailKeys = null;
   const pages = [...new Set(all.map((f) => f.page).filter(Boolean))];
@@ -117,6 +120,8 @@ export async function render(root, params, { setCrumbs }) {
           ${target ? `<dt>Target</dt><dd><a href="${esc(target)}" target="_blank" rel="noopener">${esc(f.target)}</a></dd>` : ''}
         </dl>
         ${visual && f.diffImage ? `<a class="btn sm" href="${esc(safeUrl(f.diffImage))}" target="_blank" rel="noopener">Open difference image ${icon('external')}</a>` : ''}
+        ${f.approveFile ? `<div class="approve-box"><div><strong>Intended change?</strong><br><span class="muted">Make this screenshot the new baseline. The current baseline is kept as a version you can restore.</span></div>
+          <div class="row wrap"><button class="btn sm primary" id="approve-one">${icon('check')}Approve as new baseline</button>${approvableCount > 1 ? `<button class="btn sm" id="approve-all">Approve all ${approvableCount} visual changes</button>` : ''}</div></div>` : ''}
         <div class="row wrap">
           ${f.report ? `<a class="btn sm" href="${esc(safeUrl(f.report))}" target="_blank" rel="noopener">Full ${esc(ENGINES[f.engine].name)} report ${icon('external')}</a>` : ''}
           ${f.where ? `<button class="btn sm ghost" id="copy-where">Copy location</button>` : ''}
@@ -159,6 +164,23 @@ export async function render(root, params, { setCrumbs }) {
       if (list.length) detailKeys = (e) => go(e.key === 'p' ? -1 : 1);
     }
     host.querySelector('#copy-where')?.addEventListener('click', () => navigator.clipboard?.writeText(f.where));
+    const doneHtml = `<div><strong style="color:var(--good)">${icon('check')} Approved as the new baseline</strong><br><span class="muted">The next run compares against it.</span></div>`;
+    const approve = async (files) => {
+      const buttons = host.querySelectorAll('.approve-box button');
+      buttons.forEach((b) => { b.disabled = true; });
+      try {
+        const r = await api(`/api/runs/${params.slug}/${params.runId}/approve`, { method: 'POST', body: { files } });
+        approved.push(...r.files);
+        toast(`Baseline updated: ${r.approved} screenshot${r.approved === 1 ? '' : 's'}${r.version ? ` · the previous baseline is kept as version ${r.version}` : ''}.`, 'good');
+        host.querySelector('.approve-box').innerHTML = doneHtml;
+      } catch (e) {
+        toast(e.message, 'bad');
+        buttons.forEach((b) => { b.disabled = false; });
+      }
+    };
+    if (f.approveFile && approved.includes(f.approveFile)) host.querySelector('.approve-box').innerHTML = doneHtml;
+    host.querySelector('#approve-one')?.addEventListener('click', () => approve([f.approveFile]));
+    host.querySelector('#approve-all')?.addEventListener('click', () => approve(all.filter((x) => x.approveFile).map((x) => x.approveFile)));
   };
 
   const select = (f, focus = true) => {

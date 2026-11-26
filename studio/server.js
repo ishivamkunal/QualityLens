@@ -1914,6 +1914,41 @@ function sendJson(res, status, obj) {
   res.end(body);
 }
 
+/**
+ * Approve some (or all) visual captures of a baseline-mode run as the new
+ * reference. Returns { approved, files, version }.
+ */
+async function approveBaseline(runDir, runId, files, note) {
+  const config = readJsonSafe(path.join(runDir, "runtime-backstop.json"));
+  if (!config || !config.paths) throw new Error("This run has no stored configuration, so its baseline cannot be updated from here.");
+  const reference = path.resolve(PROJECT_ROOT, config.paths.bitmaps_reference);
+  if (reference.startsWith(path.resolve(runDir) + path.sep)) {
+    throw new Error("This run compared two live sites; there is no stored baseline to update.");
+  }
+  const manifestPath = path.resolve(PROJECT_ROOT, config.paths.bitmaps_test, runId, "qualitylens-review.json");
+  const manifest = readJsonSafe(manifestPath);
+  if (!manifest || !Array.isArray(manifest.images)) throw new Error("This run has no visual captures to approve.");
+  const approvable = manifest.images.filter((i) => !i.error && i.testHash && i.testHash !== i.referenceHash);
+  const wanted = Array.isArray(files) && files.length ? new Set(files.map(String)) : new Set(approvable.map((i) => i.fileName));
+  const images = approvable.filter((i) => wanted.has(i.fileName));
+  if (!images.length) throw new Error("Nothing to approve: these captures already match the baseline.");
+  const requestFile = path.join(require("os").tmpdir(), `ql-approval-${runId}-${process.pid}-${Date.now()}.json`);
+  fs.writeFileSync(requestFile, JSON.stringify({ runId, files: images.map((i) => i.fileName), images, note: String(note || "Approved in QualityLens").slice(0, 2000) }));
+  try {
+    const { approve } = require("backstopjs/core/qualitylens/baselines");
+    const result = await approve({
+      projectPath: PROJECT_ROOT,
+      bitmaps_reference: config.paths.bitmaps_reference,
+      bitmaps_test: config.paths.bitmaps_test,
+      args: { review: requestFile },
+    });
+    logger.info(`Baseline updated from run ${runId}: ${images.length} screenshot(s).`);
+    return { approved: images.length, files: images.map((i) => i.fileName), version: result && (result.id || result.version || null) };
+  } finally {
+    fs.rmSync(requestFile, { force: true });
+  }
+}
+
 function readBody(req) {
   const MAX_BODY = 10 * 1024 * 1024;
   return new Promise((resolve) => {
@@ -2266,6 +2301,30 @@ async function handleRequest(req, res) {
     );
     return;
   }
+  // Approve visual changes as the new baseline. The fork checks both image
+  // hashes against the run's review manifest, so a stale or edited capture is
+  // refused, and the previous baseline is kept as a restorable version.
+  {
+    const m = pathname.match(/^\/api\/runs\/([a-z0-9_-]{1,120})\/([0-9]{8}-[0-9]{6})\/approve$/i);
+    if (req.method === "POST" && m) {
+      if (runState.state === "running") {
+        sendJson(res, 409, { error: "Wait for the current run to finish before changing a baseline." });
+        return;
+      }
+      const runDir = path.join(PROJECTS_DIR, m[1], "runs", m[2]);
+      if (!runDir.startsWith(PROJECTS_DIR + path.sep) || !fs.existsSync(runDir)) {
+        sendJson(res, 404, { error: "Run not found" });
+        return;
+      }
+      try {
+        const body = await readBody(req);
+        sendJson(res, 200, await approveBaseline(runDir, m[2], body.files, body.note));
+      } catch (e) {
+        sendJson(res, 400, { error: e.message });
+      }
+      return;
+    }
+  }
   {
     const m = pathname.match(/^\/api\/runs\/([a-z0-9_-]{1,120})\/([0-9]{8}-[0-9]{6})(?:\/(findings|graph|evidence))?$/i);
     if (req.method === "GET" && m) {
@@ -2577,4 +2636,4 @@ function start() {
   });
 }
 
-module.exports = { start, handleRequest };
+module.exports = { start, handleRequest, approveBaseline };

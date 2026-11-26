@@ -1,206 +1,184 @@
 # QualityLens
 
-The visual regression engine now uses the full-source, independent BackstopJS
-fork in `forks/backstopjs`. It includes native comparisons, browser matrices,
-versioned baselines and an interactive visual report. See the
-[fork guide and configuration](forks/backstopjs/QUALITYLENS.md) for approval,
-restore, standalone usage and operational limits. Run `npm run test:visual-engine`
-to exercise its comparison, baseline and browser/report workflows.
+**Website quality assurance that runs on your own machine.** One dashboard
+checks any website for visual regressions, broken links and images, browser
+errors, layout problems, page health, WCAG accessibility and Lighthouse
+performance, then seals every result so you can prove it was not changed
+afterwards.
 
-## Start here
+No hosted service, no per-seat subscription, no screenshots leaving your
+computer.
 
-QualityLens runs as **one local server on one origin**: the modern quality workspace (overview, runs, visual review, accessibility, responsive lab, automation, API, AI, settings) and the original engine studio (links, console, images, layout, Lighthouse, visual regression) are served together, so a single address reaches every engine. `run.bat` and `npm run studio` both start it.
-
-```bash
-npm run studio             # Open http://127.0.0.1:7891 — one dashboard, everything
-                           # in the left menu:
-                           #   Website quality: Overview · New scan · Live · Findings
-                           #                    Accessibility · Site map · Runs
-                           #   Tools:           Browser journeys · API tests
-                           #   Help:            How it works · Settings
-                           # (/workspace and /engines forward into it; add ?legacy=1
-                           #  to reach the earlier screens, used only by their audits)
-                           #   design-system inventory at /components.html
-npm run studio:legacy      # Engine studio only, isolated runner: http://127.0.0.1:7893
-npm test                   # Platform, browser, persistence, security, design-token and MCP tests
-npm run test:design        # axe (WCAG 2.2 A/AA), overflow 320→1920, keyboard, dark mode, visual baselines
-npm run test:design:update # Refresh the committed visual baselines after an intentional change
-npm run mcp                # Platform MCP tools; set QUALITYLENS_URL to the serving port
-```
-
-The design system is the single source of truth for every surface: `studio/assets/tokens.css` (4px spacing grid, modular type scale, radius, elevation, motion, and contrast-checked colour roles with a dark set), `studio/assets/components.css` (button, card, table, nav, dialog, badge, toast, form, states) and `studio/assets/platform.css` (layout and views). The live inventory is at `/components.html`. Verification evidence and committed baselines live in `docs/platform-release/design/`.
-
-The original engines, reports and user data are preserved. New workspace data is isolated under `qualitylens-data/workspaces/`. See [implementation and release evidence](docs/platform-release/RELEASE.md), [backend API](platform/README.md), and [Mobile FIRST REA study](docs/mobilefirst-study/REPORT.md).
-
-**Qwen is optional.** Website checks do not use it. In the experimental workspace, it can summarize recorded findings and suggest tests for human review. It does not run checks or determine pass/fail. No model needs to run for the original studio; your downloaded model is preserved.
-
-Hosted mode provides an authenticated **control-plane preview** with separate workspace directories. Public target execution deliberately remains disabled pending isolated workers, outbound network controls and the deployment requirements in the release report. No service was published.
-
-The sections below and the original Codebase Guide describe the engine studio, which is now reached from the workspace navigation (or directly at `/engines`). The workspace shell, the design tokens and the verification gates are described in [implementation and release evidence](docs/platform-release/RELEASE.md).
-
-For a beginner-friendly explanation of JavaScript, the libraries, every major engine, and the complete execution flow, read the [QualityLens Codebase Guide](QUALITYLENS_CODEBASE_GUIDE.md). It includes annotated source excerpts, practice exercises, interview explanations, and implementation limitations.
-
-QualityLens is a local orchestration layer for website quality testing. It provides visual regression testing, link validation, console-error capture, image checks, mobile layout inspection, and Lighthouse audits via a single local dashboard. It coordinates established open-source tools without requiring a hosted QA platform or external API subscriptions.
-
-The orchestration and reports run on your local machine. Testing requests can reach configured websites, their third-party resources, and linked destinations; dependency installation also downloads packages during setup.
+| | |
+|---|---|
+| **Eight checks, one run** | Visual comparison · links · images · browser errors · layout · health · accessibility (axe-core, WCAG 2.2) · Lighthouse |
+| **Native engine** | A Rust engine (`qlens`) compares screenshots 7–8× faster than the JavaScript engine with 9× less memory, checks links 2× faster, and crawls a site to find its pages. Results are identical to the JavaScript engine, which remains the fallback. |
+| **Calibrated visual comparison** | The pass/fail rule was measured on real pages: it caught 24 of 24 real edits where the usual 1 % threshold caught 7, with no false alarms ([how](modernization/08-visual-calibration.md)). Each change is boxed, numbered and reviewable with one key. |
+| **Tamper-evident results** | Every finished run is sealed: each file hashed (SHA-256) and chained to the previous run, optionally signed. Any later edit is named, in the app and in CI. |
+| **Desktop app** | A Windows installer with its own window; nothing to set up, and nothing left running when you close it. |
+| **CI-ready** | Every check is a CLI command that exits 1 on problems. |
 
 ---
 
-## Features
+## Get started
 
-- **Visual Regression Testing:** Captures and compares baseline screenshots to detect unintended UI changes.
-- **Link Validation:** Detects broken links, redirects, and environment-link leaks.
-- **Console Monitoring:** Captures browser console errors during page loads.
-- **Image Audits:** Identifies missing, broken, or lazy-loading-failed images.
-- **Mobile Layout Inspection:** Checks for mobile viewport issues such as overlapping elements, clipped text, and undersized touch targets.
-- **Lighthouse Audits:** Produces comprehensive performance, accessibility, best-practices, and SEO scores.
-- **Local Dashboard:** A browser-based UI to manage test configurations and execute runs.
+### Desktop app (Windows)
 
----
+Run `QualityLens_<version>_x64-setup.exe`. It installs for your user only (no
+administrator rights). The first start downloads the browser engine once
+(about 150 MB). Build the installer yourself with `npm run desktop:build`.
 
-## Architecture & How It Works
+### From source
 
-QualityLens acts as a central orchestrator. You interact with a local web dashboard to define test targets and configurations. When a run is triggered, the Node.js server generates a temporary configuration and spawns background tasks using the underlying engines.
+Requires Node.js 20 or later. Rust is optional (for the native engine).
 
-```text
-+----------------+      +----------------+      +----------------------+
-| Local Browser  | ---> | Node.js Server | ---> | Test Configurations  |
-| (Dashboard UI) |      | (Orchestrator) |      | (JSON files)         |
-+----------------+      +----------------+      +----------------------+
-                                |
-             +------------------+------------------+
-             |                  |                  |
-      +------------+     +--------------+   +---------------+
-      | Playwright |     |  BackstopJS  |   |  Lighthouse   |
-      | (Scraping/ |     | (Visual Reg) |   | (Web Vitals/  |
-      | DOM checks)|     |              |   | Accessibility)|
-      +------------+     +--------------+   +---------------+
-```
-
-- **Dashboard Server (Node.js):** Runs locally on port `7891` to serve the UI and act as the command center.
-- **Playwright:** Handles complex browser interactions, bypasses cookie banners, triggers lazy-loaded elements, and extracts DOM state.
-- **BackstopJS:** Executes visual comparisons against baseline reference images using the configurations generated by the dashboard.
-- **Lighthouse:** Audits pages for performance and SEO metrics.
-
----
-
-## Technology Stack
-
-- **[BackstopJS](https://github.com/garris/BackstopJS):** Visual regression testing engine.
-- **[Playwright](https://playwright.dev/):** Drives browser interactions, lazy-load triggers, and DOM state checks.
-- **[Lighthouse](https://github.com/GoogleChrome/lighthouse):** Core auditing engine.
-- **Node.js:** Local server and command-line orchestration.
-
----
-
-## Prerequisites
-
-- Node.js 18 or later
-- Google Chrome or Chromium (for local execution)
-
----
-
-## Installation
-
-1. Clone this repository (or download the source).
-2. Install dependencies:
-
-```bash
+```powershell
 npm install
+npx playwright install chromium
+npm run native:install      # optional: builds the Rust engine; skipped if Rust is missing
+npm run studio              # opens http://127.0.0.1:7891
 ```
 
-*(Note: A post-install script `scripts/patch-backstop-stealth.js` will automatically configure the environment for reliable execution).*
+`run.bat` does the same with a double-click.
 
----
+## Using it
 
-## Quick Start
+Everything is in the left menu of one dashboard.
 
-To launch the local dashboard and manage tests:
+| Menu | What it is for |
+|---|---|
+| **Overview** | Quality score, trend and the latest findings across all sites |
+| **New scan** | Pages (paste, discover by crawling, or import a sitemap), screens, checks, comparison mode, fine-tuning |
+| **Live** | Each page and screen as it is checked, with a stop button that keeps finished reports |
+| **Findings** | Every problem from every check in one list; filter, search, `j`/`k` to move. Visual changes open a full-length before/after slider with each changed region boxed; `n`/`p` steps through them |
+| **Accessibility** | WCAG issues grouped by rule, with the elements affected |
+| **Site map** | The pages and links of a run as a graph, coloured by health |
+| **Runs** | History; each run shows its score, engines, screenshots, reports and **Evidence** (seal status) |
+| **Browser journeys · API tests** | Scripted flows and HTTP checks |
+| **How it works · Settings** | How the score is calculated, engine status, CI commands |
 
-```bash
-npm run studio
-```
-Navigate to `http://127.0.0.1:7891` in your browser. From here, you can add pages, choose the checks to run, and trigger test suites. 
+### Comparison modes
 
-*(On Windows, you can alternatively launch the `run.bat` file).*
+* **Baseline** — the first run records how each page should look; later runs
+  are compared with it. Approve a change to make it the new baseline.
+* **Cross-environment** — compare two sites page by page (staging against
+  production, or one site against another) in a single run.
 
----
+Screenshot comparison is **Strict** by default (any real change fails). Choose
+**Tolerant** under *Fine-tuning* when the baseline was captured on another
+machine: font-rendering noise then passes, while content, layout and missing
+elements still fail.
 
-## Running Tests via CLI
+## In CI
 
-If you prefer to run tests from the command line instead of the dashboard, you can use the built-in npm scripts:
+Each command reads the run configuration (`runtime-config.json`, or the run
+folder named by `QL_RUNTIME_DIR`) and exits 1 when it finds problems.
 
-```bash
-npm run studio              # Open the local configuration dashboard
-node cli.js scan            # One browser visit per page × screen: collects evidence for
-                            #   links, images, browser errors, layout and health
-node cli.js links           # Validate the collected links, write link-report.html
-node cli.js images          # Verify the collected images, write image-report.html
-node cli.js console         # Write the browser-error report (+ Excel workbook)
-node cli.js layout          # Write the layout report
-node cli.js health          # Write the health / smoke report
-npm run audit               # Run Lighthouse (clears gates first), write audit-report.html
-npm run backstop:reference  # Create initial visual baselines for comparison
-npm run backstop:test       # Run visual tests and compare against baselines
-npm run backstop:approve    # Approve the latest visual test results as the new baselines
-```
-
-Each command reads `runtime-config.json` (written by the studio when a run starts) and exits 1 when it finds problems, so any of them can gate a CI job.
-
-### How the engines fit together
-
-- **Visual comparison** runs through the BackstopJS fork and only takes screenshots.
-- **The scan runner** (`engines/scan/page-scanner.js`) visits every page × screen once and feeds links, images, browser errors, layout and health. It never touches a visual baseline.
-- **Lighthouse** launches its own browser profile, clears gates in it, drops the HTTP cache, then measures.
-- All three prepare a page with the same pipeline (`engines/visual/runtime/prepare-page.js`), so a cookie banner or access gate is cleared identically everywhere.
-
----
-
-## Project Structure
-
-```text
-.
-├── engines/
-│   ├── link/             # Link validation and crawler logic
-│   └── visual/           # Playwright runtimes and handlers
-├── scripts/
-│   └── patch-backstop-stealth.js # Environment preparation scripts
-├── src/                  # Core device presets and network profiles
-├── studio/               # Local Dashboard UI and Node server
-│   ├── dashboard.html    # Frontend interface
-│   ├── server.js         # API and execution server
-│   ├── site-catalog.json # Domain configurations
-│   └── saved-configs/    # Auto-generated run configurations
-├── utils/                # Global utilities and loggers
-├── cli.js                # Command-line interface entry point
-└── package.json          # Dependencies and script definitions
+```powershell
+node cli.js scan       # visit every page and screen once
+node cli.js links      # broken links and environment leaks
+node cli.js images     # broken images
+node cli.js console    # browser errors
+node cli.js a11y       # WCAG accessibility
+node cli.js health     # pages up and sane
+node cli.js audit      # Lighthouse
+qlens verify backstop_data/projects/<site>/runs/<run>   # evidence untouched
 ```
 
----
+`.github/workflows/qualitylens.yml` builds the native engine on Windows, Linux
+and macOS and runs the test suite. Pushing a `v*` tag runs
+`.github/workflows/release.yml`, which drafts a release with the native engine
+for each platform and a `SHA256SUMS` file.
 
-## Configuration & Environment Variables
+## The native engine
 
-QualityLens relies on local JSON configurations generated by the studio dashboard. These configurations are saved to `studio/saved-configs/`. 
+`qlens` is optional and is used automatically when present.
 
-To support authentication gateways or dynamic environments, you can define environment variables in a `.env` file at the root of the project (this file is ignored by Git).
-
-Example `.env`:
-```env
-SHIELD_USER=YOUR_USERNAME_HERE
-SHIELD_PASS=YOUR_PASSWORD_HERE
+```powershell
+npm run native:install                 # build (if needed), copy to bin/, record a checksum
+npm run native:install -- --check      # verify the installed binary
+npm run native:install -- --from qlens.exe --sha256 <hash>   # install a release download
 ```
 
----
+| Command | Purpose |
+|---|---|
+| `qlens diff` / `diff-batch` | Screenshot comparison with changed regions and anti-aliasing detection |
+| `qlens links` | Link validation with per-host politeness and credential scoping |
+| `qlens crawl` | Page discovery (robots.txt, sitemaps, scope rules, private-network guard) |
+| `qlens seal` / `verify` | Run evidence |
 
-## Privacy and Repository Hygiene
+Set `QL_NATIVE=off` to use the JavaScript engines only, or `QL_NATIVE_BIN` to
+point at a specific binary. Benchmarks: `npm run bench:diff`,
+`npm run bench:links`, `npm run bench:aa`.
 
-QualityLens is designed for local execution and relies on user-configured test targets. 
-- Generated reports, screenshots, local run configurations, and environment variables are explicitly excluded from version control via `.gitignore`.
-- **Do not commit real credentials, client URLs, or sensitive `.env` files.** 
-- All data and logs generated remain on your local machine unless you choose to share them.
+## Evidence
 
----
+When a run finishes, `evidence.json` in its folder records the SHA-256 of
+every file, a root hash over them, and a chain value linking it to the
+previous run of the same site. The run page shows **Intact** or names each
+changed, missing or added file.
 
-## License
+* Without a key, an edit shows up unless someone re-seals that run *and*
+  every later one.
+* Set `QL_EVIDENCE_KEY` (kept outside the project, for example in your CI
+  secrets) and seals are also signed: without the key, a valid re-seal
+  cannot be made.
 
-This project is currently not licensed. All rights are reserved unless otherwise stated.
+## Configuration
+
+Copy `.env.example` to `.env`.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `STUDIO_PORT` | `7891` | Dashboard port (`0` picks a free one) |
+| `QUALITYLENS_MODE` | `local` | `hosted` enables the authenticated control-plane preview (target execution stays off) |
+| `QL_NATIVE` | `auto` | `on` requires the native engine, `off` disables it |
+| `QL_NATIVE_BIN` | — | Path to a `qlens` binary |
+| `QL_EVIDENCE_KEY` | — | Signs run evidence |
+| `QA_AUDIT_AUTH_MODE` | `scoped` | Lighthouse sends site credentials only to the site's own origin; `all-origins` opts out |
+| `QL_AI_ENDPOINT`, `QL_AI_MODEL` | Ollama | Optional local model that summarises findings; it never decides pass or fail |
+
+## Security and privacy
+
+* Site passwords are passed to the browser in memory and are never written to
+  disk, logs or reports.
+* Lighthouse and link checks send credentials only to the site being tested,
+  never to third-party hosts (tested).
+* Each run has its own configuration folder, so two runs cannot read each
+  other's settings.
+* Capture browsers keep same-origin protection on. Turning it off, or making
+  certificate errors fatal, is a per-run choice under *Fine-tuning*.
+* The dashboard listens on 127.0.0.1 and rejects cross-site requests.
+
+## Project layout
+
+```
+cli.js                 entry point (dashboard and CI commands)
+studio/                server (platform-server.js, server.js) and the dashboard (app/)
+engines/               scan runner, visual, link, image, console, layout, health, a11y, audit, report
+native/                Rust engine (qlens)
+desktop/               Windows desktop app (Tauri)
+forks/backstopjs/      vendored BackstopJS fork (MIT), see its QUALITYLENS.md
+platform/              backend for Browser journeys and API tests (/api/v3)
+tests/, bench/         test suite and benchmarks
+modernization/         audit, decisions, plan, validation and calibration records
+backstop_data/         your runs (not in git)
+```
+
+## Development
+
+```powershell
+npm test                    # unit and integration tests (Node, Chromium)
+npm run test:visual-engine  # BackstopJS fork tests
+npm run native:test         # Rust tests
+```
+
+How the system was audited, modernised and measured is recorded in
+[`modernization/`](modernization/README.md). The
+[Codebase Guide](QUALITYLENS_CODEBASE_GUIDE.md) is a beginner-friendly walk
+through JavaScript and the engines.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). Third-party components keep their own licences,
+listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

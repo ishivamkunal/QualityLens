@@ -15,6 +15,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { PROJECT_ROOT: PROJECT_ROOT_FOR_APPROVAL } = require('../../src/utils/project-paths');
 
 const readJson = (file) => {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; }
@@ -288,8 +289,20 @@ function buildFindings(runDir, serveBase) {
     }
   }
 
-  // Visual
+  // Visual. Baseline-mode runs keep the reference outside the run folder, so
+  // their changes can be approved as the new baseline.
   const visual = findVisualReport(runDir);
+  const backstopConfig = readJson(path.join(runDir, 'runtime-backstop.json'));
+  // The report holds content-addressed copies (<sha256>.png); the review
+  // manifest maps each hash back to the capture's file name.
+  const review = readJson(path.join(runDir, 'bitmaps_test', path.basename(runDir), 'qualitylens-review.json'));
+  const captureName = (pair) => {
+    const hash = pair.test ? path.basename(String(pair.test).replace(/\\/g, '/'), '.png') : '';
+    const entry = review && Array.isArray(review.images) && review.images.find((i) => i.testHash === hash || i.fileName === pair.fileName);
+    return entry && !entry.error ? entry.fileName : null;
+  };
+  const approvable = !!(backstopConfig && backstopConfig.paths && backstopConfig.paths.bitmaps_reference
+    && !path.resolve(PROJECT_ROOT_FOR_APPROVAL, backstopConfig.paths.bitmaps_reference).startsWith(path.resolve(runDir) + path.sep));
   for (const t of (visual && visual.tests) || []) {
     if (t.status !== 'fail') continue;
     const pair = t.pair || {};
@@ -309,6 +322,7 @@ function buildFindings(runDir, serveBase) {
       // Changed regions from the native engine, for "next change" review.
       regions: Array.isArray(pair.diff && pair.diff.regions) ? pair.diff.regions.slice(0, 50) : [],
       antialiasedPixels: pair.diff ? pair.diff.antialiasedPixels : undefined,
+      approveFile: approvable ? captureName(pair) : null,
       report: report('html_report/index.html'),
     });
   }
