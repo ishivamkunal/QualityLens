@@ -1,8 +1,13 @@
-// Findings explorer: every problem from every engine, filterable, with evidence.
+// Issues explorer: findings grouped into issues, with history (new, regressed,
+// still open, fixed), triage that follows an issue across runs, and the
+// evidence of each occurrence.
 
-import { api, esc, icon, safeUrl, ENGINES, ENGINE_ORDER, pathOnly, when, toast } from '../lib.js';
+import { api, esc, icon, safeUrl, ENGINES, ENGINE_ORDER, pathOnly, when, toast, ticketMarkdown, ticketUrl } from '../lib.js';
 
 const SEVERITIES = [['critical', 'Critical'], ['major', 'Major'], ['minor', 'Minor']];
+const STATUS = { new: ['info', 'New'], regressed: ['bad', 'Regressed'], ongoing: ['muted', 'Still open'] };
+const TRIAGE = { ignored: ['Ignored', 'muted'], accepted: ['Accepted risk', 'muted'], ticketed: ['Ticketed', 'info'], fixing: ['Being fixed', 'warn'] };
+const MODES = [['slider', 'Slider'], ['onion', 'Onion skin'], ['blink', 'Blink'], ['side', 'Side by side'], ['diff', 'Difference']];
 
 export async function render(root, params, { setCrumbs }) {
   if (!params.slug) {
@@ -12,158 +17,219 @@ export async function render(root, params, { setCrumbs }) {
   }
   root.innerHTML = '<div class="panel skeleton" style="height:420px"></div>';
   const [data, detail, runs] = await Promise.all([
-    api(`/api/runs/${params.slug}/${params.runId}/findings`),
+    api(`/api/runs/${params.slug}/${params.runId}/issues`),
     api(`/api/runs/${params.slug}/${params.runId}`),
     api('/api/runs').catch(() => []),
   ]);
   setCrumbs(['Findings', detail.siteName]);
-  const all = data.findings;
+  const byId = new Map(data.findings.map((f) => [f.id, f]));
+  const issues = data.issues;
+  const q = params.query;
   const filter = {
     severity: new Set(),
-    engine: new Set(params.query && params.query.get('engine') ? [params.query.get('engine')] : []),
-    device: '',
-    page: '',
-    text: '',
+    engine: new Set(q && q.get('engine') ? [q.get('engine')] : []),
+    status: new Set(q && q.get('status') ? [q.get('status')] : []),
+    device: '', page: '', text: '',
+    triaged: false,
   };
-  let selected = null;
-  // Screenshots approved as the new baseline during this visit.
+  let selected = null;     // issue
+  let occurrence = 0;      // index into selected.occurrences
+  let mode = localStorage.getItem('ql.compareMode') || 'slider';
+  let detailKeys = null;   // n / p within visual regions
+  let blinkTimer = null;
   const approved = [];
-  const approvableCount = all.filter((x) => x.approveFile).length;
-  // n / p step through the changed regions of the open visual finding.
-  let detailKeys = null;
-  const pages = [...new Set(all.map((f) => f.page).filter(Boolean))];
-  const devices = [...new Set(all.flatMap((f) => f.devices || []))];
+  const visualIssues = issues.filter((i) => i.engine === 'visual');
+  const approvableCount = data.findings.filter((x) => x.approveFile).length;
+  const pages = [...new Set(data.findings.map((f) => f.page).filter(Boolean))];
+  const devices = [...new Set(data.findings.flatMap((f) => f.devices || []))];
   const siteRuns = runs.filter((r) => r.slug === params.slug).slice(0, 12);
+  const engineCount = (k) => issues.filter((i) => i.engine === k).length;
+  const sevCount = (k) => issues.filter((i) => i.severity === k).length;
+  const c = data.counts;
+
+  const headline = c.issues
+    ? `<span class="grad-text">${c.active}</span> issue${c.active === 1 ? '' : 's'} to look at`
+    : 'Nothing to fix';
+  const since = data.previousRunId
+    ? `<div class="since">${[['new', c.new, 'new'], ['regressed', c.regressed, 'regressed'], ['fixed', c.fixed, 'fixed'], ['ongoing', c.ongoing, 'still open']].map(([k, n, l]) => `<button class="since-chip ${k}" data-status-jump="${k}" ${n ? '' : 'disabled'}><b>${n}</b> ${l}</button>`).join('')}<span class="muted">since the run of ${esc(runLabel(data.previousRunId))}</span></div>`
+    : '<div class="since"><span class="muted">First run of this site: every issue is new. The next run shows what changed.</span></div>';
 
   root.innerHTML = `
-    <div class="row wrap" style="justify-content:space-between;margin-bottom:20px">
+    <div class="row wrap" style="justify-content:space-between;margin-bottom:14px">
       <div><p class="eyebrow">Findings · ${esc(when(detail.finishedAt))}</p>
-        <h1 class="title" style="font-size:34px">${data.counts.total ? `<span class="grad-text">${data.counts.total}</span> thing${data.counts.total === 1 ? '' : 's'} to look at` : 'Nothing to fix'}</h1>
-        <p class="lede">${esc(detail.siteName)} · ${data.counts.critical} critical · ${data.counts.major} major · ${data.counts.minor} minor</p></div>
+        <h1 class="title" style="font-size:34px">${headline}</h1>
+        <p class="lede">${esc(detail.siteName)} · ${c.findings} finding${c.findings === 1 ? '' : 's'} grouped into ${c.issues} issue${c.issues === 1 ? '' : 's'}${c.triaged ? ` · ${c.triaged} triaged` : ''}</p></div>
       <div class="row wrap">
         ${siteRuns.length > 1 ? `<select class="input" id="run-select" aria-label="Choose a run" style="width:220px">${siteRuns.map((r) => `<option value="${esc(r.runId)}" ${r.runId === params.runId ? 'selected' : ''}>${esc(when(r.finishedAt))} · ${r.score ?? '—'}</option>`).join('')}</select>` : ''}
+        ${visualIssues.length ? `<a class="btn" href="#/changes/${esc(params.slug)}/${esc(params.runId)}">${icon('layers')}Contact sheet</a>` : ''}
         <a class="btn" href="#/map/${esc(params.slug)}/${esc(params.runId)}">${icon('graph')}Site map</a>
         <a class="btn ghost" href="#/run/${esc(params.slug)}/${esc(params.runId)}">Run details</a>
       </div>
     </div>
+    ${since}
     <div class="findings-layout">
       <aside class="panel filters" aria-label="Filters">
-        <div class="filter-group"><h4>Severity</h4>${SEVERITIES.map(([k, l]) => `<button class="filter-option" data-sev="${k}" aria-pressed="false"><span class="sev-dot ${k}"></span>${l}<span class="c">${data.counts[k]}</span></button>`).join('')}</div>
-        <div class="filter-group"><h4>Engine</h4>${ENGINE_ORDER.filter((k) => data.counts.byEngine[k]).map((k) => `<button class="filter-option" data-engine="${k}" aria-pressed="${filter.engine.has(k)}"><span style="color:${ENGINES[k].color};display:inline-flex">${icon(ENGINES[k].icon)}</span>${esc(ENGINES[k].name)}<span class="c">${data.counts.byEngine[k]}</span></button>`).join('') || '<p class="muted" style="margin:0;font-size:12.5px">No engine reported a problem.</p>'}</div>
+        ${data.previousRunId ? `<div class="filter-group"><h4>Since last run</h4>${[['regressed', 'Regressed'], ['new', 'New'], ['ongoing', 'Still open']].map(([k, l]) => `<button class="filter-option" data-status="${k}" aria-pressed="${filter.status.has(k)}"><span class="status-dot ${k}"></span>${l}<span class="c">${c[k]}</span></button>`).join('')}</div>` : ''}
+        <div class="filter-group"><h4>Severity</h4>${SEVERITIES.map(([k, l]) => `<button class="filter-option" data-sev="${k}" aria-pressed="false"><span class="sev-dot ${k}"></span>${l}<span class="c">${sevCount(k)}</span></button>`).join('')}</div>
+        <div class="filter-group"><h4>Engine</h4>${ENGINE_ORDER.filter((k) => engineCount(k)).map((k) => `<button class="filter-option" data-engine="${k}" aria-pressed="${filter.engine.has(k)}"><span style="color:${ENGINES[k].color};display:inline-flex">${icon(ENGINES[k].icon)}</span>${esc(ENGINES[k].name)}<span class="c">${engineCount(k)}</span></button>`).join('') || '<p class="muted" style="margin:0;font-size:12.5px">No engine reported a problem.</p>'}</div>
         ${devices.length > 1 ? `<div class="filter-group"><h4>Screen</h4><select class="input" id="f-device"><option value="">All screens</option>${devices.map((d) => `<option>${esc(d)}</option>`).join('')}</select></div>` : ''}
         ${pages.length > 1 ? `<div class="filter-group"><h4>Page</h4><select class="input" id="f-page"><option value="">All pages</option>${pages.map((p) => `<option value="${esc(p)}">${esc(pathOnly(p))}</option>`).join('')}</select></div>` : ''}
+        <label class="row" style="gap:8px;font-size:13px"><span class="switch"><input type="checkbox" id="f-triaged"><i></i></span>Show ignored and accepted</label>
         <button class="btn sm ghost" id="f-clear">Clear filters</button>
+        <p class="muted keys-hint">j/k move · [ ] page · i ignore · a accept · t ticket · u undo · m compare mode</p>
       </aside>
       <section class="stack" style="gap:12px;min-width:0">
-        <div class="searchbox">${icon('search')}<input class="input" id="f-text" type="search" placeholder="Search findings — try “404”, a selector or an address" aria-label="Search findings"></div>
+        <div class="searchbox">${icon('search')}<input class="input" id="f-text" type="search" placeholder="Search issues — try “404”, a selector or an address" aria-label="Search issues"></div>
         <p class="muted" id="f-count" style="margin:0;font-size:12.5px" aria-live="polite"></p>
-        <div class="finding-list" id="list" role="listbox" aria-label="Findings"></div>
+        <div class="finding-list" id="list" role="listbox" aria-label="Issues"></div>
+        ${data.fixed.length ? `<details class="panel pad fixed-list"><summary><strong style="color:var(--good)">${icon('check')} ${data.fixed.length} fixed since the last run</strong></summary>
+          <ul>${data.fixed.map((i) => `<li><span class="badge good">Fixed</span> <span style="color:${ENGINES[i.engine] ? ENGINES[i.engine].color : 'inherit'}">${esc(ENGINES[i.engine] ? ENGINES[i.engine].name : i.engine)}</span> · ${esc(i.title)} <span class="muted">· was on ${i.pages} page${i.pages === 1 ? '' : 's'}</span></li>`).join('')}</ul></details>` : ''}
+        ${data.pagesDiff && (data.pagesDiff.added.length || data.pagesDiff.removed.length) ? `<details class="panel pad fixed-list"><summary><strong>${icon('sitemap')} Site structure changed: ${data.pagesDiff.added.length} new page${data.pagesDiff.added.length === 1 ? '' : 's'}, ${data.pagesDiff.removed.length} gone</strong></summary>
+          <ul>${data.pagesDiff.added.slice(0, 40).map((u) => `<li><span class="badge info">New</span> ${esc(pathOnly(u))}</li>`).join('')}${data.pagesDiff.removed.slice(0, 40).map((u) => `<li><span class="badge warn">Gone</span> ${esc(pathOnly(u))}</li>`).join('')}</ul></details>` : ''}
       </section>
       <aside class="panel detail" id="detail" aria-live="polite"></aside>
     </div>`;
 
   const $ = (s) => root.querySelector(s);
-  const matches = (f) => (!filter.severity.size || filter.severity.has(f.severity))
-    && (!filter.engine.size || filter.engine.has(f.engine))
-    && (!filter.device || (f.devices || []).includes(filter.device))
-    && (!filter.page || f.page === filter.page)
-    && (!filter.text || `${f.title} ${f.detail} ${f.where || ''} ${f.page} ${f.target || ''}`.toLowerCase().includes(filter.text));
+  const occurrencesOf = (issue) => issue.occurrences.map((id) => byId.get(id)).filter(Boolean);
+  const isHidden = (i) => i.triage && (i.triage.state === 'ignored' || i.triage.state === 'accepted');
+  const matches = (i) => {
+    if (!filter.triaged && isHidden(i)) return false;
+    if (filter.severity.size && !filter.severity.has(i.severity)) return false;
+    if (filter.engine.size && !filter.engine.has(i.engine)) return false;
+    if (filter.status.size && !filter.status.has(i.status)) return false;
+    const occ = occurrencesOf(i);
+    if (filter.device && !occ.some((f) => (f.devices || []).includes(filter.device))) return false;
+    if (filter.page && !occ.some((f) => f.page === filter.page)) return false;
+    if (filter.text && !occ.some((f) => `${f.title} ${f.detail} ${f.where || ''} ${f.page} ${f.target || ''}`.toLowerCase().includes(filter.text))) return false;
+    return true;
+  };
 
+  const issueCard = (i) => {
+    const first = byId.get(i.occurrences[0]) || {};
+    const st = STATUS[i.status];
+    const tr = i.triage && TRIAGE[i.triage.state];
+    return `<button class="finding ${isHidden(i) ? 'is-muted' : ''}" role="option" data-fp="${esc(i.fingerprint)}" aria-current="${!!selected && selected.fingerprint === i.fingerprint}">
+        <span class="bar ${i.severity}"></span>
+        ${first.screenshot ? `<img class="shot" loading="lazy" src="${esc(safeUrl(first.screenshot))}" alt="">` : `<span class="shot" style="display:grid;place-items:center;color:${ENGINES[i.engine].color}">${icon(ENGINES[i.engine].icon, 'style="width:20px;height:20px"')}</span>`}
+        <span style="min-width:0">
+          <span class="t">${esc(i.title)}</span>
+          <span class="d" style="display:block">${esc(first.detail || i.detail || '')}</span>
+          <span class="meta"><span style="color:${ENGINES[i.engine].color}">${esc(ENGINES[i.engine].name)}</span>·<span>${i.pages.length > 1 ? `<b>${i.pages.length} pages</b>` : esc(pathOnly(i.pages[0] || first.page))}</span>${i.devices.length ? `·<span>${esc(i.devices.join(', '))}</span>` : ''}
+            ${data.previousRunId && st ? `<span class="badge ${st[0]} xs">${st[1]}</span>` : ''}${tr ? `<span class="badge ${tr[1]} xs">${tr[0]}</span>` : ''}</span>
+        </span>
+      </button>`;
+  };
+
+  const shownIssues = () => issues.filter(matches);
   const paintList = () => {
-    const shown = all.filter(matches);
-    $('#f-count').textContent = shown.length === all.length ? `${all.length} finding${all.length === 1 ? '' : 's'}` : `${shown.length} of ${all.length} findings`;
+    const shown = shownIssues();
+    const hidden = issues.filter(isHidden).length;
+    $('#f-count').textContent = `${shown.length} of ${issues.length} issue${issues.length === 1 ? '' : 's'}${!filter.triaged && hidden ? ` · ${hidden} ignored or accepted hidden` : ''}`;
     if (!shown.length) {
-      $('#list').innerHTML = `<div class="panel empty"><div class="orb" style="width:48px;height:48px"></div><h3>${all.length ? 'No findings match' : 'All clear'}</h3><p>${all.length ? 'Loosen the filters to see more.' : 'None of the checks in this run found a problem.'}</p></div>`;
+      $('#list').innerHTML = `<div class="panel empty"><div class="orb" style="width:48px;height:48px"></div><h3>${issues.length ? 'No issues match' : 'All clear'}</h3><p>${issues.length ? 'Loosen the filters to see more.' : 'None of the checks in this run found a problem.'}</p></div>`;
       paintDetail(null);
       return;
     }
-    $('#list').innerHTML = shown.slice(0, 600).map((f) => `
-      <button class="finding" role="option" data-id="${esc(f.id)}" aria-current="${selected && selected.id === f.id}">
-        <span class="bar ${f.severity}"></span>
-        ${f.screenshot ? `<img class="shot" loading="lazy" src="${esc(safeUrl(f.screenshot))}" alt="">` : `<span class="shot" style="display:grid;place-items:center;color:${ENGINES[f.engine].color}">${icon(ENGINES[f.engine].icon, 'style="width:20px;height:20px"')}</span>`}
-        <span style="min-width:0">
-          <span class="t">${esc(f.title)}</span>
-          <span class="d" style="display:block">${esc(f.detail)}</span>
-          <span class="meta"><span style="color:${ENGINES[f.engine].color}">${esc(ENGINES[f.engine].name)}</span>·<span>${esc(pathOnly(f.page))}</span>${(f.devices || []).length ? `·<span>${esc(f.devices.join(', '))}</span>` : ''}</span>
-        </span>
-      </button>`).join('') + (shown.length > 600 ? `<p class="muted">Showing the first 600 — narrow the filters to see the rest.</p>` : '');
+    $('#list').innerHTML = shown.slice(0, 400).map(issueCard).join('') + (shown.length > 400 ? '<p class="muted">Showing the first 400 — narrow the filters to see the rest.</p>' : '');
     if (!selected || !shown.includes(selected)) select(shown[0], false);
+    else markSelected();
   };
 
-  const paintDetail = (f) => {
-    const host = $('#detail');
-    if (!f) { host.innerHTML = '<div class="body empty">Select a finding to see its evidence.</div>'; return; }
-    const visual = f.engine === 'visual' && f.referenceImage && f.screenshot;
-    const regions = visual ? (f.regions || []) : [];
-    const media = visual
-      ? `<div class="compare-scroll" id="compare-scroll"><div class="compare full" id="compare">
-          <img class="before" src="${esc(safeUrl(f.referenceImage))}" alt="Baseline">
-          <img class="after" src="${esc(safeUrl(f.screenshot))}" alt="Current">
-          <div class="handle"></div>
-          <input type="range" min="0" max="100" value="50" aria-label="Slide between baseline and current screenshot">
-          <div class="region-layer" aria-hidden="true">${regions.map((r, i) => `<div class="region" data-region="${i}"><span>${i + 1}</span></div>`).join('')}</div>
+  const markSelected = () => root.querySelectorAll('.finding').forEach((el) => el.setAttribute('aria-current', String(!!selected && el.dataset.fp === selected.fingerprint)));
+
+  // ── Detail ──────────────────────────────────────────────────────────────
+  const visualMedia = (f) => {
+    const regions = f.regions || [];
+    const ref = esc(safeUrl(f.referenceImage));
+    const cur = esc(safeUrl(f.screenshot));
+    const diff = f.diffImage ? esc(safeUrl(f.diffImage)) : '';
+    const bar = `<div class="mode-bar" role="tablist" aria-label="Comparison mode">${MODES.filter(([k]) => k !== 'diff' || diff).map(([k, l]) => `<button role="tab" class="mode ${mode === k ? 'on' : ''}" data-mode="${k}" aria-selected="${mode === k}">${l}</button>`).join('')}
+      <span class="grow"></span><button class="btn sm ghost" id="mask-toggle" title="Drag on the screenshot to stop comparing an area">${icon('eye')}Mask an area</button></div>`;
+    let stage;
+    if (mode === 'side') {
+      stage = `<div class="compare-scroll side" id="compare-scroll"><div class="side-grid"><figure><figcaption>Baseline</figcaption><img src="${ref}" alt="Baseline"></figure><figure><figcaption>Current</figcaption><div class="compare full" id="compare"><img class="before" src="${cur}" alt="Current"><div class="region-layer" aria-hidden="true">${regionBoxes(regions)}</div></div></figure></div></div>`;
+    } else if (mode === 'diff') {
+      stage = `<div class="compare-scroll" id="compare-scroll"><div class="compare full" id="compare"><img class="before" src="${diff}" alt="Difference heatmap"><div class="region-layer" aria-hidden="true">${regionBoxes(regions)}</div></div></div>`;
+    } else {
+      stage = `<div class="compare-scroll" id="compare-scroll"><div class="compare full mode-${mode}" id="compare">
+          <img class="before" src="${ref}" alt="Baseline">
+          <img class="after" src="${cur}" alt="Current">
+          ${mode === 'slider' ? '<div class="handle"></div><input type="range" min="0" max="100" value="50" aria-label="Slide between baseline and current screenshot">' : ''}
+          ${mode === 'onion' ? '' : ''}
+          <div class="region-layer" aria-hidden="true">${regionBoxes(regions)}</div>
+          <div class="mask-layer" hidden></div>
         </div></div>
-        ${regions.length ? `<div class="region-bar"><span class="muted" id="region-label" aria-live="polite">${regions.length} changed region${regions.length === 1 ? '' : 's'} · press n for the next one</span>
-          <button class="btn sm" id="region-prev" aria-label="Previous change">‹ Prev</button><button class="btn sm primary" id="region-next" aria-label="Next change">Next change ›</button></div>` : ''}`
-      : f.screenshot ? `<div class="shot-lg"><img src="${esc(safeUrl(f.screenshot))}" alt="Screenshot of ${esc(pathOnly(f.page))}"></div>` : '';
+        ${mode === 'onion' ? '<div class="region-bar"><span class="muted">Current over baseline</span><input type="range" id="onion" min="0" max="100" value="50" aria-label="Opacity of the current screenshot" style="flex:1"></div>' : ''}
+        ${mode === 'blink' ? '<div class="region-bar"><span class="muted" id="blink-label">Baseline</span><span class="muted">Flipping twice a second — differences jump out.</span></div>' : ''}`;
+    }
+    const nav = regions.length ? `<div class="region-bar"><span class="muted" id="region-label" aria-live="polite">${regions.length} changed region${regions.length === 1 ? '' : 's'} · press n for the next one</span>
+      <button class="btn sm" id="region-prev" aria-label="Previous change">‹ Prev</button><button class="btn sm primary" id="region-next" aria-label="Next change">Next change ›</button></div>` : '';
+    return bar + stage + nav;
+  };
+  const regionBoxes = (regions) => regions.map((r, i) => `<div class="region" data-region="${i}"><span>${i + 1}</span></div>`).join('');
+
+  const paintDetail = (issue) => {
+    clearInterval(blinkTimer);
+    const host = $('#detail');
+    detailKeys = null;
+    if (!issue) { host.innerHTML = '<div class="body empty">Select an issue to see its evidence.</div>'; return; }
+    const occ = occurrencesOf(issue);
+    occurrence = Math.min(occurrence, occ.length - 1);
+    const f = occ[occurrence] || occ[0];
+    const visual = f.engine === 'visual' && f.referenceImage && f.screenshot;
+    const media = visual ? visualMedia(f) : f.screenshot ? `<div class="shot-lg"><img src="${esc(safeUrl(f.screenshot))}" alt="Screenshot of ${esc(pathOnly(f.page))}"></div>` : '';
     const target = safeUrl(f.target);
     const page = safeUrl(f.page);
+    const st = STATUS[issue.status];
+    const tr = issue.triage;
+    const group = f.changeGroup ? data.findings.filter((x) => x.changeGroup === f.changeGroup && x.approveFile) : [];
     host.innerHTML = `${media}
       <div class="body">
-        <div class="row wrap"><span class="badge ${f.severity === 'critical' ? 'bad' : f.severity === 'major' ? 'warn' : 'info'}"><span class="pip"></span>${esc(f.severity)}</span><span class="badge muted" style="color:${ENGINES[f.engine].color}">${esc(ENGINES[f.engine].name)}</span></div>
-        <h3>${esc(f.title)}</h3>
+        <div class="row wrap"><span class="badge ${issue.severity === 'critical' ? 'bad' : issue.severity === 'major' ? 'warn' : 'info'}"><span class="pip"></span>${esc(issue.severity)}</span><span class="badge muted" style="color:${ENGINES[f.engine].color}">${esc(ENGINES[f.engine].name)}</span>
+          ${data.previousRunId && st ? `<span class="badge ${st[0]}">${st[1]}</span>` : ''}
+          <span class="muted" style="font-size:12px">${issue.seenInRuns > 1 ? `Seen in ${issue.seenInRuns} runs since ${esc(runLabel(issue.firstSeen))}` : 'First seen in this run'}</span></div>
+        <h3>${esc(issue.title)}</h3>
         <p style="margin:0;color:var(--muted);word-break:break-word">${esc(f.detail)}</p>
+        ${(f.causes || []).length ? `<div class="causes"><h4>${icon('spark')}What changed</h4><ul>${f.causes.map((x) => `<li><span class="mono">${esc(x.selector)}</span> ${esc(x.summary)}</li>`).join('')}</ul></div>` : ''}
+        ${f.fix ? `<div class="fix-hint"><h4>${icon('spark')}Suggested fix</h4><p>${esc(f.fix.summary)}</p>${f.fix.swatches ? `<div class="row">${f.fix.swatches.map((s) => `<span class="swatch" style="background:${esc(s.bg)};color:${esc(s.fg)}">${esc(s.label)}</span>`).join('')}</div>` : ''}</div>` : ''}
+        ${occ.length > 1 ? `<div class="occ"><h4>${occ.length} occurrences <span class="muted">· [ and ] step through</span></h4><div class="occ-list">${occ.map((o, i) => `<button class="occ-chip" data-occ="${i}" aria-pressed="${i === occurrence}">${esc(pathOnly(o.page))}${(o.devices || []).length ? ` <span class="muted">${esc(o.devices.join(', '))}</span>` : ''}</button>`).join('')}</div></div>` : ''}
         <dl>
-          <dt>Page</dt><dd>${page ? `<a href="${esc(page)}" target="_blank" rel="noopener">${esc(f.page)}</a>` : esc(f.page || '—')}</dd>
+          <dt>Page</dt><dd>${page ? `<a href="${esc(page)}" target="_blank" rel="noopener">${esc(f.page)}</a> · <a href="#/page/${esc(params.slug)}/${esc(params.runId)}?url=${encodeURIComponent(f.page)}">Page replay</a>` : esc(f.page || '—')}</dd>
           ${(f.devices || []).length ? `<dt>Screens</dt><dd>${esc(f.devices.join(', '))}</dd>` : ''}
           ${f.where ? `<dt>Where</dt><dd class="mono">${esc(f.where)}</dd>` : ''}
           ${target ? `<dt>Target</dt><dd><a href="${esc(target)}" target="_blank" rel="noopener">${esc(f.target)}</a></dd>` : ''}
+          ${f.helpUrl ? `<dt>Rule</dt><dd><a href="${esc(safeUrl(f.helpUrl))}" target="_blank" rel="noopener">${esc(f.ruleId || 'Guidance')} ${icon('external')}</a>${f.wcag ? ` <span class="muted">${esc([].concat(f.wcag).join(', '))}</span>` : ''}</dd>` : ''}
         </dl>
-        ${visual && f.diffImage ? `<a class="btn sm" href="${esc(safeUrl(f.diffImage))}" target="_blank" rel="noopener">Open difference image ${icon('external')}</a>` : ''}
-        ${f.approveFile ? `<div class="approve-box"><div><strong>Intended change?</strong><br><span class="muted">Make this screenshot the new baseline. The current baseline is kept as a version you can restore.</span></div>
-          <div class="row wrap"><button class="btn sm primary" id="approve-one">${icon('check')}Approve as new baseline</button>${approvableCount > 1 ? `<button class="btn sm" id="approve-all">Approve all ${approvableCount} visual changes</button>` : ''}</div></div>` : ''}
+        ${f.approveFile ? `<div class="approve-box"><div><strong>Intended change?</strong><br><span class="muted">${group.length > 1 ? `The same change appears on ${group.length} screenshots.` : 'Make this screenshot the new baseline.'} The current baseline is kept as a version you can restore.</span></div>
+          <div class="row wrap"><button class="btn sm primary" id="approve-one">${icon('check')}Approve as new baseline</button>${group.length > 1 ? `<button class="btn sm" id="approve-group">Approve this change on all ${group.length}</button>` : ''}${approvableCount > 1 ? `<button class="btn sm ghost" id="approve-all">Approve all ${approvableCount}</button>` : ''}</div></div>` : ''}
+        <div class="triage-box">
+          <div class="row wrap" style="gap:6px">
+            ${tr ? `<span class="badge ${TRIAGE[tr.state][1]}">${TRIAGE[tr.state][0]}</span>${tr.link ? `<a href="${esc(safeUrl(tr.link))}" target="_blank" rel="noopener" class="mono" style="font-size:12px">${esc(tr.link)}</a>` : ''}${tr.note ? `<span class="muted" style="font-size:12px">“${esc(tr.note)}”</span>` : ''}<button class="btn sm ghost" data-triage="">Undo</button>`
+              : `<button class="btn sm" data-triage="ignored" title="i">Ignore</button><button class="btn sm" data-triage="accepted" title="a">Accept risk</button><button class="btn sm" data-triage="fixing">Being fixed</button><button class="btn sm" data-triage="ticketed" title="t">Ticket…</button>`}
+          </div>
+          <div class="ticket-row" hidden><input class="input" id="ticket-link" placeholder="Ticket link (https://…)"><input class="input" id="ticket-note" placeholder="Note (optional)"><button class="btn sm primary" id="ticket-save">Save</button></div>
+        </div>
         <div class="row wrap">
+          <button class="btn sm" id="copy-ticket">${icon('save')}Copy as ticket</button>
+          ${ticketUrl(issue, f) ? `<a class="btn sm" href="${esc(ticketUrl(issue, f))}" target="_blank" rel="noopener">Open GitHub issue ${icon('external')}</a>` : ''}
           ${f.report ? `<a class="btn sm" href="${esc(safeUrl(f.report))}" target="_blank" rel="noopener">Full ${esc(ENGINES[f.engine].name)} report ${icon('external')}</a>` : ''}
-          ${f.where ? `<button class="btn sm ghost" id="copy-where">Copy location</button>` : ''}
+          ${f.where ? '<button class="btn sm ghost" id="copy-where">Copy location</button>' : ''}
         </div>
       </div>`;
-    detailKeys = null;
-    const compare = host.querySelector('#compare');
-    if (compare) {
-      compare.querySelector('input').addEventListener('input', (e) => compare.style.setProperty('--pos', `${e.target.value}%`));
-      const list = f.regions || [];
-      // Place region boxes once the screenshot's real size is known.
-      const img = compare.querySelector('img.after');
-      const place = () => {
-        const w = img.naturalWidth || 1;
-        const h = img.naturalHeight || 1;
-        list.forEach((r, i) => {
-          const box = compare.querySelector(`[data-region="${i}"]`);
-          if (!box) return;
-          Object.assign(box.style, {
-            left: `${(r.x / w) * 100}%`, top: `${(r.y / h) * 100}%`,
-            width: `${Math.max(0.6, (r.width / w) * 100)}%`, height: `${Math.max(0.4, (r.height / h) * 100)}%`,
-          });
-          box.title = `${r.changedPixels} changed pixels${r.antialiasedPixels ? `, ${r.antialiasedPixels} anti-aliased` : ''}${typeof r.worstSsim === 'number' ? ` · lowest local SSIM ${r.worstSsim.toFixed(3)}` : ''}`;
-        });
-      };
-      if (img.complete && img.naturalWidth) place(); else img.addEventListener('load', place, { once: true });
-      let current = -1;
-      const go = (step) => {
-        if (!list.length) return;
-        current = (current + step + list.length) % list.length;
-        compare.querySelectorAll('.region').forEach((b, i) => b.classList.toggle('active', i === current));
-        const box = compare.querySelector(`[data-region="${current}"]`);
-        const scroller = host.querySelector('#compare-scroll');
-        if (box && scroller) scroller.scrollTo({ top: Math.max(0, box.offsetTop - scroller.clientHeight / 3), behavior: 'smooth' });
-        const r = list[current];
-        host.querySelector('#region-label').textContent = `Change ${current + 1} of ${list.length} · ${Number(r.changedPixels || 0).toLocaleString()} px${r.antialiasedPixels ? ` (${r.antialiasedPixels} anti-aliased)` : ''}`;
-      };
-      host.querySelector('#region-next')?.addEventListener('click', () => go(1));
-      host.querySelector('#region-prev')?.addEventListener('click', () => go(-1));
-      if (list.length) detailKeys = (e) => go(e.key === 'p' ? -1 : 1);
-    }
+
+    wireVisual(host, f);
+    host.querySelectorAll('[data-occ]').forEach((b) => b.addEventListener('click', () => { occurrence = Number(b.dataset.occ); paintDetail(issue); }));
     host.querySelector('#copy-where')?.addEventListener('click', () => navigator.clipboard?.writeText(f.where));
+    host.querySelector('#copy-ticket').addEventListener('click', async () => {
+      await navigator.clipboard?.writeText(ticketMarkdown(issue, f, { site: detail.siteName, runId: params.runId, chain: detail.evidenceChain }));
+      toast('Ticket text copied: paste it into GitHub, Jira or Linear.', 'good');
+    });
+    host.querySelectorAll('[data-triage]').forEach((b) => b.addEventListener('click', () => {
+      if (b.dataset.triage === 'ticketed') { host.querySelector('.ticket-row').hidden = false; host.querySelector('#ticket-link').focus(); return; }
+      triage(issue, b.dataset.triage || null);
+    }));
+    host.querySelector('#ticket-save')?.addEventListener('click', () => triage(issue, 'ticketed', host.querySelector('#ticket-link').value.trim(), host.querySelector('#ticket-note').value.trim()));
     const doneHtml = `<div><strong style="color:var(--good)">${icon('check')} Approved as the new baseline</strong><br><span class="muted">The next run compares against it.</span></div>`;
     const approve = async (files) => {
       const buttons = host.querySelectorAll('.approve-box button');
@@ -180,52 +246,172 @@ export async function render(root, params, { setCrumbs }) {
     };
     if (f.approveFile && approved.includes(f.approveFile)) host.querySelector('.approve-box').innerHTML = doneHtml;
     host.querySelector('#approve-one')?.addEventListener('click', () => approve([f.approveFile]));
-    host.querySelector('#approve-all')?.addEventListener('click', () => approve(all.filter((x) => x.approveFile).map((x) => x.approveFile)));
+    host.querySelector('#approve-group')?.addEventListener('click', () => approve(group.map((x) => x.approveFile)));
+    host.querySelector('#approve-all')?.addEventListener('click', () => approve(data.findings.filter((x) => x.approveFile).map((x) => x.approveFile)));
   };
 
-  const select = (f, focus = true) => {
-    selected = f || null;
-    root.querySelectorAll('.finding').forEach((el) => el.setAttribute('aria-current', String(!!f && el.dataset.id === f.id)));
+  const wireVisual = (host, f) => {
+    host.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
+    const compare = host.querySelector('#compare');
+    if (!compare) return;
+    compare.querySelector('input[type=range]')?.addEventListener('input', (e) => compare.style.setProperty('--pos', `${e.target.value}%`));
+    host.querySelector('#onion')?.addEventListener('input', (e) => compare.style.setProperty('--onion', String(e.target.value / 100)));
+    if (mode === 'blink') {
+      let showCurrent = false;
+      blinkTimer = setInterval(() => {
+        showCurrent = !showCurrent;
+        compare.classList.toggle('show-current', showCurrent);
+        const label = host.querySelector('#blink-label');
+        if (label) label.textContent = showCurrent ? 'Current' : 'Baseline';
+      }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 1500 : 500);
+    }
+    const list = f.regions || [];
+    const img = compare.querySelector('img.before');
+    const place = () => {
+      const w = img.naturalWidth || 1;
+      const h = img.naturalHeight || 1;
+      list.forEach((r, i) => {
+        const box = compare.querySelector(`[data-region="${i}"]`);
+        if (!box) return;
+        Object.assign(box.style, { left: `${(r.x / w) * 100}%`, top: `${(r.y / h) * 100}%`, width: `${Math.max(0.6, (r.width / w) * 100)}%`, height: `${Math.max(0.4, (r.height / h) * 100)}%` });
+        const cause = (f.causes || []).find((x) => x.region === i);
+        box.title = `${cause ? `${cause.selector}: ${cause.summary} · ` : ''}${r.changedPixels} changed pixels${r.antialiasedPixels ? `, ${r.antialiasedPixels} anti-aliased` : ''}`;
+      });
+    };
+    if (img.complete && img.naturalWidth) place(); else img.addEventListener('load', place, { once: true });
+    let current = -1;
+    const go = (step) => {
+      if (!list.length) return;
+      current = (current + step + list.length) % list.length;
+      compare.querySelectorAll('.region').forEach((b, i) => b.classList.toggle('active', i === current));
+      const box = compare.querySelector(`[data-region="${current}"]`);
+      const scroller = host.querySelector('#compare-scroll');
+      if (box && scroller) scroller.scrollTo({ top: Math.max(0, box.offsetTop - scroller.clientHeight / 3), behavior: 'smooth' });
+      const r = list[current];
+      const cause = (f.causes || []).find((x) => x.region === current);
+      host.querySelector('#region-label').textContent = `Change ${current + 1} of ${list.length} · ${cause ? `${cause.selector}: ${cause.summary}` : `${Number(r.changedPixels || 0).toLocaleString()} px`}`;
+    };
+    host.querySelector('#region-next')?.addEventListener('click', () => go(1));
+    host.querySelector('#region-prev')?.addEventListener('click', () => go(-1));
+    if (list.length) detailKeys = (e) => go(e.key === 'p' ? -1 : 1);
+
+    // Drag to mask an area: the server maps the rectangle to the element under it.
+    const maskBtn = host.querySelector('#mask-toggle');
+    const layer = compare.querySelector('.mask-layer');
+    if (!maskBtn || !layer) { if (maskBtn) maskBtn.hidden = true; return; }
+    maskBtn.addEventListener('click', () => {
+      layer.hidden = !layer.hidden;
+      maskBtn.classList.toggle('primary', !layer.hidden);
+      if (!layer.hidden) toast('Drag over the area to stop comparing (a carousel, a date, an ad).');
+    });
+    let start = null;
+    let box = null;
+    const point = (e) => { const r = layer.getBoundingClientRect(); return { x: Math.max(0, Math.min(r.width, e.clientX - r.left)), y: Math.max(0, Math.min(r.height, e.clientY - r.top)), w: r.width, h: r.height }; };
+    layer.addEventListener('pointerdown', (e) => { start = point(e); box = document.createElement('div'); box.className = 'mask-box'; layer.append(box); layer.setPointerCapture(e.pointerId); });
+    layer.addEventListener('pointermove', (e) => {
+      if (!start) return;
+      const p = point(e);
+      Object.assign(box.style, { left: `${Math.min(p.x, start.x)}px`, top: `${Math.min(p.y, start.y)}px`, width: `${Math.abs(p.x - start.x)}px`, height: `${Math.abs(p.y - start.y)}px` });
+    });
+    layer.addEventListener('pointerup', async (e) => {
+      if (!start) return;
+      const p = point(e);
+      const scale = (img.naturalWidth || p.w) / p.w;
+      const rect = { x: Math.round(Math.min(p.x, start.x) * scale), y: Math.round(Math.min(p.y, start.y) * scale), width: Math.round(Math.abs(p.x - start.x) * scale), height: Math.round(Math.abs(p.y - start.y) * scale) };
+      start = null;
+      if (rect.width < 6 || rect.height < 6) { box.remove(); return; }
+      try {
+        const r = await api(`/api/sites/${params.slug}/masks`, { method: 'POST', body: { runId: params.runId, pageLabel: f.pageLabel, viewport: (f.devices || [])[0], rect } });
+        box.classList.add('saved');
+        box.textContent = r.selector || 'masked';
+        toast(`Masked ${r.selector ? `“${r.selector}”` : 'that area'} on this page from the next run on.`, 'good');
+      } catch (err) {
+        box.remove();
+        toast(err.message, 'bad');
+      }
+    });
+  };
+
+  const setMode = (m) => {
+    mode = m;
+    try { localStorage.setItem('ql.compareMode', m); } catch (_) { /* optional */ }
     paintDetail(selected);
-    if (f && focus) root.querySelector(`.finding[data-id="${CSS.escape(f.id)}"]`)?.focus();
+  };
+
+  const triage = async (issue, state, link = '', note = '') => {
+    try {
+      const r = await api(`/api/sites/${params.slug}/triage`, { method: 'POST', body: { fingerprint: issue.fingerprint, state, link: link || undefined, note: note || undefined, title: issue.title } });
+      issue.triage = r.triage;
+      toast(state ? `${TRIAGE[state][0]}: it stays that way in later runs until you undo it.` : 'Triage removed.', 'good');
+      const shown = shownIssues();
+      const idx = shown.indexOf(issue);
+      paintList();
+      if (state && (state === 'ignored' || state === 'accepted') && !filter.triaged) {
+        const next = shownIssues();
+        select(next[Math.min(idx, next.length - 1)] || null, false);
+      } else paintDetail(issue);
+    } catch (e) {
+      toast(e.message, 'bad');
+    }
+  };
+
+  const select = (issue, focus = true) => {
+    if (selected !== issue) occurrence = 0;
+    selected = issue || null;
+    markSelected();
+    paintDetail(selected);
+    if (issue && focus) root.querySelector(`.finding[data-fp="${CSS.escape(issue.fingerprint)}"]`)?.focus();
   };
 
   $('#list').addEventListener('click', (e) => {
     const btn = e.target.closest('.finding');
-    if (btn) select(all.find((f) => f.id === btn.dataset.id), false);
+    if (btn) select(issues.find((i) => i.fingerprint === btn.dataset.fp), false);
   });
-  root.querySelectorAll('[data-sev]').forEach((b) => b.addEventListener('click', () => {
-    filter.severity.has(b.dataset.sev) ? filter.severity.delete(b.dataset.sev) : filter.severity.add(b.dataset.sev);
-    b.setAttribute('aria-pressed', String(filter.severity.has(b.dataset.sev)));
+  const toggle = (set, key, b) => { set.has(key) ? set.delete(key) : set.add(key); b.setAttribute('aria-pressed', String(set.has(key))); paintList(); };
+  root.querySelectorAll('[data-sev]').forEach((b) => b.addEventListener('click', () => toggle(filter.severity, b.dataset.sev, b)));
+  root.querySelectorAll('[data-engine]').forEach((b) => b.addEventListener('click', () => toggle(filter.engine, b.dataset.engine, b)));
+  root.querySelectorAll('[data-status]').forEach((b) => b.addEventListener('click', () => toggle(filter.status, b.dataset.status, b)));
+  root.querySelectorAll('[data-status-jump]').forEach((b) => b.addEventListener('click', () => {
+    const k = b.dataset.statusJump;
+    if (k === 'fixed') { const d = root.querySelector('.fixed-list'); d.open = true; d.scrollIntoView({ behavior: 'smooth' }); return; }
+    filter.status = new Set([k]);
+    root.querySelectorAll('[data-status]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.status === k)));
     paintList();
   }));
-  root.querySelectorAll('[data-engine]').forEach((b) => b.addEventListener('click', () => {
-    filter.engine.has(b.dataset.engine) ? filter.engine.delete(b.dataset.engine) : filter.engine.add(b.dataset.engine);
-    b.setAttribute('aria-pressed', String(filter.engine.has(b.dataset.engine)));
-    paintList();
-  }));
+  $('#f-triaged').addEventListener('change', (e) => { filter.triaged = e.target.checked; paintList(); });
   $('#f-text').addEventListener('input', (e) => { filter.text = e.target.value.trim().toLowerCase(); paintList(); });
   $('#f-device')?.addEventListener('change', (e) => { filter.device = e.target.value; paintList(); });
   $('#f-page')?.addEventListener('change', (e) => { filter.page = e.target.value; paintList(); });
   $('#run-select')?.addEventListener('change', (e) => { location.hash = `#/findings/${params.slug}/${e.target.value}`; });
   $('#f-clear').addEventListener('click', () => {
-    filter.severity.clear(); filter.engine.clear(); filter.device = ''; filter.page = ''; filter.text = '';
-    root.querySelectorAll('[aria-pressed]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+    filter.severity.clear(); filter.engine.clear(); filter.status.clear(); filter.device = ''; filter.page = ''; filter.text = '';
+    root.querySelectorAll('[aria-pressed]').forEach((b) => { if (!b.dataset.occ) b.setAttribute('aria-pressed', 'false'); });
     $('#f-text').value = '';
     if ($('#f-device')) $('#f-device').value = '';
     if ($('#f-page')) $('#f-page').value = '';
     paintList();
   });
 
-  // j / k (or arrows inside the list) move through findings; n / p through changes.
+  // Keyboard: j/k issues, [ ] occurrences, n/p regions, i/a/t/u triage, m mode.
   const onKey = (e) => {
     const el = document.activeElement;
-    if (['INPUT', 'SELECT', 'TEXTAREA'].includes(el?.tagName) && el.type !== 'range') return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (['INPUT', 'SELECT', 'TEXTAREA'].includes(el?.tagName) && el.type !== 'range' && el.type !== 'checkbox') return;
     if ((e.key === 'n' || e.key === 'p') && detailKeys) { e.preventDefault(); detailKeys(e); return; }
+    if (selected && e.key === '[' || selected && e.key === ']') {
+      const n = selected.occurrences.length;
+      occurrence = (occurrence + (e.key === ']' ? 1 : -1) + n) % n;
+      paintDetail(selected);
+      return;
+    }
+    if (selected && !selected.triage && (e.key === 'i' || e.key === 'a')) { triage(selected, e.key === 'i' ? 'ignored' : 'accepted'); return; }
+    if (selected && e.key === 't') { $('#detail [data-triage="ticketed"]')?.click(); e.preventDefault(); return; }
+    if (selected && e.key === 'u' && selected.triage) { triage(selected, null); return; }
+    if (e.key === 'm' && selected && selected.engine === 'visual') { const i = MODES.findIndex(([k]) => k === mode); setMode(MODES[(i + 1) % MODES.length][0]); return; }
     if (el?.type === 'range') return;
     const keys = { j: 1, k: -1, ArrowDown: 1, ArrowUp: -1 };
     if (!(e.key in keys)) return;
-    const shown = all.filter(matches);
+    const shown = shownIssues();
     if (!shown.length) return;
     e.preventDefault();
     const i = Math.max(0, shown.indexOf(selected));
@@ -233,6 +419,15 @@ export async function render(root, params, { setCrumbs }) {
   };
   document.addEventListener('keydown', onKey);
 
+  // Deep link to an issue (from the command palette).
+  const want = q && q.get('issue');
   paintList();
-  return () => document.removeEventListener('keydown', onKey);
+  if (want) { const hit = issues.find((i) => i.fingerprint === want); if (hit) { filter.triaged = true; $('#f-triaged').checked = true; paintList(); select(hit); } }
+  return () => { document.removeEventListener('keydown', onKey); clearInterval(blinkTimer); };
+}
+
+function runLabel(runId) {
+  const m = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/.exec(String(runId || ''));
+  if (!m) return String(runId || '');
+  return new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:00`).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }

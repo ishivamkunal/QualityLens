@@ -279,3 +279,37 @@ export function connectLive() {
   });
   return source;
 }
+
+// ── Tickets ───────────────────────────────────────────────────────────────
+// An issue as Markdown for GitHub, Jira or Linear, and (when a GitHub
+// repository is set in Settings) a prefilled new-issue link. Nothing is sent
+// anywhere by QualityLens: the browser opens the link and you submit it.
+export function ticketMarkdown(issue, f, ctx = {}) {
+  const lines = [
+    `**${issue.title}** (${issue.severity}, ${ENGINES[issue.engine] ? ENGINES[issue.engine].name : issue.engine})`,
+    '',
+    f.detail ? `${f.detail}` : '',
+    '',
+    `- Site: ${ctx.site || ''}`,
+    `- Pages affected: ${issue.pages.length}${issue.pages.length ? ` — ${issue.pages.slice(0, 10).join(', ')}${issue.pages.length > 10 ? ', …' : ''}` : ''}`,
+    issue.devices.length ? `- Screens: ${issue.devices.join(', ')}` : '',
+    f.where ? `- Where: \`${f.where}\`` : '',
+    f.target ? `- Target: ${f.target}` : '',
+    f.helpUrl ? `- Guidance: ${f.helpUrl}` : '',
+    `- First seen: run ${issue.firstSeen}${issue.seenInRuns > 1 ? ` (in ${issue.seenInRuns} runs)` : ''}`,
+    `- Found by QualityLens run ${ctx.runId || ''}${ctx.chain ? `, evidence chain ${String(ctx.chain).slice(0, 16)}…` : ''}`,
+    `- Issue fingerprint: ${issue.fingerprint}`,
+  ];
+  return lines.filter((l, i, a) => l !== '' || (a[i - 1] !== '' && i > 0)).join('\n').trim();
+}
+
+export function ticketRepo() {
+  try { return localStorage.getItem('ql.ticketRepo') || ''; } catch (_) { return ''; }
+}
+
+export function ticketUrl(issue, f) {
+  const repo = ticketRepo();
+  if (!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/?$/.test(repo)) return '';
+  const body = ticketMarkdown(issue, f).slice(0, 6000);
+  return `${repo.replace(/\/$/, '')}/issues/new?title=${encodeURIComponent(issue.title.slice(0, 120))}&body=${encodeURIComponent(body)}`;
+}

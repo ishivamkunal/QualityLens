@@ -246,6 +246,7 @@ const runState = {
 
 const { buildFindings, scoreRun, buildGraph, readPlan } = require("../engines/report/insights");
 const { sealRun, verifyRun } = require("../engines/report/evidence");
+const { buildIssues, setTriage } = require("../engines/report/issues");
 
 // Older runs predate the stored score; compute it once and remember it.
 const scoreCache = new Map();
@@ -2306,6 +2307,27 @@ async function handleRequest(req, res) {
     );
     return;
   }
+  // Triage an issue for a site: ignore, accept, ticket or mark as being fixed.
+  // Keyed by the issue fingerprint, so the decision follows it across runs.
+  {
+    const m = pathname.match(/^\/api\/sites\/([a-z0-9_-]{1,120})\/triage$/i);
+    if (req.method === "POST" && m) {
+      const slugDir = path.join(PROJECTS_DIR, m[1]);
+      if (!slugDir.startsWith(PROJECTS_DIR + path.sep) || !fs.existsSync(slugDir)) {
+        sendJson(res, 404, { error: "Site not found" });
+        return;
+      }
+      try {
+        const body = await readBody(req);
+        const fps = Array.isArray(body.fingerprints) ? body.fingerprints : [body.fingerprint];
+        const results = fps.slice(0, 500).map((fp) => setTriage(slugDir, fp, body.state ? { state: body.state, note: body.note, link: body.link, title: body.title } : null));
+        sendJson(res, 200, { ok: true, triage: results[0] || null, count: results.length });
+      } catch (e) {
+        sendJson(res, 400, { error: e.message });
+      }
+      return;
+    }
+  }
   // Approve visual changes as the new baseline. The fork checks both image
   // hashes against the run's review manifest, so a stale or edited capture is
   // refused, and the previous baseline is kept as a restorable version.
@@ -2331,7 +2353,7 @@ async function handleRequest(req, res) {
     }
   }
   {
-    const m = pathname.match(/^\/api\/runs\/([a-z0-9_-]{1,120})\/([0-9]{8}-[0-9]{6})(?:\/(findings|graph|evidence))?$/i);
+    const m = pathname.match(/^\/api\/runs\/([a-z0-9_-]{1,120})\/([0-9]{8}-[0-9]{6})(?:\/(findings|graph|evidence|issues))?$/i);
     if (req.method === "GET" && m) {
       const runDir = path.join(PROJECTS_DIR, m[1], "runs", m[2]);
       if (!runDir.startsWith(PROJECTS_DIR + path.sep) || !fs.existsSync(runDir)) {
@@ -2343,6 +2365,7 @@ async function handleRequest(req, res) {
         if (m[3] === "findings") sendJson(res, 200, buildFindings(runDir, serveBase));
         else if (m[3] === "graph") sendJson(res, 200, buildGraph(runDir, serveBase));
         else if (m[3] === "evidence") sendJson(res, 200, await verifyRun(runDir));
+        else if (m[3] === "issues") sendJson(res, 200, buildIssues(runDir, serveBase));
         else sendJson(res, 200, runDetail(m[1], m[2], runDir, serveBase));
       } catch (e) {
         sendJson(res, 500, { error: `Could not read this run: ${e.message}` });
