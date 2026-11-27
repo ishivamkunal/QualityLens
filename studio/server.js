@@ -249,6 +249,9 @@ const { sealRun, verifyRun } = require("../engines/report/evidence");
 const { buildIssues, setTriage } = require("../engines/report/issues");
 const { pageReplay } = require("../engines/report/page-replay");
 const { siteTimeline } = require("../engines/report/timeline");
+const { readBudgets, writeBudgets, evaluateBudgets } = require("../engines/report/budgets");
+const { createMonitors } = require("./monitors");
+const { evidencePack } = require("../engines/report/evidence-pack");
 
 // Older runs predate the stored score; compute it once and remember it.
 const scoreCache = new Map();
@@ -310,6 +313,52 @@ function listRuns() {
   return runs.sort((a, b) => String(b.finishedAt).localeCompare(String(a.finishedAt)));
 }
 
+/** Validate a run request; returns an error message or null. */
+function validateRun(formData) {
+  if (runState.state === "running") return "A run is already in progress.";
+  const urls = parseUrls((formData && formData.urlsRaw) || "");
+  const bad = (value) => {
+    try {
+      const u = new URL(value);
+      return !["http:", "https:"].includes(u.protocol) || !u.hostname;
+    } catch {
+      return true;
+    }
+  };
+  if (!urls.length || urls.some(bad)) return "Add at least one valid http(s) website URL.";
+  if (!["test", "reference", "reference-and-test", "links-only", "audit-only", "health-only"].includes(formData.action)) return "Choose a supported check action.";
+  if (
+    formData.action !== "reference" &&
+    !["links-only", "audit-only", "health-only"].includes(formData.action) &&
+    !["checkVisual", "checkLinks", "checkImages", "checkConsole", "checkLayout", "checkHealth", "checkA11y", "runAudit"].some((key) => formData[key] === true)
+  ) return "Select at least one check.";
+  return null;
+}
+
+/** Start a run (dashboard or monitor); returns an error message or null. */
+function startRun(formData) {
+  const error = validateRun(formData);
+  if (error) return error;
+  runState.state = "running"; // Reserve before yielding to another request.
+  runState.findings = {};
+  setImmediate(() => runPipeline(formData));
+  return null;
+}
+
+const monitors = createMonitors({
+  dataDir: BACKSTOP_DATA,
+  // Saved setups store the New scan form under formData.
+  loadSetup: (slug) => {
+    const saved = readJsonSafe(path.join(SAVED_CONFIGS_DIR, `${slug}.json`));
+    return saved ? (saved.formData || saved) : null;
+  },
+  startRun,
+  isBusy: () => runState.state === "running",
+  issuesFor: (runDir) => buildIssues(runDir, toServeUrl(runDir)),
+  onAlert: (alert) => sseSend("monitor-alert", alert),
+  log: logger,
+});
+
 function runDetail(slug, runId, runDir, serveBase) {
   const summary = readJsonSafe(path.join(runDir, "run-summary.json")) || {};
   const plan = readPlan(runDir);
@@ -343,6 +392,8 @@ function runDetail(slug, runId, runDir, serveBase) {
     finishedAt: summary.finishedAt,
     durationMs: summary.durationMs || 0,
     checks: summary.checks || plan.checks || {},
+    budget: readJsonSafe(path.join(runDir, "budget-results.json")),
+    evidenceChain: (readJsonSafe(path.join(runDir, "evidence.json")) || {}).chain || null,
     findings: summary.findings || {},
     reports: summary.reports || {},
     plan,
@@ -1099,6 +1150,72 @@ async function captureReferenceResume(refDir, shieldEnv, beforeCount) {
   }
 }
 
+/**
+ * Flake check: re-capture each failing page once and compare the retry with
+ * the first capture. Regions that differ between two captures moments apart
+ * are unstable (clocks, carousels, ads), not regressions; the finding says
+ * so and suggests a mask. Results: <run>/flake-check.json. The retry images
+ * are compared and then deleted.
+ */
+async function flakeCheck(shieldEnv, OUT, tune) {
+  const testRun = path.join(OUT.testDir, OUT.runId);
+  const report = readJsonSafe(path.join(testRun, "report.json"));
+  const manifest = readJsonSafe(path.join(testRun, "qualitylens-review.json"));
+  if (!report || !manifest) return;
+  const failing = (report.tests || []).filter((t) => t.status === "fail" && t.pair);
+  if (!failing.length || failing.length > 20) {
+    if (failing.length > 20) sseSend("log", { line: `[QA] Flake check skipped: ${failing.length} changed screenshots (limit 20).` });
+    return;
+  }
+  const byHash = new Map((manifest.images || []).map((i) => [i.testHash, i.fileName]));
+  const files = failing.map((t) => byHash.get(path.basename(String(t.pair.test || "").replace(/\\/g, "/"), ".png"))).filter(Boolean);
+  const labels = new Set(failing.map((t) => t.pair.label));
+  const cfgPath = backstopConfigFor(shieldEnv);
+  const fullCfg = JSON.parse(fs.readFileSync(cfgPath, "utf8"));
+  const retryRoot = path.join(OUT.runDir, ".flake-retry");
+  const retryId = `${OUT.runId}r`;
+  const rel = (p) => path.relative(PROJECT_ROOT, p);
+  sseSend("log", { line: `[QA] Flake check: re-capturing ${labels.size} page(s) once to separate unstable areas from real changes…` });
+  try {
+    fs.writeFileSync(cfgPath, JSON.stringify({
+      ...fullCfg,
+      dynamicTestId: retryId,
+      scenarios: fullCfg.scenarios.filter((sc) => labels.has(sc.label)),
+      paths: { ...fullCfg.paths, bitmaps_test: rel(path.join(retryRoot, "bitmaps_test")), html_report: rel(path.join(retryRoot, "html")), ci_report: rel(path.join(retryRoot, "ci")) },
+    }, null, 2), "utf8");
+    // The retry must not overwrite the run's element maps.
+    await runBackstopStage("test", { ...shieldEnv, QL_ELEMENT_MAP_DIR: path.join(retryRoot, "maps") }, [], tune);
+  } finally {
+    fs.writeFileSync(cfgPath, JSON.stringify(fullCfg, null, 2), "utf8");
+  }
+  if (runState.cancelRequested) throw new RunCancelled();
+  const retryDir = path.join(retryRoot, "bitmaps_test", retryId);
+  const pairs = files.filter((f) => fs.existsSync(path.join(retryDir, f))).map((f) => ({ fileName: f, reference: path.join(testRun, f), test: path.join(retryDir, f) }));
+  const results = [];
+  const options = { mode: "pixel", maxMismatch: 0, minTileSSIM: -1, heatmap: false };
+  const { nativeBinary, runNative } = require("../engines/native/qlens");
+  if (nativeBinary() && pairs.length) {
+    const input = path.join(retryRoot, "pairs.json");
+    fs.writeFileSync(input, JSON.stringify(pairs.map((p) => ({ reference: p.reference, test: p.test, options }))));
+    const { result } = await runNative(["diff-batch", input], { timeoutMs: 300000 });
+    (result.results || []).forEach((r, i) => results.push({ fileName: pairs[i].fileName, regions: (r.diff && r.diff.regions) || [], changedPixels: (r.diff && r.diff.changedPixels) || 0 }));
+  } else {
+    const { comparePixels, decode } = (() => { try { return require("backstopjs/core/qualitylens/compare"); } catch (_) { return {}; } })();
+    for (const p of pairs) {
+      try {
+        const d = comparePixels && decode ? comparePixels(decode(p.reference), decode(p.test), options) : null;
+        const diff = d && (d.diff || d);
+        results.push({ fileName: p.fileName, regions: [], changedPixels: diff ? diff.changedPixels || 0 : 0 });
+      } catch (_) { /* unreadable pair */ }
+    }
+  }
+  const out = { checkedAt: new Date().toISOString(), pairs: results.map((r) => ({ ...r, stable: r.changedPixels === 0 })) };
+  fs.writeFileSync(path.join(OUT.runDir, "flake-check.json"), JSON.stringify(out, null, 2));
+  fs.rmSync(retryRoot, { recursive: true, force: true });
+  const unstable = out.pairs.filter((p) => !p.stable).length;
+  sseSend("log", { line: `[QA] Flake check: ${unstable} of ${out.pairs.length} changed screenshot(s) also change between two captures of the same page.` });
+}
+
 async function captureTestChunked(shieldEnv, testDir, runId, tune = null) {
   const chunkSize = (tune && tune.chunkSize) || CHUNK_SIZE;
   const cfgPath = backstopConfigFor(shieldEnv);
@@ -1613,6 +1730,15 @@ async function runPipeline(formData) {
       stage(35, "visual", "Capturing and comparing screenshots…");
       await captureTestChunked(shieldEnv, OUT.testDir, OUT.runId, tune);
       assertNotCancelled();
+      if (!(formData.advancedSettings && formData.advancedSettings.flakeCheck === false)) {
+        try {
+          await flakeCheck(shieldEnv, OUT, tune);
+        } catch (e) {
+          if (e instanceof RunCancelled) throw e;
+          logger.warn(`Flake check skipped: ${e.message}`);
+        }
+        assertNotCancelled();
+      }
       runState.reportPath = path.join(OUT.htmlReportDir, "index.html");
       emitReportReady("qa", runState.reportPath, reportNote("qa", OUT));
     }
@@ -1786,6 +1912,23 @@ async function runPipeline(formData) {
     }
   } catch (_) {}
 
+  // Quality budgets: judged before sealing, so the verdict is evidence too.
+  runState.budget = null;
+  try {
+    if (OUT && OUT.runDir && fs.existsSync(OUT.runDir) && !cancelled) {
+      const siteDir = path.dirname(path.dirname(OUT.runDir));
+      const budgets = readBudgets(siteDir);
+      if (Object.keys(budgets).length) {
+        const verdict = evaluateBudgets(OUT.runDir, budgets, { score: quality ? quality.score : null, issues: buildIssues(OUT.runDir, toServeUrl(OUT.runDir)), visualRan: !!checks.visual });
+        fs.writeFileSync(path.join(OUT.runDir, "budget-results.json"), JSON.stringify(verdict, null, 2));
+        runState.budget = verdict;
+        logger[verdict.passed ? "info" : "warn"](`Budgets ${verdict.passed ? "met" : "broken"}: ${verdict.checks.filter((c) => !c.passed).map((c) => c.label).join(", ") || "all within limits"}`);
+      }
+    }
+  } catch (e) {
+    logger.warn(`Budgets were not evaluated: ${e.message}`);
+  }
+
   // Seal the finished run: every file hashed and chained to the previous run,
   // so later edits to the evidence are visible (engines/report/evidence.js).
   runState.evidence = null;
@@ -1836,6 +1979,11 @@ async function runPipeline(formData) {
       line: `[QA] Full log saved to ${path.relative(PROJECT_ROOT, currentLogPath)}`,
     });
   endRunLog();
+  try {
+    monitors.completed(formData, OUT && OUT.runDir, cancelled ? "stopped" : failure ? "failed" : outcome);
+  } catch (e) {
+    logger.warn(`Monitor bookkeeping failed: ${e.message}`);
+  }
 }
 
 /** Finding counts per engine, read from each engine's own results file. */
@@ -2326,6 +2474,53 @@ async function handleRequest(req, res) {
     );
     return;
   }
+  // Monitors: scheduled runs of saved setups that alert on new problems.
+  if (pathname === "/api/monitors" || pathname.startsWith("/api/monitors/")) {
+    try {
+      if (req.method === "GET" && pathname === "/api/monitors") { sendJson(res, 200, monitors.list()); return; }
+      if (req.method === "POST" && pathname === "/api/monitors") { sendJson(res, 200, monitors.upsert(await readBody(req))); return; }
+      if (req.method === "GET" && pathname === "/api/monitors/alerts") { sendJson(res, 200, monitors.alerts(new URL(req.url, "http://x").searchParams.get("since") || "")); return; }
+      if (req.method === "POST" && pathname === "/api/monitors/alerts/read") { monitors.markRead(); sendJson(res, 200, { ok: true }); return; }
+      const m = pathname.match(/^\/api\/monitors\/([a-f0-9]{12})(\/run)?$/);
+      if (m && req.method === "DELETE" && !m[2]) { monitors.remove(m[1]); sendJson(res, 200, { ok: true }); return; }
+      if (m && req.method === "POST" && m[2]) { monitors.runNow(m[1]); sendJson(res, 202, { started: true }); return; }
+      sendJson(res, 404, { error: "Not found" });
+    } catch (e) {
+      sendJson(res, 400, { error: e.message });
+    }
+    return;
+  }
+  // Quality budgets per site.
+  {
+    const m = pathname.match(/^\/api\/sites\/([a-z0-9_-]{1,120})\/budgets$/i);
+    if (m) {
+      const siteDir = path.join(PROJECTS_DIR, m[1]);
+      if (!siteDir.startsWith(PROJECTS_DIR + path.sep) || !fs.existsSync(siteDir)) { sendJson(res, 404, { error: "Site not found" }); return; }
+      try {
+        if (req.method === "GET") { sendJson(res, 200, readBudgets(siteDir)); return; }
+        if (req.method === "POST") { sendJson(res, 200, writeBudgets(siteDir, await readBody(req))); return; }
+      } catch (e) {
+        sendJson(res, 400, { error: e.message });
+        return;
+      }
+    }
+  }
+  // Evidence pack: one self-contained, shareable HTML file for a run.
+  {
+    const m = pathname.match(/^\/api\/runs\/([a-z0-9_-]{1,120})\/([0-9]{8}-[0-9]{6})\/pack$/i);
+    if (req.method === "GET" && m) {
+      const runDir = path.join(PROJECTS_DIR, m[1], "runs", m[2]);
+      if (!runDir.startsWith(PROJECTS_DIR + path.sep) || !fs.existsSync(runDir)) { sendJson(res, 404, { error: "Run not found" }); return; }
+      try {
+        const html = await evidencePack(runDir, { verify: verifyRun, detail: runDetail(m[1], m[2], runDir, toServeUrl(runDir)) });
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Disposition": `attachment; filename="qualitylens-${m[1]}-${m[2]}.html"`, "Cache-Control": "no-store" });
+        res.end(html);
+      } catch (e) {
+        sendJson(res, 500, { error: `Could not build the evidence pack: ${e.message}` });
+      }
+      return;
+    }
+  }
   // A site's quality over every run.
   {
     const m = pathname.match(/^\/api\/sites\/([a-z0-9_-]{1,120})\/timeline$/i);
@@ -2503,62 +2698,13 @@ async function handleRequest(req, res) {
   }
 
   if (req.method === "POST" && pathname === "/api/run") {
-    if (runState.state === "running") {
-      sendJson(res, 409, { error: "A run is already in progress." });
-      return;
-    }
     const formData = await readBody(req);
-    const urls = parseUrls(formData.urlsRaw || "");
-    if (
-      !urls.length ||
-      urls.some((value) => {
-        try {
-          const u = new URL(value);
-          return !["http:", "https:"].includes(u.protocol) || !u.hostname;
-        } catch {
-          return true;
-        }
-      })
-    ) {
-      sendJson(res, 400, {
-        error: "Add at least one valid http(s) website URL.",
-      });
+    const error = startRun(formData);
+    if (error) {
+      sendJson(res, error === "A run is already in progress." ? 409 : 400, { error });
       return;
     }
-    if (
-      ![
-        "test",
-        "reference",
-        "reference-and-test",
-        "links-only",
-        "audit-only",
-        "health-only",
-      ].includes(formData.action)
-    ) {
-      sendJson(res, 400, { error: "Choose a supported check action." });
-      return;
-    }
-    if (
-      formData.action !== "reference" &&
-      !["links-only", "audit-only", "health-only"].includes(formData.action) &&
-      ![
-        "checkVisual",
-        "checkLinks",
-        "checkImages",
-        "checkConsole",
-        "checkLayout",
-        "checkHealth",
-        "checkA11y",
-        "runAudit",
-      ].some((key) => formData[key] === true)
-    ) {
-      sendJson(res, 400, { error: "Select at least one check." });
-      return;
-    }
-    runState.state = "running"; // Reserve before yielding to another request.
-    runState.findings = {};
     sendJson(res, 202, { accepted: true });
-    setImmediate(() => runPipeline(formData));
     return;
   }
 

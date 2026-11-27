@@ -1,7 +1,7 @@
 // Site timeline: quality over every run — score, issues by severity, lab
 // Core Web Vitals — with each run clickable.
 
-import { api, esc, icon, when, ENGINES, ENGINE_ORDER } from '../lib.js';
+import { api, esc, icon, when, ENGINES, ENGINE_ORDER, toast } from '../lib.js';
 
 const W = 960;
 const H = 260;
@@ -53,9 +53,21 @@ export async function render(root, params, { setCrumbs }) {
       <section class="panel pad"><div class="panel-head"><h2>${icon('gauge')}Largest paint (lab)</h2></div>
         ${runs.some((r) => r.vitals.largestContentfulPaintMs) ? `<div class="chart-wrap">${chart(runs, [{ label: 'LCP', color: '#8d7dff', width: 3, fill: true, get: (r) => r.vitals.largestContentfulPaintMs }], { height: 200, yFmt: (v) => `${(v / 1000).toFixed(1)}s` })}</div>` : '<p class="muted">Run Lighthouse to chart Core Web Vitals over time.</p>'}</section>
     </div>
+    <section class="panel pad" style="margin-top:18px" id="budgets"><div class="panel-head"><h2>${icon('shield')}Quality budgets</h2><div class="grow"></div><span class="muted">A run that breaks one is marked, and <span class="mono">node cli.js gate</span> exits 1</span></div>
+      <form class="budget-form" id="bform">${[['minScore', 'Minimum score', '85'], ['maxNewIssues', 'Max new or regressed issues', '0'], ['maxCritical', 'Max critical issues', '0'], ['maxSeriousA11y', 'Max serious accessibility issues', '0'], ['maxLcpMs', 'Max largest paint (ms)', '2500'], ['maxCls', 'Max layout shift', '0.1'], ['maxVisualRegions', 'Max changed visual regions', '0']].map(([k, l, ph]) => `<label class="field"><span>${l}</span><input class="input" type="number" step="any" min="0" name="${k}" placeholder="off (e.g. ${ph})"></label>`).join('')}
+        <div class="row" style="align-items:end"><button class="btn primary" type="submit">${icon('check')}Save budgets</button></div></form></section>
     <section class="panel pad" style="margin-top:18px"><div class="panel-head"><h2>${icon('clock')}Runs</h2></div>
       <div class="run-strip">${[...runs].reverse().map((r) => `<a class="run-pill ${r.outcome}" href="#/findings/${esc(params.slug)}/${esc(r.runId)}"><b>${r.score ?? '—'}</b><span>${esc(when(r.finishedAt))}</span><span class="muted">${r.issues ?? '—'} issues</span></a>`).join('')}</div></section>` : '<section class="panel pad empty"><h3>No runs</h3></section>'}`;
 
+  const bform = root.querySelector('#bform');
+  if (bform) {
+    api(`/api/sites/${params.slug}/budgets`).then((b) => { for (const [k, v] of Object.entries(b)) if (bform.elements[k]) bform.elements[k].value = v; }).catch(() => {});
+    bform.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = Object.fromEntries([...bform.elements].filter((x) => x.name).map((x) => [x.name, x.value.trim()]));
+      try { await api(`/api/sites/${params.slug}/budgets`, { method: 'POST', body }); toast('Budgets saved: the next run of this site is judged against them.', 'good'); } catch (err) { toast(err.message, 'bad'); }
+    });
+  }
   const tip = root.querySelector('#tip');
   root.querySelector('#c-score')?.addEventListener('mousemove', (e) => {
     const hit = e.target.closest('.hit');

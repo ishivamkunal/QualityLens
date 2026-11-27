@@ -31,6 +31,14 @@ export async function settings(root, _params, { setCrumbs }) {
         ${row('AI summaries (optional)', esc(ai.message || ai.reason || 'Set QL_AI_ENDPOINT to a local model server to enable summaries. Every check works without it.'), `<span class="badge ${ai.available || ai.connected ? 'good' : 'muted'}">${ai.available || ai.connected ? 'Connected' : 'Off'}</span>`)}
       </section>
       <section class="panel pad" style="grid-column:1/-1">
+        <div class="panel-head"><h2>Tickets</h2></div>
+        <form id="ticket-form" class="row wrap" style="gap:10px;align-items:end">
+          <label class="field" style="flex:1;min-width:260px"><span>GitHub repository for “Open GitHub issue”</span><input class="input" id="ticket-repo" placeholder="https://github.com/your-org/your-repo"></label>
+          <button class="btn" type="submit">Save</button>
+        </form>
+        <p class="muted" style="font-size:12.5px;margin:8px 0 0">Kept in this browser only. QualityLens opens a prefilled new-issue page; you review and submit it yourself. “Copy as ticket” works for Jira, Linear and anything else.</p>
+      </section>
+      <section class="panel pad" style="grid-column:1/-1">
         <div class="panel-head"><h2>Engines</h2><div class="grow"></div>${engine ? `<span class="badge ${engine.native.available ? 'good' : 'muted'}">${engine.native.available ? esc(engine.native.version || 'native engine') : 'Native engine not built'}</span>${engine.native.checksum === 'verified' ? '<span class="badge good" style="margin-left:6px">Checksum verified</span>' : ''}` : ''}</div>
         ${engine ? `<div class="grid cols-2" style="gap:6px 28px">${Object.entries({ visualDiff: 'Visual comparison', links: 'Link checking', crawl: 'Page discovery', browser: 'Browser checks', lighthouse: 'Performance audit', evidence: 'Run evidence' }).map(([k, l]) => `<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:9px 0"><span>${l}</span><span class="muted">${esc(engine.engines[k])}</span></div>`).join('')}</div>
         <p class="muted" style="font-size:12.5px;margin:12px 0 0">${engine.native.available ? 'The Rust engine produces the same results as the JavaScript engine, faster and with bounded memory. Set QL_NATIVE=off to compare.' : 'Install the Rust engine with <span class="mono">npm run native:install</span> to enable page discovery and faster checks. Everything else works without it.'}${engine.native.error ? ` <span style="color:var(--bad)">${esc(engine.native.error)}</span>` : ''}</p>` : '<p class="muted">Engine status is unavailable.</p>'}
@@ -54,6 +62,16 @@ qlens verify backstop_data/projects/&lt;site&gt;/runs/&lt;run&gt;   # evidence u
     try { await api(`/api/configs/${encodeURIComponent(b.dataset.delete)}`, { method: 'DELETE' }); b.closest('[data-config]').remove(); toast('Setup deleted.', ''); }
     catch (e) { toast(e.message, 'bad'); }
   }));
+  const repo = root.querySelector('#ticket-repo');
+  if (repo) {
+    try { repo.value = localStorage.getItem('ql.ticketRepo') || ''; } catch (_) { /* storage blocked */ }
+    root.querySelector('#ticket-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const v = repo.value.trim().replace(/\/$/, '');
+      if (v && !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(v)) { toast('Use the repository address, like https://github.com/org/repo', 'bad'); return; }
+      try { localStorage.setItem('ql.ticketRepo', v); toast(v ? 'Issues can now open a prefilled GitHub issue.' : 'GitHub link turned off.', 'good'); } catch (_) { toast('This browser blocks local storage.', 'bad'); }
+    });
+  }
   return null;
 }
 

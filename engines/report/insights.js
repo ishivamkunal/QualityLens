@@ -16,7 +16,7 @@
 const fs = require('fs');
 const path = require('path');
 const { PROJECT_ROOT: PROJECT_ROOT_FOR_APPROVAL } = require('../../src/utils/project-paths');
-const { explain, mapsFor } = require('./root-cause');
+const { explain, mapsFor, bestElement } = require('./root-cause');
 
 const readJson = (file) => {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; }
@@ -318,6 +318,22 @@ function buildFindings(runDir, serveBase) {
       return { causes: [], changeGroup: null };
     }
   };
+  // Flake check: the failing page was captured twice; what moved between the
+  // two captures is unstable, not a regression.
+  const flake = readJson(path.join(runDir, 'flake-check.json'));
+  const flakeFor = (pair) => {
+    if (!flake) return {};
+    const file = captureName(pair);
+    const hit = (flake.pairs || []).find((p) => p.fileName === file);
+    if (!hit) return {};
+    if (hit.stable) return { flake: { stable: true } };
+    let selectors = [];
+    try {
+      const { test } = mapsFor(runDir, PROJECT_ROOT_FOR_APPROVAL, pair.label, pair.viewportLabel);
+      selectors = [...new Set((hit.regions || []).slice(0, 8).map((r) => bestElement(test && test.elements, { x: r.x, y: r.y, w: r.width, h: r.height })).filter(Boolean).map((e) => e.s))];
+    } catch (_) { /* no map */ }
+    return { flake: { stable: false, regions: (hit.regions || []).slice(0, 20), changedPixels: hit.changedPixels, selectors } };
+  };
   const approvable = !!(backstopConfig && backstopConfig.paths && backstopConfig.paths.bitmaps_reference
     && !path.resolve(PROJECT_ROOT_FOR_APPROVAL, backstopConfig.paths.bitmaps_reference).startsWith(path.resolve(runDir) + path.sep));
   for (const t of (visual && visual.tests) || []) {
@@ -328,7 +344,7 @@ function buildFindings(runDir, serveBase) {
     add({
       engine: 'visual',
       severity: 'major',
-      title: 'Visual change',
+      title: `Visual change on ${(() => { try { return new URL(pair.url).pathname || '/'; } catch (_) { return label; } })()}${pair.viewportLabel ? ` (${pair.viewportLabel})` : ''}`,
       detail: `${label} on ${pair.viewportLabel || 'screen'}${mismatch != null && !Number.isNaN(Number(mismatch)) ? ` — ${Number(Number(mismatch).toFixed(2))}% of pixels differ` : ''}${Array.isArray(pair.diff && pair.diff.regions) && pair.diff.regions.length ? ` across ${pair.diff.regions.length}${pair.diff.regions.length >= 50 ? '+' : ''} region${pair.diff.regions.length === 1 ? '' : 's'}` : ''}.`,
       page: pair.url || '',
       pageLabel: label,
@@ -341,6 +357,7 @@ function buildFindings(runDir, serveBase) {
       antialiasedPixels: pair.diff ? pair.diff.antialiasedPixels : undefined,
       approveFile: approvable ? captureName(pair) : null,
       ...rootCause(pair),
+      ...flakeFor(pair),
       report: report('html_report/index.html'),
     });
   }
@@ -354,8 +371,14 @@ function buildFindings(runDir, serveBase) {
   // Sitewide changes: a visual finding joins the group of its cause that is
   // shared by the most other screenshots ("the header changed on 30 pages").
   const visualFindings = findings.filter((f) => f.engine === 'visual' && Array.isArray(f.causes));
+  // Causes in areas the flake check saw moving are instability, not change.
+  for (const f of visualFindings) {
+    if (!f.flake || f.flake.stable) continue;
+    const moving = new Set(f.flake.selectors || []);
+    for (const c of f.causes) if (moving.has(c.selector) && c.kind !== 'shift') { c.kind = 'flaky'; c.summary = `unstable — ${c.summary}`; }
+  }
   const shared = new Map();
-  const groupable = (c) => c.kind !== 'masked' && c.kind !== 'shifted';
+  const groupable = (c) => c.kind !== 'masked' && c.kind !== 'shifted' && c.kind !== 'flaky';
   for (const f of visualFindings) for (const sig of new Set(f.causes.filter(groupable).map((c) => c.sig))) shared.set(sig, (shared.get(sig) || 0) + 1);
   for (const f of visualFindings) {
     let best = null;

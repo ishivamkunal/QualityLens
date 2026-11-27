@@ -207,6 +207,7 @@ export async function refreshStatus() {
 export function connectLive() {
   const source = new EventSource('/api/stream');
   source.addEventListener('open', () => { live.connected = true; refreshStatus(); });
+  source.addEventListener('monitor-alert', (e) => { try { emit('monitor-alert', JSON.parse(e.data)); } catch (_) { /* malformed */ } });
   source.addEventListener('plan', (e) => {
     const plan = JSON.parse(e.data);
     live.plan = plan;

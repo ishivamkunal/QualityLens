@@ -22,7 +22,7 @@ const { buildFindings } = require('./insights');
 
 const SEVERITY_RANK = { critical: 3, major: 2, minor: 1 };
 const TRIAGE_STATES = new Set(['ignored', 'accepted', 'ticketed', 'fixing']);
-const INDEX_VERSION = 1;
+const INDEX_VERSION = 2;
 
 const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; } };
 
@@ -51,7 +51,8 @@ function fingerprintKey(f) {
     case 'console': return `console|${kind}|${normaliseMessage(f.detail)}`;
     case 'layout': return `layout|${kind}|${f.where || ''}|${normaliseUrl(f.page)}`;
     case 'a11y': return `a11y|${f.ruleId || kind}`;
-    case 'visual': return `visual|${f.pageLabel || normaliseUrl(f.page)}|${(f.devices || []).join(',')}`;
+    // What differs, not just where: a new change on an already-changed page is new.
+    case 'visual': return `visual|${f.pageLabel || normaliseUrl(f.page)}|${(f.devices || []).join(',')}|${(f.causes || []).filter((c) => c.kind !== 'shifted' && c.kind !== 'masked' && c.kind !== 'flaky').map((c) => c.sig).filter(Boolean).sort().join(',')}`;
     case 'health':
     case 'audit':
     default: return `${f.engine}|${kind}|${normaliseUrl(f.page)}`;

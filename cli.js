@@ -435,6 +435,32 @@ async function main() {
       );
     }
 
+    // ── gate: exit 1 when a run broke its quality budgets ────────────────
+    case "gate": {
+      const runDir = path.resolve(process.argv[3] || process.env.QL_RUNTIME_DIR || "");
+      const verdict = (() => { try { return JSON.parse(fs.readFileSync(path.join(runDir, "budget-results.json"), "utf8")); } catch (_) { return null; } })();
+      if (!verdict) {
+        log.warn(`No budget verdict in ${runDir}. Set budgets for the site (Timeline -> Quality budgets) and run again.`);
+        process.exit(0);
+      }
+      for (const c of verdict.checks) console.log(`${c.passed ? "  ok " : "  FAIL"}  ${c.label}: ${c.actual == null ? "not measured" : c.actual}${c.unit || ""} (limit ${c.limit}${c.unit || ""})`);
+      if (!verdict.passed) { log.error("Quality budgets broken."); process.exit(1); }
+      log.success("Quality budgets met.");
+      break;
+    }
+
+    // ── pr-comment: Markdown summary of a run for a pull request ─────────
+    case "pr-comment": {
+      const { prComment } = require("./engines/report/pr-comment");
+      const runDir = path.resolve(process.argv[3] || process.env.QL_RUNTIME_DIR || "");
+      const outIdx = process.argv.indexOf("--out");
+      const text = prComment(runDir);
+      if (outIdx > 0 && process.argv[outIdx + 1]) fs.writeFileSync(process.argv[outIdx + 1], text);
+      else process.stdout.write(`${text}
+`);
+      break;
+    }
+
     default:
       log.error(`Unknown command: "${command}"`);
       console.log("");
@@ -446,6 +472,8 @@ async function main() {
       console.log("  node cli.js layout    Write the layout report");
       console.log("  node cli.js health    Write the health report");
       console.log("  node cli.js audit     Run Lighthouse and write the report");
+      console.log("  node cli.js gate <run folder>         Exit 1 when the run broke its quality budgets");
+      console.log("  node cli.js pr-comment <run folder>   Markdown summary for a pull request (--out file)");
       console.log("  node cli.js <cmd> --debug   Verbose output");
       console.log("");
       process.exit(1);

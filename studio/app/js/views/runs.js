@@ -77,6 +77,9 @@ async function renderDetail(root, params, { setCrumbs }) {
       <div class="engines">${engineCards(run.engineScores, run.findings, run.slug, run.runId)}</div>
     </section>
 
+    ${run.budget ? `<section class="panel pad budget-banner ${run.budget.passed ? 'ok' : 'broken'}" style="margin-top:22px"><div class="panel-head"><h2>${icon(run.budget.passed ? 'check' : 'alert')}Quality budgets ${run.budget.passed ? 'met' : 'broken'}</h2><div class="grow"></div><a class="btn sm ghost" href="#/site/${esc(run.slug)}">Edit budgets</a></div>
+      <div class="budget-grid">${run.budget.checks.map((c) => `<div class="budget ${c.passed ? 'ok' : 'bad'}"><span>${esc(c.label)}</span><b>${c.actual == null ? '—' : esc(c.actual)}${esc(c.unit || '')}</b><small>limit ${esc(c.limit)}${esc(c.unit || '')}${c.note ? ` · ${esc(c.note)}` : ''}</small></div>`).join('')}</div></section>` : ''}
+
     <section class="panel pad" style="margin-top:22px" id="heat-panel" hidden><div class="panel-head"><h2>${icon('layers')}Every page on every screen</h2><div class="grow"></div><span class="muted">Worst issue per cell · click for the page replay</span></div><div id="heat"></div></section>
 
     ${run.vitals.length ? `<section class="panel pad" style="margin-top:22px">
@@ -100,7 +103,7 @@ async function renderDetail(root, params, { setCrumbs }) {
       }).join('')}</div></section>` : ''}
 
     <section class="panel pad" style="margin-top:22px">
-      <div class="panel-head"><h2>Full reports</h2><div class="grow"></div><span class="muted">Self-contained files you can share</span></div>
+      <div class="panel-head"><h2>Full reports</h2><div class="grow"></div><a class="btn sm primary" href="/api/runs/${esc(run.slug)}/${esc(run.runId)}/pack" download>${icon('shield')}Download evidence pack</a></div>
       <div class="report-links">${reports.length ? reports.map(([k, url]) => `<a class="btn" href="${esc(safeUrl(url))}" target="_blank" rel="noopener">${esc(REPORT_NAMES[k] || k)} ${icon('external')}</a>`).join('') : '<span class="muted">This run produced no reports.</span>'}</div>
     </section>
 

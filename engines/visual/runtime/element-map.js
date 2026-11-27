@@ -86,7 +86,7 @@ function collectInPage(max) {
 }
 
 function mapDirs() {
-  const dirs = { test: path.join(runtimeDir(), 'element-maps', 'test'), reference: null };
+  const dirs = { test: process.env.QL_ELEMENT_MAP_DIR ? path.resolve(process.env.QL_ELEMENT_MAP_DIR) : path.join(runtimeDir(), 'element-maps', 'test'), reference: null };
   try {
     const cfg = JSON.parse(fs.readFileSync(runtimeBackstopPath(), 'utf8'));
     const ref = cfg && cfg.paths && cfg.paths.bitmaps_reference;

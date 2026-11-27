@@ -25,7 +25,7 @@ export async function render(root, params, { setCrumbs }) {
   let sort = 'page';
   let show = 'both';
   let hideShifted = true;
-  const shiftedCount = tiles.filter((t) => t.cause && (t.cause.kind === 'shifted' || t.cause.kind === 'masked')).length;
+  const shiftedCount = tiles.filter((t) => t.cause && ['shifted', 'masked', 'flaky'].includes(t.cause.kind)).length;
 
   root.innerHTML = `
     <div class="row wrap" style="justify-content:space-between;margin-bottom:16px">
@@ -34,7 +34,7 @@ export async function render(root, params, { setCrumbs }) {
         <p class="lede">${esc(detail.siteName)} · ${visual.length} screenshot${visual.length === 1 ? '' : 's'} differ from the baseline${sitewide.length ? ` · ${sitewide.length} change${sitewide.length === 1 ? '' : 's'} repeat across pages` : ''}</p></div>
       <div class="row wrap">
         <div class="seg" role="group" aria-label="Show">${[['both', 'Before + after'], ['after', 'After only'], ['diff', 'Difference']].map(([k, l]) => `<button class="mode ${show === k ? 'on' : ''}" data-show="${k}">${l}</button>`).join('')}</div>
-        ${shiftedCount ? `<label class="row" style="gap:8px;font-size:13px"><span class="switch"><input type="checkbox" id="hide-shifted" checked><i></i></span>Hide ${shiftedCount} moved or masked</label>` : ''}
+        ${shiftedCount ? `<label class="row" style="gap:8px;font-size:13px"><span class="switch"><input type="checkbox" id="hide-shifted" checked><i></i></span>Hide ${shiftedCount} moved, masked or unstable</label>` : ''}
         <select class="input" id="sort" style="width:170px" aria-label="Sort"><option value="page">By page</option><option value="size">Biggest first</option></select>
         <a class="btn ghost" href="#/findings/${esc(params.slug)}/${esc(params.runId)}">Back to issues</a>
       </div>
@@ -60,7 +60,7 @@ export async function render(root, params, { setCrumbs }) {
   const paint = async () => {
     const sheet = root.querySelector('#sheet');
     if (!sheet) return;
-    const ordered = tiles.filter((t) => !hideShifted || !t.cause || (t.cause.kind !== 'shifted' && t.cause.kind !== 'masked')).sort(sort === 'size' ? (a, b) => (b.r.changedPixels || 0) - (a.r.changedPixels || 0) : (a, b) => a.f.page.localeCompare(b.f.page) || a.i - b.i);
+    const ordered = tiles.filter((t) => !hideShifted || !t.cause || !['shifted', 'masked', 'flaky'].includes(t.cause.kind)).sort(sort === 'size' ? (a, b) => (b.r.changedPixels || 0) - (a.r.changedPixels || 0) : (a, b) => a.f.page.localeCompare(b.f.page) || a.i - b.i);
     sheet.innerHTML = ordered.map((t, k) => `<a class="ctile" data-k="${k}" href="#/findings/${esc(params.slug)}/${esc(params.runId)}?issue=${esc(fpOf.get(t.f.id) || '')}">
         <div class="tile-imgs ${show}"><div class="crop before"></div><div class="crop after"></div><div class="crop diff"></div></div>
         <div class="tile-cap"><span class="mono">${esc(pathOnly(t.f.page))}</span><span class="muted">${esc((t.f.devices || []).join(', '))} · #${t.i + 1}</span>

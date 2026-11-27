@@ -19,12 +19,17 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri_plugin_notification::NotificationExt;
 
 const START_TIMEOUT: Duration = Duration::from_secs(90);
 
 struct Server {
     child: Mutex<Option<Child>>,
+    port: Mutex<Option<u16>>,
+    quitting: std::sync::atomic::AtomicBool,
     #[cfg(windows)]
     _job: Option<job::Job>,
 }
@@ -33,6 +38,11 @@ struct Server {
 fn locate(app: &tauri::AppHandle) -> (PathBuf, PathBuf) {
     if let Ok(dir) = std::env::var("QL_APP_DIR") {
         return (PathBuf::from(dir), PathBuf::from("node"));
+    }
+    // Debug builds always run the live repository, never a staged copy.
+    if cfg!(debug_assertions) {
+        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+        return (repo.canonicalize().unwrap_or(repo), PathBuf::from("node"));
     }
     if let Ok(res) = app.path().resource_dir() {
         let bundled = res.join("app");
@@ -85,6 +95,69 @@ fn ensure_browser(node: &Path, app_dir: &Path, window: &WebviewWindow) -> Result
     }
 }
 
+/// GET a small JSON document from the local server (Connection: close).
+fn get_json(port: u16, path: &str) -> Option<serde_json::Value> {
+    let mut s = TcpStream::connect_timeout(&([127, 0, 0, 1], port).into(), Duration::from_millis(800)).ok()?;
+    s.set_read_timeout(Some(Duration::from_secs(5))).ok()?;
+    s.write_all(format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n").as_bytes()).ok()?;
+    let mut raw = Vec::new();
+    s.read_to_end(&mut raw).ok()?;
+    let text = String::from_utf8_lossy(&raw);
+    let (head, body) = text.split_once("\r\n\r\n")?;
+    if head.to_ascii_lowercase().contains("transfer-encoding: chunked") {
+        return serde_json::from_str(&dechunk(body)?).ok();
+    }
+    serde_json::from_str(body).ok()
+}
+
+/// Decode an HTTP/1.1 chunked body.
+fn dechunk(mut rest: &str) -> Option<String> {
+    let mut out = String::new();
+    loop {
+        let (size_line, after) = rest.split_once("\r\n")?;
+        let size = usize::from_str_radix(size_line.split(';').next()?.trim(), 16).ok()?;
+        if size == 0 {
+            return Some(out);
+        }
+        out.push_str(after.get(..size)?);
+        rest = after.get(size..)?.strip_prefix("\r\n")?;
+    }
+}
+
+/// Watch for monitor alerts and show each new one as a native notification.
+fn watch_alerts(app: tauri::AppHandle, port: u16) {
+    std::thread::spawn(move || {
+        // Only alerts raised after the app started; older ones are in the dashboard.
+        let mut since = get_json(port, "/api/monitors/alerts")
+            .and_then(|v| v.as_array().and_then(|a| a.first().cloned()))
+            .and_then(|a| a["at"].as_str().map(String::from))
+            .unwrap_or_default();
+        loop {
+            std::thread::sleep(Duration::from_secs(20));
+            let path = format!("/api/monitors/alerts?since={}", since.replace(':', "%3A"));
+            let Some(list) = get_json(port, &path).and_then(|v| v.as_array().cloned()) else { continue };
+            for alert in list.iter().rev() {
+                let title = alert["title"].as_str().unwrap_or("QualityLens alert");
+                let body = alert["body"].as_str().unwrap_or("Open QualityLens for details.");
+                let _ = app.notification().builder().title(title).body(if body.is_empty() { "Open QualityLens for details." } else { body }).show();
+                if let Some(at) = alert["at"].as_str() {
+                    if at > since.as_str() {
+                        since = at.to_string();
+                    }
+                }
+            }
+        }
+    });
+}
+
+fn show_main(app: &tauri::AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
 /// One GET to the server; true when it answers 200.
 fn answers(port: u16) -> bool {
     let Ok(mut s) = TcpStream::connect_timeout(&([127, 0, 0, 1], port).into(), Duration::from_millis(800)) else { return false };
@@ -112,9 +185,13 @@ fn start_server(app: &tauri::AppHandle, window: &WebviewWindow, adopt: &dyn Fn(&
     let data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
     let setups = data_dir.join("saved-configs");
     std::fs::create_dir_all(&setups).map_err(|e| e.to_string())?;
-    let mut child = command(&node, &app_dir, &["cli.js", "studio"])
-        .env("STUDIO_PORT", "0")
-        .env("QL_SAVED_CONFIGS_DIR", &setups)
+    let mut cmd = command(&node, &app_dir, &["cli.js", "studio"]);
+    cmd.env("STUDIO_PORT", "0");
+    // Installed copies only; a debug build shares the repository's setups.
+    if !cfg!(debug_assertions) {
+        cmd.env("QL_SAVED_CONFIGS_DIR", &setups);
+    }
+    let mut child = cmd
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -187,6 +264,8 @@ fn main() {
             let job = job::Job::new();
             let state = Arc::new(Server {
                 child: Mutex::new(None),
+                port: Mutex::new(None),
+                quitting: std::sync::atomic::AtomicBool::new(false),
                 #[cfg(windows)]
                 _job: job,
             });
@@ -205,6 +284,8 @@ fn main() {
                 match start_server(&handle, &window, &adopt) {
                     Ok((port, child)) => {
                         *state.child.lock().unwrap() = Some(child);
+                        *state.port.lock().unwrap() = Some(port);
+                        watch_alerts(handle.clone(), port);
                         let url = format!("http://127.0.0.1:{port}/");
                         if let Ok(parsed) = url.parse() {
                             let _ = window.navigate(parsed);
@@ -213,7 +294,54 @@ fn main() {
                     Err(message) => say(&window, "qlError", &message),
                 }
             });
+            // Tray: monitors keep running while the window is closed.
+            let open = MenuItem::with_id(app, "open", "Open QualityLens", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&open, &quit])?;
+            TrayIconBuilder::with_id("main")
+                .tooltip("QualityLens")
+                .icon(app.default_window_icon().cloned().expect("bundled icon"))
+                .menu(&menu)
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "open" => show_main(app),
+                    "quit" => {
+                        if let Some(state) = app.try_state::<Arc<Server>>() {
+                            state.quitting.store(true, std::sync::atomic::Ordering::SeqCst);
+                        }
+                        app.exit(0);
+                    }
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+                        show_main(tray.app_handle());
+                    }
+                })
+                .build(app)?;
             Ok(())
+        })
+        .plugin(tauri_plugin_notification::init())
+        .on_window_event(|window, event| {
+            // Closing the window hides it to the tray when monitors are set up,
+            // so scheduled runs continue; otherwise it quits as usual.
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                let app = window.app_handle();
+                let Some(state) = app.try_state::<Arc<Server>>() else { return };
+                if state.quitting.load(std::sync::atomic::Ordering::SeqCst) {
+                    return;
+                }
+                let port = *state.port.lock().unwrap();
+                let has_monitors = port
+                    .and_then(|p| get_json(p, "/api/monitors"))
+                    .and_then(|v| v.as_array().map(|a| a.iter().any(|m| m["enabled"].as_bool().unwrap_or(false))))
+                    .unwrap_or(false);
+                if has_monitors {
+                    api.prevent_close();
+                    let _ = window.hide();
+                    let _ = app.notification().builder().title("QualityLens is still running").body("Monitors keep running in the background. Open or quit it from the tray icon.").show();
+                }
+            }
         })
         .build(tauri::generate_context!())
         .expect("QualityLens could not start");

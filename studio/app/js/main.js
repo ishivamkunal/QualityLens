@@ -1,6 +1,6 @@
 // App shell: one sidebar for everything, routing, live status.
 
-import { $, esc, icon, live, connectLive, subscribe, refreshStatus, api } from './lib.js';
+import { $, esc, icon, live, connectLive, subscribe, refreshStatus, api, toast } from './lib.js';
 import { startBackground } from './fx.js';
 import * as command from './views/command.js';
 import * as launch from './views/launch.js';
@@ -15,6 +15,7 @@ import * as changes from './views/changes.js';
 import * as replay from './views/replay.js';
 import * as siteView from './views/site.js';
 import * as city from './views/city.js';
+import * as monitorsView from './views/monitors.js';
 import { installPalette, openPalette } from './palette.js';
 
 // The whole product in one menu. Order follows the usual job:
@@ -28,6 +29,7 @@ const NAV = [
   { id: 'accessibility', href: '#/accessibility', label: 'Accessibility', icon: 'access' },
   { id: 'map', href: '#/map', label: 'Site map', icon: 'graph' },
   { id: 'runs', href: '#/runs', label: 'Runs', icon: 'clock' },
+  { id: 'monitors', href: '#/monitors', label: 'Monitors', icon: 'state' },
   { group: 'Tools' },
   { id: 'journeys', href: '#/journeys', label: 'Browser journeys', icon: 'journey' },
   { id: 'api', href: '#/api', label: 'API tests', icon: 'api' },
@@ -53,6 +55,7 @@ const ROUTES = [
   ['^/site/([\\w-]+)$', 'runs', siteView.render, 'site'],
   ['^/accessibility$', 'accessibility', accessibility.render],
   [`^/accessibility/${RUN}$`, 'accessibility', accessibility.render, true],
+  ['^/monitors$', 'monitors', monitorsView.render],
   ['^/journeys$', 'journeys', journeys],
   ['^/api$', 'api', apiTests],
   ['^/settings$', 'settings', settings],
@@ -146,7 +149,8 @@ $('#scrim').addEventListener('click', () => document.body.classList.remove('nav-
 
 startBackground($('#fx-bg'));
 connectLive();
-subscribe((type) => {
+subscribe((type, data) => {
+  if (type === 'monitor-alert' && data) toast(`${data.title} — open Monitors for details.`, data.title.includes('failed') ? 'bad' : 'warn');
   updateChip();
   if (['plan', 'complete', 'stopped', 'failed', 'status'].includes(type)) renderNav();
 });
