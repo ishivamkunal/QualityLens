@@ -2,7 +2,7 @@
 // so fifty visual changes can be scanned in seconds. Sitewide changes (the
 // same change on many pages) are grouped and can be approved in one go.
 
-import { api, esc, icon, pathOnly, when, toast } from '../lib.js';
+import { api, esc, icon, pathOnly, when, toast, shortSelector } from '../lib.js';
 
 const TILE_W = 300;
 const TILE_H = 170;
@@ -24,6 +24,8 @@ export async function render(root, params, { setCrumbs }) {
   const sitewide = [...groups.values()].filter((g) => g.length > 1);
   let sort = 'page';
   let show = 'both';
+  let hideShifted = true;
+  const shiftedCount = tiles.filter((t) => t.cause && (t.cause.kind === 'shifted' || t.cause.kind === 'masked')).length;
 
   root.innerHTML = `
     <div class="row wrap" style="justify-content:space-between;margin-bottom:16px">
@@ -32,12 +34,13 @@ export async function render(root, params, { setCrumbs }) {
         <p class="lede">${esc(detail.siteName)} · ${visual.length} screenshot${visual.length === 1 ? '' : 's'} differ from the baseline${sitewide.length ? ` · ${sitewide.length} change${sitewide.length === 1 ? '' : 's'} repeat across pages` : ''}</p></div>
       <div class="row wrap">
         <div class="seg" role="group" aria-label="Show">${[['both', 'Before + after'], ['after', 'After only'], ['diff', 'Difference']].map(([k, l]) => `<button class="mode ${show === k ? 'on' : ''}" data-show="${k}">${l}</button>`).join('')}</div>
+        ${shiftedCount ? `<label class="row" style="gap:8px;font-size:13px"><span class="switch"><input type="checkbox" id="hide-shifted" checked><i></i></span>Hide ${shiftedCount} moved or masked</label>` : ''}
         <select class="input" id="sort" style="width:170px" aria-label="Sort"><option value="page">By page</option><option value="size">Biggest first</option></select>
         <a class="btn ghost" href="#/findings/${esc(params.slug)}/${esc(params.runId)}">Back to issues</a>
       </div>
     </div>
     ${sitewide.length ? `<section class="panel pad" style="margin-bottom:18px"><div class="panel-head"><h2>${icon('layers')}Changes that repeat across pages</h2></div>
-      <div class="stack" style="gap:10px">${sitewide.map((g, gi) => `<div class="group-row"><div><strong>${esc(groupTitle(g[0]))}</strong><br><span class="muted">${g.length} screenshots · ${esc([...new Set(g.map((f) => pathOnly(f.page)))].slice(0, 6).join(', '))}${g.length > 6 ? '…' : ''}</span></div>
+      <div class="stack" style="gap:10px">${sitewide.map((g, gi) => `<div class="group-row"><div><strong>${groupTitle(g[0])}</strong><br><span class="muted">${g.length} screenshots · ${esc([...new Set(g.map((f) => pathOnly(f.page)))].slice(0, 6).join(', '))}${g.length > 6 ? '…' : ''}</span></div>
         ${g.some((f) => f.approveFile) ? `<button class="btn sm primary" data-approve-group="${gi}">${icon('check')}Approve on all ${g.length}</button>` : ''}</div>`).join('')}</div></section>` : ''}
     ${tiles.length ? '<div class="sheet" id="sheet"></div>' : `<section class="panel pad empty"><div class="orb"></div><h3>No visual changes</h3><p>Every screenshot in this run matches its baseline.</p></section>`}`;
 
@@ -57,11 +60,11 @@ export async function render(root, params, { setCrumbs }) {
   const paint = async () => {
     const sheet = root.querySelector('#sheet');
     if (!sheet) return;
-    const ordered = [...tiles].sort(sort === 'size' ? (a, b) => (b.r.changedPixels || 0) - (a.r.changedPixels || 0) : (a, b) => a.f.page.localeCompare(b.f.page) || a.i - b.i);
+    const ordered = tiles.filter((t) => !hideShifted || !t.cause || (t.cause.kind !== 'shifted' && t.cause.kind !== 'masked')).sort(sort === 'size' ? (a, b) => (b.r.changedPixels || 0) - (a.r.changedPixels || 0) : (a, b) => a.f.page.localeCompare(b.f.page) || a.i - b.i);
     sheet.innerHTML = ordered.map((t, k) => `<a class="tile" data-k="${k}" href="#/findings/${esc(params.slug)}/${esc(params.runId)}?issue=${esc(fpOf.get(t.f.id) || '')}">
         <div class="tile-imgs ${show}"><div class="crop before"></div><div class="crop after"></div><div class="crop diff"></div></div>
         <div class="tile-cap"><span class="mono">${esc(pathOnly(t.f.page))}</span><span class="muted">${esc((t.f.devices || []).join(', '))} · #${t.i + 1}</span>
-          ${t.cause ? `<span class="tile-cause">${esc(t.cause.selector)} · ${esc(t.cause.summary)}</span>` : `<span class="muted">${Number(t.r.changedPixels || 0).toLocaleString()} px changed</span>`}</div></a>`).join('');
+          ${t.cause ? `<span class="tile-cause" title="${esc(t.cause.selector)}">${t.cause.selector ? `${esc(shortSelector(t.cause.selector))} · ` : ''}${esc(t.cause.summary)}</span>` : `<span class="muted">${Number(t.r.changedPixels || 0).toLocaleString()} px changed</span>`}</div></a>`).join('');
     await Promise.all(ordered.map(async (t, k) => {
       const size = await loadSize(t.f.screenshot);
       const el = sheet.querySelector(`[data-k="${k}"]`);
@@ -78,6 +81,7 @@ export async function render(root, params, { setCrumbs }) {
     paint();
   }));
   root.querySelector('#sort')?.addEventListener('change', (e) => { sort = e.target.value; paint(); });
+  root.querySelector('#hide-shifted')?.addEventListener('change', (e) => { hideShifted = e.target.checked; paint(); });
   root.querySelectorAll('[data-approve-group]').forEach((b) => b.addEventListener('click', async () => {
     const g = sitewide[Number(b.dataset.approveGroup)];
     b.disabled = true;
@@ -95,6 +99,6 @@ export async function render(root, params, { setCrumbs }) {
 }
 
 function groupTitle(f) {
-  const c = (f.causes || [])[0];
-  return c ? `${c.selector} — ${c.summary}` : 'The same region changed';
+  const c = f.groupCause || (f.causes || [])[0];
+  return c ? `<span class="sel" title="${esc(c.selector)}">${esc(shortSelector(c.selector))}</span> — ${esc(c.summary)}` : 'The same region changed';
 }

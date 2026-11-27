@@ -11,6 +11,7 @@
 
 const log = require('../../../utils/logger');
 const { preparePage, loadRuntimeConfig } = require('./prepare-page');
+const { recordElementMap } = require('./element-map');
 
 // Gate state persists across the scenarios captured by one BackstopJS process.
 const state = { clearedGateHosts: new Set() };
@@ -35,5 +36,7 @@ module.exports = async (page, scenario, viewport, isReference) => {
     lateRescue: !!evidence.lateRescue,
     elapsedMs: evidence.elapsedMs,
   };
+  // What is where on the page, for root cause, sitewide grouping and masks.
+  await recordElementMap(page, scenario, viewport, isReference);
   log.debug(`[handler complete] ${scenario.label} in ${evidence.elapsedMs}ms`);
 };

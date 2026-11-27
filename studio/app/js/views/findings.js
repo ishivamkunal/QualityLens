@@ -2,7 +2,7 @@
 // still open, fixed), triage that follows an issue across runs, and the
 // evidence of each occurrence.
 
-import { api, esc, icon, safeUrl, ENGINES, ENGINE_ORDER, pathOnly, when, toast, ticketMarkdown, ticketUrl } from '../lib.js';
+import { api, esc, icon, safeUrl, ENGINES, ENGINE_ORDER, pathOnly, when, toast, ticketMarkdown, ticketUrl, shortSelector } from '../lib.js';
 
 const SEVERITIES = [['critical', 'Critical'], ['major', 'Major'], ['minor', 'Minor']];
 const STATUS = { new: ['info', 'New'], regressed: ['bad', 'Regressed'], ongoing: ['muted', 'Still open'] };
@@ -114,7 +114,7 @@ export async function render(root, params, { setCrumbs }) {
         ${first.screenshot ? `<img class="shot" loading="lazy" src="${esc(safeUrl(first.screenshot))}" alt="">` : `<span class="shot" style="display:grid;place-items:center;color:${ENGINES[i.engine].color}">${icon(ENGINES[i.engine].icon, 'style="width:20px;height:20px"')}</span>`}
         <span style="min-width:0">
           <span class="t">${esc(i.title)}</span>
-          <span class="d" style="display:block">${esc(first.detail || i.detail || '')}</span>
+          <span class="d" style="display:block">${(() => { const c = (first.causes || []).find((x) => x.kind !== 'shifted' && x.kind !== 'masked'); return c ? `<span class="sel">${esc(shortSelector(c.selector))}</span> ${esc(c.summary)}` : esc(first.detail || i.detail || ''); })()}</span>
           <span class="meta"><span style="color:${ENGINES[i.engine].color}">${esc(ENGINES[i.engine].name)}</span>·<span>${i.pages.length > 1 ? `<b>${i.pages.length} pages</b>` : esc(pathOnly(i.pages[0] || first.page))}</span>${i.devices.length ? `·<span>${esc(i.devices.join(', '))}</span>` : ''}
             ${data.previousRunId && st ? `<span class="badge ${st[0]} xs">${st[1]}</span>` : ''}${tr ? `<span class="badge ${tr[1]} xs">${tr[0]}</span>` : ''}</span>
         </span>
@@ -191,7 +191,7 @@ export async function render(root, params, { setCrumbs }) {
           <span class="muted" style="font-size:12px">${issue.seenInRuns > 1 ? `Seen in ${issue.seenInRuns} runs since ${esc(runLabel(issue.firstSeen))}` : 'First seen in this run'}</span></div>
         <h3>${esc(issue.title)}</h3>
         <p style="margin:0;color:var(--muted);word-break:break-word">${esc(f.detail)}</p>
-        ${(f.causes || []).length ? `<div class="causes"><h4>${icon('spark')}What changed</h4><ul>${f.causes.map((x) => `<li><span class="mono">${esc(x.selector)}</span> ${esc(x.summary)}</li>`).join('')}</ul></div>` : ''}
+        ${(f.causes || []).length ? `<div class="causes"><h4>${icon('spark')}What changed</h4><ul>${f.causes.map((x) => `<li><span class="sel" title="${esc(x.selector)}">${esc(shortSelector(x.selector))}</span> ${esc(x.summary)}</li>`).join('')}</ul></div>` : ''}
         ${f.fix ? `<div class="fix-hint"><h4>${icon('spark')}Suggested fix</h4><p>${esc(f.fix.summary)}</p>${f.fix.swatches ? `<div class="row">${f.fix.swatches.map((s) => `<span class="swatch" style="background:${esc(s.bg)};color:${esc(s.fg)}">${esc(s.label)}</span>`).join('')}</div>` : ''}</div>` : ''}
         ${occ.length > 1 ? `<div class="occ"><h4>${occ.length} occurrences <span class="muted">· [ and ] step through</span></h4><div class="occ-list">${occ.map((o, i) => `<button class="occ-chip" data-occ="${i}" aria-pressed="${i === occurrence}">${esc(pathOnly(o.page))}${(o.devices || []).length ? ` <span class="muted">${esc(o.devices.join(', '))}</span>` : ''}</button>`).join('')}</div></div>` : ''}
         <dl>
@@ -324,7 +324,7 @@ export async function render(root, params, { setCrumbs }) {
         const r = await api(`/api/sites/${params.slug}/masks`, { method: 'POST', body: { runId: params.runId, pageLabel: f.pageLabel, viewport: (f.devices || [])[0], rect } });
         box.classList.add('saved');
         box.textContent = r.selector || 'masked';
-        toast(`Masked ${r.selector ? `“${r.selector}”` : 'that area'} on this page from the next run on.`, 'good');
+        toast(`Masked “${r.selector}” on this page from the next run on. Approve this screenshot once so the baseline is captured without it too.`, 'good');
       } catch (err) {
         box.remove();
         toast(err.message, 'bad');

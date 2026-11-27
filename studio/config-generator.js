@@ -348,6 +348,19 @@ function generateRuntimeConfigs(formData, projectRoot, options = {}) {
     testUrls = [...rawUrls]; // baseline — same URLs for ref and test
   }
 
+  // Areas masked from the dashboard (drawn on a screenshot), per page label.
+  const masks = (() => {
+    try {
+      // Same folder resolution as the run output below.
+      const legacy = String(formData.siteName || '').toLowerCase().replace(/[^a-z0-9]+/g, '_');
+      const saved = String(formData.configSlug || '').toLowerCase().replace(/[^a-z0-9]+/g, '_');
+      const slug = fs.existsSync(path.join(projectRoot, 'backstop_data', 'projects', legacy)) ? legacy : (saved || legacy);
+      const list = JSON.parse(fs.readFileSync(path.join(projectRoot, 'backstop_data', 'projects', slug, 'masks.json'), 'utf8'));
+      return Array.isArray(list) ? list : [];
+    } catch (_) { return []; }
+  })();
+  const maskFor = (label) => masks.filter((m) => m.label === label && typeof m.selector === 'string').map((m) => m.selector);
+
   // ── Build scenarios (standard + real device presets) ─────────────────────
   const standardScenarios = rawUrls.map((liveUrl, i) => {
     const testUrl = testUrls[i] || liveUrl;
@@ -368,7 +381,7 @@ function generateRuntimeConfigs(formData, projectRoot, options = {}) {
       delay:                resolveDelay(formData, tpl),
       onBeforeScript:       'runtime-before.js',
       onReadyScript:        'runtime-handler.js',
-      hideSelectors:        stickyForScenario,
+      hideSelectors:        [...stickyForScenario, ...maskFor(label)],
       removeSelectors:      [],
       hoverSelector:        '',
       clickSelector:        '',

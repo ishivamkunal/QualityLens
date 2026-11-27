@@ -16,6 +16,7 @@
 const fs = require('fs');
 const path = require('path');
 const { PROJECT_ROOT: PROJECT_ROOT_FOR_APPROVAL } = require('../../src/utils/project-paths');
+const { explain, mapsFor } = require('./root-cause');
 
 const readJson = (file) => {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; }
@@ -301,6 +302,22 @@ function buildFindings(runDir, serveBase) {
     const entry = review && Array.isArray(review.images) && review.images.find((i) => i.testHash === hash || i.fileName === pair.fileName);
     return entry && !entry.error ? entry.fileName : null;
   };
+  // Root cause from the element maps recorded at capture time; the same
+  // change on several pages shares a changeGroup.
+  const rootCause = (pair) => {
+    const regions = (pair.diff && pair.diff.regions) || [];
+    try {
+      const { reference, test } = mapsFor(runDir, PROJECT_ROOT_FOR_APPROVAL, pair.label, pair.viewportLabel);
+      const { causes, signature } = explain(regions, reference, test);
+      // A masked element still differs from a baseline captured before the mask.
+      const masked = new Set((readJson(path.join(path.dirname(path.dirname(runDir)), 'masks.json')) || []).filter((m) => m.label === pair.label).map((m) => m.selector));
+      for (const c of causes) if (masked.has(c.selector)) { c.kind = 'masked'; c.summary = 'masked area — the baseline predates the mask; approve once to refresh it'; }
+      const geometry = regions.length ? regions.slice(0, 3).map((r) => [r.x >> 3, r.y >> 3, r.width >> 3, r.height >> 3].join(',')).join(';') : null;
+      return { causes, changeGroup: signature || (geometry ? `geo:${pair.viewportLabel}:${geometry}` : null) };
+    } catch (_) {
+      return { causes: [], changeGroup: null };
+    }
+  };
   const approvable = !!(backstopConfig && backstopConfig.paths && backstopConfig.paths.bitmaps_reference
     && !path.resolve(PROJECT_ROOT_FOR_APPROVAL, backstopConfig.paths.bitmaps_reference).startsWith(path.resolve(runDir) + path.sep));
   for (const t of (visual && visual.tests) || []) {
@@ -323,6 +340,7 @@ function buildFindings(runDir, serveBase) {
       regions: Array.isArray(pair.diff && pair.diff.regions) ? pair.diff.regions.slice(0, 50) : [],
       antialiasedPixels: pair.diff ? pair.diff.antialiasedPixels : undefined,
       approveFile: approvable ? captureName(pair) : null,
+      ...rootCause(pair),
       report: report('html_report/index.html'),
     });
   }
@@ -333,6 +351,18 @@ function buildFindings(runDir, serveBase) {
     counts[f.severity] += 1;
     counts.byEngine[f.engine] = (counts.byEngine[f.engine] || 0) + 1;
   }
+  // Sitewide changes: a visual finding joins the group of its cause that is
+  // shared by the most other screenshots ("the header changed on 30 pages").
+  const visualFindings = findings.filter((f) => f.engine === 'visual' && Array.isArray(f.causes));
+  const shared = new Map();
+  const groupable = (c) => c.kind !== 'masked' && c.kind !== 'shifted';
+  for (const f of visualFindings) for (const sig of new Set(f.causes.filter(groupable).map((c) => c.sig))) shared.set(sig, (shared.get(sig) || 0) + 1);
+  for (const f of visualFindings) {
+    let best = null;
+    for (const c of f.causes) if (groupable(c) && (shared.get(c.sig) || 0) > (best ? shared.get(best.sig) : 1)) best = c;
+    if (best) { f.changeGroup = best.sig; f.groupCause = { selector: best.selector, summary: best.summary }; }
+  }
+
   return { findings, counts };
 
   function findVisualReport(dir) {

@@ -1949,6 +1949,23 @@ async function approveBaseline(runDir, runId, files, note) {
       args: { review: requestFile },
     });
     logger.info(`Baseline updated from run ${runId}: ${images.length} screenshot(s).`);
+    // The approved captures' element maps become the baseline's maps too.
+    try {
+      const strip = (s) => String(s || "").replace(/[^a-z0-9_-]/gi, "");
+      const testMaps = path.join(runDir, "element-maps", "test");
+      const refMaps = path.join(path.dirname(reference), "element-maps", "reference");
+      if (fs.existsSync(testMaps)) {
+        fs.mkdirSync(refMaps, { recursive: true });
+        for (const name of fs.readdirSync(testMaps)) {
+          const map = readJsonSafe(path.join(testMaps, name));
+          if (!map) continue;
+          const hit = images.some((i) => i.fileName.includes(`_${strip(map.label)}_`) && i.fileName.endsWith(`_${strip(map.viewport)}.png`));
+          if (hit) fs.copyFileSync(path.join(testMaps, name), path.join(refMaps, name));
+        }
+      }
+    } catch (e) {
+      logger.warn(`Element maps not carried over: ${e.message}`);
+    }
     return { approved: images.length, files: images.map((i) => i.fileName), version: result && (result.id || result.version || null) };
   } finally {
     fs.rmSync(requestFile, { force: true });
@@ -2326,6 +2343,50 @@ async function handleRequest(req, res) {
         sendJson(res, 400, { error: e.message });
       }
       return;
+    }
+  }
+  // Mask an area drawn on a screenshot: the element under it is hidden from
+  // the next captures of that page (its layout space is kept).
+  {
+    const m = pathname.match(/^\/api\/sites\/([a-z0-9_-]{1,120})\/masks$/i);
+    if (m) {
+      const slugDir = path.join(PROJECTS_DIR, m[1]);
+      if (!slugDir.startsWith(PROJECTS_DIR + path.sep) || !fs.existsSync(slugDir)) {
+        sendJson(res, 404, { error: "Site not found" });
+        return;
+      }
+      const file = path.join(slugDir, "masks.json");
+      const masks = readJsonSafe(file) || [];
+      if (req.method === "GET") { sendJson(res, 200, masks); return; }
+      if (req.method === "DELETE") {
+        const body = await readBody(req);
+        const left = masks.filter((x) => !(x.label === body.label && x.selector === body.selector));
+        fs.writeFileSync(file, JSON.stringify(left, null, 2));
+        sendJson(res, 200, { ok: true, count: left.length });
+        return;
+      }
+      if (req.method === "POST") {
+        try {
+          const body = await readBody(req);
+          const runDir = path.join(slugDir, "runs", String(body.runId || ""));
+          if (!/^[0-9]{8}-[0-9]{6}$/.test(String(body.runId)) || !fs.existsSync(runDir)) throw new Error("Run not found");
+          const rect = body.rect || {};
+          if (![rect.x, rect.y, rect.width, rect.height].every((n) => Number.isFinite(n) && n >= 0)) throw new Error("Invalid rectangle");
+          const { mapKey } = require("../engines/visual/runtime/element-map");
+          const { elementAt } = require("../engines/report/root-cause");
+          const map = readJsonSafe(path.join(runDir, "element-maps", "test", `${mapKey(body.pageLabel, body.viewport)}.json`));
+          if (!map) throw new Error("This capture has no element map (it predates them); re-run the visual check, then draw again.");
+          const el = elementAt(map, rect);
+          if (!el) throw new Error("No single element covers that area. Draw around the whole widget (the carousel, the date, the ad).");
+          const entry = { label: String(body.pageLabel), selector: el.s, viewport: String(body.viewport || ""), rect, at: new Date().toISOString() };
+          if (!masks.some((x) => x.label === entry.label && x.selector === entry.selector)) masks.push(entry);
+          fs.writeFileSync(file, JSON.stringify(masks, null, 2));
+          sendJson(res, 200, { ok: true, selector: el.s, count: masks.length });
+        } catch (e) {
+          sendJson(res, 400, { error: e.message });
+        }
+        return;
+      }
     }
   }
   // Approve visual changes as the new baseline. The fork checks both image

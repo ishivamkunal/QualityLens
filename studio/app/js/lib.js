@@ -280,6 +280,12 @@ export function connectLive() {
   return source;
 }
 
+/** The last two parts of a CSS selector: enough to recognise, short enough to read. */
+export function shortSelector(sel) {
+  const parts = String(sel || '').split(' > ');
+  return parts.length > 2 ? `… ${parts.slice(-2).join(' > ')}` : String(sel || '');
+}
+
 // ── Tickets ───────────────────────────────────────────────────────────────
 // An issue as Markdown for GitHub, Jira or Linear, and (when a GitHub
 // repository is set in Settings) a prefilled new-issue link. Nothing is sent
