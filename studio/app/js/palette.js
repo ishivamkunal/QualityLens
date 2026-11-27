@@ -9,8 +9,8 @@ let open = false;
 let host;
 
 const NAV = [
-  ['Overview', '#/', 'radar'], ['New scan', '#/launch', 'rocket'], ['Live', '#/live', 'pulse'], ['Findings', '#/findings', 'list'],
-  ['Accessibility', '#/accessibility', 'access'], ['Site map', '#/map', 'graph'], ['Runs', '#/runs', 'clock'], ['Monitors', '#/monitors', 'bell'],
+  ['Overview', '#/', 'radar'], ['New scan', '#/launch', 'rocket'], ['Runs', '#/runs', 'clock'], ['Monitors', '#/monitors', 'bell'],
+  ['Running scan', '#/live', 'pulse'], ['Latest issues', '#/findings', 'list'], ['Latest accessibility results', '#/accessibility', 'access'], ['Latest links', '#/map', 'graph'],
   ['Browser journeys', '#/journeys', 'journey'], ['API tests', '#/api', 'api'], ['How it works', '#/help', 'help'], ['Settings', '#/settings', 'settings'],
 ];
 
@@ -23,9 +23,8 @@ async function load() {
   for (const s of sites) {
     const r = s.latest;
     base.push({ kind: 'Site', label: s.siteName, sub: `score ${r.score ?? '—'} · ${when(r.finishedAt)}`, href: `#/findings/${s.slug}/${r.runId}`, icon: 'radar' });
-    base.push({ kind: 'Timeline', label: `${s.siteName} — quality over time`, href: `#/site/${s.slug}`, icon: 'pulse' });
-    base.push({ kind: 'Site map', label: `${s.siteName} — site map`, href: `#/map/${s.slug}/${r.runId}`, icon: 'graph' });
-    base.push({ kind: 'Site city', label: `${s.siteName} — 3D site city`, href: `#/city/${s.slug}/${r.runId}`, icon: 'layers' });
+    base.push({ kind: 'History', label: `${s.siteName} — score history and budgets`, href: `#/site/${s.slug}`, icon: 'pulse' });
+    base.push({ kind: 'Links', label: `${s.siteName} — links between pages`, href: `#/map/${s.slug}/${r.runId}`, icon: 'graph' });
   }
   for (const r of runs.slice(0, 30)) base.push({ kind: 'Run', label: `${r.siteName} · ${when(r.finishedAt)}`, sub: `score ${r.score ?? '—'} · ${r.outcome}`, href: `#/run/${r.slug}/${r.runId}`, icon: 'clock' });
   for (const c of (Array.isArray(setups) ? setups : [])) base.push({ kind: 'Setup', label: `Open setup “${c.name || c.slug}”`, href: `#/launch?setup=${encodeURIComponent(c.slug)}`, icon: 'save' });
@@ -58,16 +57,24 @@ function score(text, query) {
   return s;
 }
 
+// Ask is experimental and off unless the server was started with QL_ASK=1.
+let askState = null;
+export function askStatus() {
+  if (!askState) askState = api('/api/ask/status').then((r) => !!(r && r.enabled)).catch(() => false);
+  return askState;
+}
+let askOn = false;
+
 function paint(query) {
   const list = host.querySelector('.pal-list');
-  const ask = query.trim().length > 8 && /\?$|^(why|what|which|how|when|show|list|did)\b/i.test(query.trim());
+  const ask = askOn && query.trim().length > 8 && /\?$|^(why|what|which|how|when|show|list|did)\b/i.test(query.trim());
   const ranked = items.map((it) => ({ it, s: Math.max(score(it.label, query), score(`${it.kind} ${it.label} ${it.sub || ''}`, query) * 0.8) }))
     .filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 40).map((x) => x.it);
   const rows = (ask ? [{ kind: 'Ask', label: `Ask about your runs: “${query.trim()}”`, ask: query.trim(), icon: 'spark' }] : []).concat(ranked);
   list.innerHTML = rows.length ? rows.map((it, i) => `<li role="option" class="pal-item" data-i="${i}" aria-selected="${i === 0}">
       <span class="pal-ic ${it.sev || ''}">${icon(it.icon || 'arrow')}</span>
       <span class="pal-text"><span class="pal-label">${esc(it.label)}</span>${it.sub ? `<span class="pal-sub">${esc(it.sub)}</span>` : ''}</span>
-      <span class="pal-kind">${esc(it.kind)}</span></li>`).join('') : '<li class="pal-empty">Nothing matches. Ending with “?” asks the local model.</li>';
+      <span class="pal-kind">${esc(it.kind)}</span></li>`).join('') : `<li class="pal-empty">Nothing matches.${askOn ? ' Ending with “?” asks the local model.' : ''}</li>`;
   list._rows = rows;
 }
 
@@ -103,13 +110,14 @@ function move(step) {
 export async function openPalette(initial = '') {
   if (open) return;
   open = true;
+  askOn = await askStatus();
   host = document.createElement('div');
   host.className = 'palette-wrap';
   host.innerHTML = `<div class="palette" role="dialog" aria-modal="true" aria-label="Command palette">
-      <div class="pal-search">${icon('search')}<input class="pal-input" placeholder="Jump to a site, run, issue or screen — or ask a question?" aria-label="Search everything" autocomplete="off"><kbd>Esc</kbd></div>
+      <div class="pal-search">${icon('search')}<input class="pal-input" placeholder="${askOn ? 'Jump to a site, run, issue or screen — or ask a question?' : 'Jump to a site, run, issue or screen'}" aria-label="Search everything" autocomplete="off"><kbd>Esc</kbd></div>
       <div class="pal-answer" hidden></div>
       <ul class="pal-list" role="listbox"></ul>
-      <div class="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span>end with <kbd>?</kbd> to ask</span></div>
+      <div class="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span>${askOn ? '<span>end with <kbd>?</kbd> to ask</span>' : ''}</div>
     </div>`;
   document.body.append(host);
   const input = host.querySelector('.pal-input');

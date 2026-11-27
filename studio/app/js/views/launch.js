@@ -54,8 +54,8 @@ export async function render(root, params, { setCrumbs }) {
 
   root.innerHTML = `
     <div class="row wrap" style="justify-content:space-between;margin-bottom:22px">
-      <div><p class="eyebrow">New scan</p><h1 class="title">Launch a <span class="grad-text">quality sweep</span></h1>
-        <p class="lede">Pick the pages and what to look for. Every check runs in a real browser; you can watch it happen live.</p></div>
+      <div><h1 class="title">New scan</h1>
+        <p class="lede">Choose the pages and the checks. Each check runs in a real browser on this computer.</p></div>
       <div class="row wrap">
         <select class="input" id="setup-select" aria-label="Saved setups" style="width:240px">
           <option value="">Saved setups…</option>${configs.map((c) => `<option value="${esc(c.slug)}">${esc(c.name || c.slug)}</option>`).join('')}

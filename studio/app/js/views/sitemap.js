@@ -1,22 +1,22 @@
 // Site map: a live force-directed graph of pages and the links between them.
 
-import { api, esc, icon, safeUrl, reducedMotion } from '../lib.js';
+import { api, esc, icon, safeUrl, reducedMotion, themeColor } from '../lib.js';
 
 const STATUS = {
-  broken: { color: '#ff5572', label: 'Broken link target' },
-  'env-leak': { color: '#ff5fd2', label: 'Non-production target' },
-  blocked: { color: '#ffc547', label: 'Blocked / guarded' },
-  redirect: { color: '#5aaaff', label: 'Redirects' },
-  ok: { color: '#45f0ff', label: 'Internal page' },
-  external: { color: '#8d7dff', label: 'External site' },
-  skipped: { color: '#5a6684', label: 'Not checked' },
+  broken: { color: '#e0453a', label: 'Broken link target' },
+  'env-leak': { color: '#c94f9b', label: 'Non-production target' },
+  blocked: { color: '#d18f00', label: 'Blocked / guarded' },
+  redirect: { color: '#2f7fe0', label: 'Redirects' },
+  ok: { color: '#3b78e7', label: 'Internal page' },
+  external: { color: '#7a5ccf', label: 'External site' },
+  skipped: { color: '#8a939e', label: 'Not checked' },
 };
-const VERDICT = { healthy: '#34f0a3', 'needs-review': '#ffc547', down: '#ff5572' };
+const VERDICT = { healthy: '#2e9e4f', 'needs-review': '#d18f00', down: '#e0453a' };
 
 export async function render(root, params, { setCrumbs }) {
   setCrumbs(['Site map']);
   if (!params.slug) {
-    root.innerHTML = `<section class="panel pad empty"><div class="orb"></div><h3>No site map yet</h3><p>Run a scan with the Links check to map how your pages connect.</p><a class="btn primary" href="#/launch">${icon('rocket')}Launch a scan</a></section>`;
+    root.innerHTML = `<section class="panel pad empty"><h3>No site map yet</h3><p>Run a scan with the Links check to map how your pages connect.</p><a class="btn primary" href="#/launch">${icon('rocket')}Launch a scan</a></section>`;
     return null;
   }
   root.innerHTML = '<div class="panel skeleton map-stage"></div>';
@@ -24,19 +24,19 @@ export async function render(root, params, { setCrumbs }) {
     api(`/api/runs/${params.slug}/${params.runId}/graph`),
     api(`/api/runs/${params.slug}/${params.runId}`),
   ]);
-  setCrumbs(['Site map', detail.siteName]);
+  setCrumbs(['Runs', detail.siteName, 'Links']);
 
   if (!graph.edges.length) {
-    root.innerHTML = `<section class="panel pad empty"><div class="orb"></div><h3>No links in this run</h3><p>The site map is built from the Links check. Run a scan with Links turned on.</p>
-      <div class="row" style="justify-content:center"><a class="btn primary" href="#/launch">${icon('rocket')}Launch a scan</a><a class="btn" href="#/findings/${esc(params.slug)}/${esc(params.runId)}">Findings</a></div></section>`;
+    root.innerHTML = `<section class="panel pad empty"><h3>No links in this run</h3><p>The site map is built from the Links check. Run a scan with Links turned on.</p>
+      <div class="row" style="justify-content:center"><a class="btn primary" href="#/launch">${icon('rocket')}Launch a scan</a></div></section>`;
     return null;
   }
 
   const problems = graph.nodes.filter((n) => ['broken', 'env-leak', 'blocked'].includes(n.status)).length;
   root.innerHTML = `
-    <div class="row wrap" style="justify-content:space-between;margin-bottom:16px">
-      <div><p class="eyebrow">Site map</p><h1 class="title" style="font-size:32px">${esc(detail.siteName)}</h1>
-        <p class="lede">${graph.totals.nodes} destinations · ${graph.totals.edges} links${problems ? ` · <span style="color:var(--bad)">${problems} problem target${problems === 1 ? '' : 's'}</span>` : ''}${graph.totals.shownNodes < graph.totals.nodes ? ` · showing the ${graph.totals.shownNodes} most connected` : ''}</p></div>
+    <div class="view-head">
+      <div><h2>Links between pages</h2>
+        <span class="muted">${graph.totals.nodes} destinations · ${graph.totals.edges} links${problems ? ` · <span style="color:var(--bad)">${problems} problem target${problems === 1 ? '' : 's'}</span>` : ''}${graph.totals.shownNodes < graph.totals.nodes ? ` · showing the ${graph.totals.shownNodes} most connected` : ''}</span></div>
       <div class="row wrap">
         <button class="chip" id="t-external" aria-pressed="true">External sites</button>
         <button class="chip" id="t-problems" aria-pressed="false">Only problems</button>
@@ -47,7 +47,7 @@ export async function render(root, params, { setCrumbs }) {
       <canvas id="map" role="img" aria-label="Graph of ${graph.nodes.length} pages and their links. Use the list in the side panel for details."></canvas>
       <div class="map-overlay"><div class="panel legend">
         ${['ok', 'redirect', 'external', 'broken', 'env-leak', 'blocked'].map((k) => `<span><i style="background:${STATUS[k].color}"></i>${STATUS[k].label}</span>`).join('')}
-        <span><i style="background:transparent;border:2px solid #34f0a3"></i>Scanned page (ring = health)</span>
+        <span><i style="background:transparent;border:2px solid #2e9e4f"></i>Scanned page (ring = health)</span>
       </div></div>
       <div class="map-tip" id="tip" hidden></div>
       <aside class="panel map-side" id="side"></aside>
@@ -164,7 +164,7 @@ export async function render(root, params, { setCrumbs }) {
       const [x1, y1] = toScreen(e.s); const [x2, y2] = toScreen(e.t);
       const bad = e.category === 'broken' || e.category === 'env-leak';
       const lit = focus && (e.s === focus || e.t === focus);
-      ctx.strokeStyle = bad ? STATUS[e.category].color : lit ? 'rgba(69,240,255,0.8)' : 'rgba(130,170,255,0.13)';
+      ctx.strokeStyle = bad ? STATUS[e.category].color : lit ? 'rgba(59,120,231,0.8)' : 'rgba(138,147,158,0.13)';
       ctx.globalAlpha = focus && !lit ? 0.25 : bad ? 0.75 : 1;
       ctx.lineWidth = (bad || lit ? 1.6 : 1) * dpr;
       ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
@@ -172,7 +172,6 @@ export async function render(root, params, { setCrumbs }) {
       if (bad && !reducedMotion()) {
         const p = (t * 0.5 + e.phase) % 1;
         ctx.fillStyle = STATUS[e.category].color;
-        ctx.shadowColor = STATUS[e.category].color; ctx.shadowBlur = 10 * dpr;
         ctx.beginPath(); ctx.arc(x1 + (x2 - x1) * p, y1 + (y2 - y1) * p, 2.4 * dpr, 0, Math.PI * 2); ctx.fill();
         ctx.shadowBlur = 0;
       }
@@ -190,7 +189,7 @@ export async function render(root, params, { setCrumbs }) {
     ctx.textAlign = 'center';
     for (const [name, g] of groups) {
       if (g.n < 3) continue;
-      ctx.fillStyle = name.startsWith('↗') ? 'rgba(141,125,255,0.35)' : 'rgba(69,240,255,0.32)';
+      ctx.fillStyle = name.startsWith('↗') ? 'rgba(122,92,207,0.35)' : 'rgba(59,120,231,0.32)';
       ctx.font = `700 ${13 * dpr}px "Segoe UI", system-ui, sans-serif`;
       ctx.fillText(`${name} · ${g.n}`, g.x / g.n, g.minY - 22 * dpr);
     }
@@ -200,17 +199,16 @@ export async function render(root, params, { setCrumbs }) {
       if (!visible(n)) continue;
       const [x, y] = toScreen(n);
       const r = n.radius * Math.max(0.6, Math.min(1.6, view.k)) * dpr;
-      const color = n.scanned ? '#eaf0ff' : (STATUS[n.status] || STATUS.ok).color;
+      const color = n.scanned ? themeColor('--text') : (STATUS[n.status] || STATUS.ok).color;
       const dim = focus && n !== focus && !linked.has(n);
       ctx.globalAlpha = dim ? 0.25 : 1;
       if (['broken', 'env-leak'].includes(n.status) || n === focus) {
-        ctx.shadowColor = n === focus ? '#45f0ff' : color; ctx.shadowBlur = 18 * dpr;
       }
-      ctx.fillStyle = n.scanned ? '#0b111e' : color;
+      ctx.fillStyle = n.scanned ? themeColor('--panel') : color;
       ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
       ctx.shadowBlur = 0;
       if (n.scanned) {
-        ctx.strokeStyle = VERDICT[n.verdict] || '#45f0ff';
+        ctx.strokeStyle = VERDICT[n.verdict] || '#3b78e7';
         ctx.lineWidth = 3 * dpr;
         ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
         ctx.fillStyle = color;
@@ -233,9 +231,9 @@ export async function render(root, params, { setCrumbs }) {
       const box = { x: l.x - 2, y: l.y - h + 2, w: w + 4, h };
       if (l.priority < 4 && placed.some((p) => box.x < p.x + p.w && box.x + box.w > p.x && box.y < p.y + p.h && box.y + box.h > p.y)) continue;
       placed.push(box);
-      ctx.fillStyle = 'rgba(3,5,10,0.72)';
+      ctx.fillStyle = themeColor('--panel');
       ctx.fillRect(box.x, box.y, box.w, box.h);
-      ctx.fillStyle = l.dim ? 'rgba(234,240,255,0.4)' : '#eaf0ff';
+      ctx.fillStyle = l.dim ? themeColor('--dim') : themeColor('--text');
       ctx.fillText(text, l.x, l.y);
     }
   };
@@ -316,8 +314,8 @@ export async function render(root, params, { setCrumbs }) {
   const paintSide = () => {
     if (!selected) {
       const worst = nodes.filter((n) => ['broken', 'env-leak', 'blocked'].includes(n.status));
-      side.innerHTML = `<p class="eyebrow">Overview</p><h3 style="margin:6px 0 12px">${worst.length ? `${worst.length} problem destination${worst.length === 1 ? '' : 's'}` : 'Every link destination is healthy'}</h3>
-        <div class="stack" style="gap:8px">${(worst.length ? worst : nodes.filter((n) => n.scanned)).slice(0, 30).map((n) => `<button class="filter-option" data-node="${esc(n.id)}"><span class="sev-dot" style="background:${n.scanned ? (VERDICT[n.verdict] || '#45f0ff') : STATUS[n.status].color}"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(n.label)}</span><span class="c">${n.inbound}</span></button>`).join('')}</div>
+      side.innerHTML = `<p class="eyebrow">Overview</p><h2 style="margin:6px 0 12px;font-size:17px">${worst.length ? `${worst.length} problem destination${worst.length === 1 ? '' : 's'}` : 'Every link destination is healthy'}</h2>
+        <div class="stack" style="gap:8px">${(worst.length ? worst : nodes.filter((n) => n.scanned)).slice(0, 30).map((n) => `<button class="filter-option" data-node="${esc(n.id)}"><span class="sev-dot" style="background:${n.scanned ? (VERDICT[n.verdict] || '#3b78e7') : STATUS[n.status].color}"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(n.label)}</span><span class="c">${n.inbound}</span></button>`).join('')}</div>
         <p class="muted" style="font-size:12px;margin-top:14px">Drag to move, scroll to zoom, click a dot for details.</p>`;
     } else {
       const inbound = edges.filter((e) => e.t === selected);
@@ -326,7 +324,7 @@ export async function render(root, params, { setCrumbs }) {
       side.innerHTML = `<button class="btn sm ghost" id="side-back">${icon('x')}Close</button>
         ${selected.thumb ? `<img src="${esc(safeUrl(selected.thumb))}" alt="" style="width:100%;border-radius:12px;margin:12px 0;border:1px solid var(--line)">` : ''}
         <p class="eyebrow" style="margin-top:12px">${esc((STATUS[selected.status] || STATUS.ok).label)}${selected.scanned ? ' · scanned page' : ''}</p>
-        <h3 style="margin:6px 0;word-break:break-all">${esc(selected.label)}</h3>
+        <h2 style="margin:6px 0;word-break:break-all;font-size:17px">${esc(selected.label)}</h2>
         ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener" style="word-break:break-all;font-size:12.5px">${esc(selected.url)}</a>` : ''}
         <div class="counters" style="margin:14px 0"><div class="counter"><div class="n">${inbound.length}</div><div class="l">pages link here</div></div><div class="counter"><div class="n">${outbound.length}</div><div class="l">links out</div></div></div>
         ${inbound.length ? `<p class="eyebrow">Linked from</p>${inbound.slice(0, 12).map((e) => `<button class="filter-option" data-node="${esc(e.s.id)}"><span class="sev-dot" style="background:${(STATUS[e.category] || STATUS.ok).color}"></span>${esc(e.s.label)}</button>`).join('')}` : ''}

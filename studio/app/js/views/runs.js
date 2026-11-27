@@ -1,7 +1,6 @@
 // Runs: the history list, and a run's detail page.
 
 import { api, esc, icon, safeUrl, tone, gradeLabel, when, duration, pathOnly } from '../lib.js';
-import { scoreRing, animateIn } from '../fx.js';
 import { runsTable, bindRows, engineCards } from './command.js';
 
 const REPORT_NAMES = { comparison: 'Visual comparison', link: 'Links', image: 'Images', console: 'Browser errors', consoleExcel: 'Errors (Excel)', layout: 'Layout', health: 'Health', audit: 'Lighthouse' };
@@ -19,17 +18,17 @@ async function renderList(root, { setCrumbs }) {
   let outcome = '';
   root.innerHTML = `
     <div class="row wrap" style="justify-content:space-between;margin-bottom:20px">
-      <div><p class="eyebrow">History</p><h1 class="title" style="font-size:34px">Every run, scored</h1>
+      <div><h1 class="title">Runs</h1>
         <p class="lede">${runs.length} run${runs.length === 1 ? '' : 's'} across ${sites.length} website${sites.length === 1 ? '' : 's'}.</p></div>
       <div class="row wrap">
         <select class="input" id="r-site" aria-label="Website" style="width:220px"><option value="">All websites</option>${sites.map(([s, n]) => `<option value="${esc(s)}">${esc(n)}</option>`).join('')}</select>
-        <select class="input" id="r-outcome" aria-label="Result" style="width:180px"><option value="">Any result</option><option value="completed">Clean</option><option value="issues-found">Findings</option><option value="failed">Failed</option><option value="stopped">Stopped</option></select>
+        <select class="input" id="r-outcome" aria-label="Result" style="width:180px"><option value="">Any result</option><option value="completed">Passed</option><option value="issues-found">Issues found</option><option value="failed">Failed</option><option value="stopped">Stopped</option></select>
       </div>
     </div>
     <section class="panel pad" id="r-table"></section>`;
   const paint = () => {
     const shown = runs.filter((r) => (!site || r.slug === site) && (!outcome || r.outcome === outcome));
-    root.querySelector('#r-table').innerHTML = shown.length ? runsTable(shown) : `<div class="empty"><div class="orb"></div><h3>No runs here</h3><p>${runs.length ? 'No run matches these filters.' : 'Launch a scan to start the history.'}</p></div>`;
+    root.querySelector('#r-table').innerHTML = shown.length ? runsTable(shown) : `<div class="empty"><h3>No runs here</h3><p>${runs.length ? 'No run matches these filters.' : 'Launch a scan to start the history.'}</p></div>`;
     bindRows(root);
   };
   root.querySelector('#r-site').addEventListener('change', (e) => { site = e.target.value; paint(); });
@@ -42,7 +41,7 @@ async function renderDetail(root, params, { setCrumbs }) {
   root.innerHTML = '<div class="panel skeleton" style="height:260px"></div>';
   const run = await api(`/api/runs/${params.slug}/${params.runId}`);
   setCrumbs(['Runs', run.siteName]);
-  const outcome = { completed: ['good', 'Clean'], 'issues-found': ['warn', 'Findings to review'], failed: ['bad', 'Failed'], stopped: ['muted', 'Stopped'] }[run.outcome] || ['muted', run.outcome];
+  const _outcome = { completed: ['good', 'Clean'], 'issues-found': ['warn', 'Findings to review'], failed: ['bad', 'Failed'], stopped: ['muted', 'Stopped'] }[run.outcome] || ['muted', run.outcome];
   const reports = Object.entries(run.reports || {}).filter(([, url]) => url);
   const vital = (label, value, fmt, good, ok) => {
     if (typeof value !== 'number') return '';
@@ -55,25 +54,10 @@ async function renderDetail(root, params, { setCrumbs }) {
   };
 
   root.innerHTML = `
-    <section class="panel run-hero">
-      ${scoreRing(run.score)}
-      <div style="min-width:0">
-        <p class="eyebrow">${esc(when(run.finishedAt))} · ${esc(duration(run.durationMs))} · <span class="mono">${esc(run.runId)}</span></p>
-        <h1 class="title" style="font-size:36px">${esc(run.siteName)}</h1>
-        <div class="row wrap"><span class="badge ${outcome[0]}"><span class="pip"></span>${esc(outcome[1])}</span><span class="badge ${tone(run.score)}">${esc(gradeLabel(run.score))}</span>
-          <span class="muted">${(run.plan.pages || []).length} page${(run.plan.pages || []).length === 1 ? '' : 's'} × ${(run.plan.viewports || []).length} screen${(run.plan.viewports || []).length === 1 ? '' : 's'}</span></div>
-        ${run.error ? `<p style="color:var(--bad);margin:12px 0 0">${esc(run.error)}</p>` : ''}
-      </div>
-      <div class="stack" style="gap:10px">
-        <a class="btn primary" href="#/findings/${esc(run.slug)}/${esc(run.runId)}">${icon('list')}Explore findings</a>
-        <a class="btn" href="#/map/${esc(run.slug)}/${esc(run.runId)}">${icon('graph')}Site map</a>
-        <a class="btn ghost" href="#/city/${esc(run.slug)}/${esc(run.runId)}">${icon('layers')}Site city</a>
-        <a class="btn ghost" href="#/site/${esc(run.slug)}">${icon('pulse')}Timeline</a>
-      </div>
-    </section>
+    ${run.error ? `<section class="panel pad" style="border-color:var(--bad);margin-bottom:20px"><strong style="color:var(--bad)">This run failed.</strong> ${esc(run.error)}</section>` : ''}
 
-    <section style="margin-top:22px">
-      <div class="panel-head"><h2>Engines</h2></div>
+    <section>
+      <div class="panel-head"><h2>Checks</h2></div>
       <div class="engines">${engineCards(run.engineScores, run.findings, run.slug, run.runId)}</div>
     </section>
 
@@ -111,7 +95,6 @@ async function renderDetail(root, params, { setCrumbs }) {
       <div class="panel-head"><h2>Evidence</h2><div class="grow"></div><button class="btn sm" id="ev-verify">${icon('shield')}Verify again</button></div>
       <div id="ev-body"><span class="muted">Checking every file against the run's seal…</span></div>
     </section>`;
-  animateIn(root);
   const paintEvidence = async () => {
     const body = root.querySelector('#ev-body');
     if (!body) return;

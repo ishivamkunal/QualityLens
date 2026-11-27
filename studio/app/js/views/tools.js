@@ -8,7 +8,7 @@ const ACTIONS = [['click', 'Click'], ['fill', 'Type into'], ['assertVisible', 'C
 function historyTable(runs, projects) {
   if (!runs.length) return '<p class="muted" style="margin:0">No runs yet.</p>';
   const name = (id) => (projects.find((p) => p.id === id) || {}).url || '—';
-  return `<table class="runs-table"><thead><tr><th>Result</th><th>Target</th><th>Findings</th><th>When</th><th></th></tr></thead><tbody>
+  return `<table class="runs-table"><thead><tr><th>Result</th><th>Target</th><th>Findings</th><th>When</th><th><span class="sr-only">Open</span></th></tr></thead><tbody>
     ${runs.map((r) => {
       const [t, l] = RUN_STATUS[r.status] || ['muted', r.status];
       return `<tr data-run="${esc(r.id)}" tabindex="0"><td><span class="badge ${t}"><span class="pip"></span>${esc(l)}</span></td>
@@ -44,7 +44,7 @@ export async function journeys(root, _params, { setCrumbs }) {
   let current = null;
 
   root.innerHTML = `
-    <div style="margin-bottom:20px"><p class="eyebrow">Tools</p><h1 class="title" style="font-size:34px">Browser journeys</h1>
+    <div style="margin-bottom:20px"><h1 class="title">Browser journeys</h1>
       <p class="lede">Script what a user does — click, type, check — and replay it in Chromium, Firefox or WebKit. Every run keeps a screenshot, a video and a Playwright trace.</p></div>
     <div class="grid cols-2" style="align-items:start">
       <form class="panel pad stack" id="j-form" novalidate>
@@ -122,7 +122,7 @@ export async function journeys(root, _params, { setCrumbs }) {
 export async function apiTests(root, _params, { setCrumbs }) {
   setCrumbs(['Tools', 'API tests']);
   root.innerHTML = `
-    <div style="margin-bottom:20px"><p class="eyebrow">Tools</p><h1 class="title" style="font-size:34px">API tests</h1>
+    <div style="margin-bottom:20px"><h1 class="title">API tests</h1>
       <p class="lede">Call an endpoint, check the status and the response, and keep the result. Useful for the health and search endpoints behind a website.</p></div>
     <div class="grid cols-2" style="align-items:start">
       <form class="panel pad stack" id="a-form" novalidate>

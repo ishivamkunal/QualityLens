@@ -1,7 +1,6 @@
 // App shell: one sidebar for everything, routing, live status.
 
-import { $, esc, icon, live, connectLive, subscribe, refreshStatus, api, toast } from './lib.js';
-import { startBackground } from './fx.js';
+import { $, esc, icon, live, connectLive, subscribe, refreshStatus, api, toast, when, duration, tone } from './lib.js';
 import * as command from './views/command.js';
 import * as launch from './views/launch.js';
 import * as liveView from './views/live.js';
@@ -14,23 +13,17 @@ import { settings, help } from './views/settings.js';
 import * as changes from './views/changes.js';
 import * as replay from './views/replay.js';
 import * as siteView from './views/site.js';
-import * as city from './views/city.js';
 import * as monitorsView from './views/monitors.js';
-import { installPalette, openPalette } from './palette.js';
+import { installPalette, openPalette, askStatus } from './palette.js';
 
-// The whole product in one menu. Order follows the usual job:
-// start a scan, watch it, read the results, then the deeper tools.
+// The menu holds places, not tools: results live inside a run, reached from
+// Overview or Runs. Order follows the job: look, start a scan, look back.
 const NAV = [
-  { group: 'Website quality' },
   { id: 'overview', href: '#/', label: 'Overview', icon: 'radar' },
   { id: 'launch', href: '#/launch', label: 'New scan', icon: 'rocket' },
-  { id: 'live', href: '#/live', label: 'Live', icon: 'pulse' },
-  { id: 'findings', href: '#/findings', label: 'Findings', icon: 'list' },
-  { id: 'accessibility', href: '#/accessibility', label: 'Accessibility', icon: 'access' },
-  { id: 'map', href: '#/map', label: 'Site map', icon: 'graph' },
   { id: 'runs', href: '#/runs', label: 'Runs', icon: 'clock' },
   { id: 'monitors', href: '#/monitors', label: 'Monitors', icon: 'bell' },
-  { group: 'Tools' },
+  { group: 'More tests' },
   { id: 'journeys', href: '#/journeys', label: 'Browser journeys', icon: 'journey' },
   { id: 'api', href: '#/api', label: 'API tests', icon: 'api' },
   { group: 'Help' },
@@ -38,29 +31,72 @@ const NAV = [
   { id: 'settings', href: '#/settings', label: 'Settings', icon: 'settings' },
 ];
 
+// One run, one page: a shared header and these tabs.
+const RUN_TABS = [
+  ['run', 'Summary'],
+  ['findings', 'Issues'],
+  ['changes', 'Visual changes'],
+  ['accessibility', 'Accessibility'],
+  ['map', 'Links'],
+];
+
 const RUN = '([\\w-]+)\\/([\\d-]+)';
+// [pattern, menu item, view, kind, run tab]
 const ROUTES = [
   ['^/?$', 'overview', command.render],
   ['^/launch$', 'launch', launch.render],
-  ['^/live$', 'live', liveView.render],
+  ['^/live$', 'runs', liveView.render],
   ['^/runs$', 'runs', runs.render],
-  [`^/run/${RUN}$`, 'runs', runs.render, true],
-  ['^/findings$', 'findings', findings.render, 'latest'],
-  [`^/findings/${RUN}$`, 'findings', findings.render, true],
-  ['^/map$', 'map', sitemap.render, 'latest'],
-  [`^/map/${RUN}$`, 'map', sitemap.render, true],
-  [`^/changes/${RUN}$`, 'findings', changes.render, true],
-  [`^/page/${RUN}$`, 'runs', replay.render, true],
-  [`^/city/${RUN}$`, 'map', city.render, true],
+  [`^/run/${RUN}$`, 'runs', runs.render, true, 'run'],
+  ['^/findings$', 'runs', findings.render, 'latest'],
+  [`^/findings/${RUN}$`, 'runs', findings.render, true, 'findings'],
+  ['^/map$', 'runs', sitemap.render, 'latest'],
+  [`^/map/${RUN}$`, 'runs', sitemap.render, true, 'map'],
+  [`^/changes/${RUN}$`, 'runs', changes.render, true, 'changes'],
+  [`^/page/${RUN}$`, 'runs', replay.render, true, 'run'],
   ['^/site/([\\w-]+)$', 'runs', siteView.render, 'site'],
-  ['^/accessibility$', 'accessibility', accessibility.render],
-  [`^/accessibility/${RUN}$`, 'accessibility', accessibility.render, true],
+  ['^/accessibility$', 'runs', accessibility.render, 'latest'],
+  [`^/accessibility/${RUN}$`, 'runs', accessibility.render, true, 'accessibility'],
   ['^/monitors$', 'monitors', monitorsView.render],
   ['^/journeys$', 'journeys', journeys],
   ['^/api$', 'api', apiTests],
   ['^/settings$', 'settings', settings],
   ['^/help$', 'help', help],
 ];
+
+// Addresses that moved. Old links in PR comments, monitor alerts and
+// evidence packs keep working.
+const MOVED = [
+  [new RegExp(`^/city/${RUN}$`), (m) => `#/map/${m[1]}/${m[2]}`],
+];
+
+const OUTCOME = { completed: ['good', 'Passed'], 'issues-found': ['warn', 'Issues found'], failed: ['bad', 'Failed'], stopped: ['muted', 'Stopped'] };
+
+/** Header and tabs shared by every screen of one run; returns the body element. */
+async function runShell(view, slug, runId, tab) {
+  const [run, all] = await Promise.all([api(`/api/runs/${slug}/${runId}`), api('/api/runs').catch(() => [])]);
+  const siblings = all.filter((r) => r.slug === slug).slice(0, 30);
+  const outcome = OUTCOME[run.outcome] || ['muted', run.outcome || 'Unknown'];
+  const pages = ((run.plan && run.plan.pages) || []).length;
+  const screens = ((run.plan && run.plan.viewports) || []).length;
+  view.innerHTML = `
+    <header class="run-head">
+      <div class="run-title">
+        <h1>${esc(run.siteName)}</h1>
+        <div class="run-meta"><span>${esc(when(run.finishedAt))}</span><span>${esc(duration(run.durationMs))}</span><span>${pages} page${pages === 1 ? '' : 's'} × ${screens} screen${screens === 1 ? '' : 's'}</span><span class="mono">${esc(run.runId)}</span></div>
+      </div>
+      <div class="run-actions">
+        ${typeof run.score === 'number' ? `<span class="score-pill ${tone(run.score)}" title="Quality score">${run.score}</span>` : ''}
+        <span class="badge ${outcome[0]}"><span class="pip"></span>${esc(outcome[1])}</span>
+        ${siblings.length > 1 ? `<select class="input sm" id="run-switch" aria-label="Show another run of this site">${siblings.map((r) => `<option value="${esc(r.runId)}" ${r.runId === runId ? 'selected' : ''}>${esc(when(r.finishedAt))}${typeof r.score === 'number' ? ` · ${r.score}` : ''}</option>`).join('')}</select>` : ''}
+        <a class="btn sm" href="#/site/${esc(slug)}">${icon('pulse')}History</a>
+      </div>
+    </header>
+    <nav class="tabs" aria-label="Run sections">${RUN_TABS.map(([id, label]) => `<a href="#/${id}/${esc(slug)}/${esc(runId)}" ${id === tab ? 'aria-current="page"' : ''}>${esc(label)}</a>`).join('')}</nav>
+    <div class="run-body"></div>`;
+  view.querySelector('#run-switch')?.addEventListener('change', (e) => { location.hash = `#/${tab}/${slug}/${e.target.value}`; });
+  return view.querySelector('.run-body');
+}
 
 let cleanup = null;
 let activeId = 'overview';
@@ -69,7 +105,7 @@ function renderNav() {
   $('#nav-links').innerHTML = NAV.map((n) => (n.group
     ? `<div class="nav-group">${esc(n.group)}</div>`
     : `<a class="nav" href="${n.href}" ${n.id === activeId ? 'aria-current="page"' : ''}>
-        ${icon(n.icon)}<span>${esc(n.label)}</span>${n.id === 'live' && live.state === 'running' ? '<i class="live-dot" aria-label="scan running"></i>' : ''}
+        ${icon(n.icon)}<span>${esc(n.label)}</span>${n.id === 'runs' && live.state === 'running' ? '<i class="live-dot" aria-label="scan running"></i>' : ''}
       </a>`)).join('');
 }
 
@@ -87,10 +123,11 @@ async function route() {
     return;
   }
   const [path, queryString] = raw.slice(1).split('?');
+  for (const [re, to] of MOVED) { const m = path.match(re); if (m) { location.replace(to(m)); return; } }
   let match = null;
-  for (const [pattern, id, view, kind] of ROUTES) {
+  for (const [pattern, id, view, kind, tab] of ROUTES) {
     const m = path.match(new RegExp(pattern));
-    if (m) { match = { id, view, kind, params: { slug: kind === true || kind === 'site' ? m[1] : undefined, runId: kind === true ? m[2] : undefined, query: new URLSearchParams(queryString || '') } }; break; }
+    if (m) { match = { id, view, kind, tab, params: { slug: kind === true || kind === 'site' ? m[1] : undefined, runId: kind === true ? m[2] : undefined, query: new URLSearchParams(queryString || '') } }; break; }
   }
   if (!match) { location.replace('#/'); return; }
 
@@ -99,7 +136,8 @@ async function route() {
     try {
       const all = await api('/api/runs');
       const latest = all.find((r) => r.outcome !== 'stopped' && r.outcome !== 'failed') || all[0];
-      if (latest) { location.replace(`#/${match.id}/${latest.slug}/${latest.runId}`); return; }
+      const name = path.replace(/^\/+/, '');
+      if (latest) { location.replace(`#/${name}/${latest.slug}/${latest.runId}`); return; }
     } catch (_) { /* render the empty state */ }
   }
 
@@ -110,13 +148,11 @@ async function route() {
   document.body.classList.remove('nav-open');
   const view = $('#view');
   view.innerHTML = '';
-  view.style.animation = 'none';
-  void view.offsetWidth;
-  view.style.animation = '';
   try {
-    cleanup = await match.view(view, match.params, { setCrumbs });
+    const body = match.tab ? await runShell(view, match.params.slug, match.params.runId, match.tab) : view;
+    cleanup = await match.view(body, match.params, { setCrumbs, inRun: !!match.tab });
   } catch (e) {
-    view.innerHTML = `<div class="panel pad empty"><div class="orb"></div><h3>This page could not load</h3><p>${esc(e.message)}</p><a class="btn" href="#/">Back to Overview</a></div>`;
+    view.innerHTML = `<div class="panel pad empty"><h2>This page could not load</h2><p>${esc(e.message)}</p><a class="btn" href="#/">Back to Overview</a></div>`;
   }
   view.focus({ preventScroll: true });
   window.scrollTo({ top: 0 });
@@ -127,8 +163,8 @@ function updateChip() {
   const text = $('#live-chip-text');
   const map = {
     running: ['running', `Scan running · ${Math.round(live.sub && live.sub.pct > live.pct ? live.sub.pct : live.pct)}%`],
-    success: ['good', 'Last scan: clean'],
-    issues: ['warn', 'Last scan: findings'],
+    success: ['good', 'Last scan: passed'],
+    issues: ['warn', 'Last scan: issues found'],
     error: ['bad', 'Last scan failed'],
   };
   const entry = map[live.state];
@@ -140,14 +176,33 @@ function updateChip() {
 
 $('#logo').innerHTML = `<span class="logo-mark">${icon('logo')}</span><span class="logo-word">QualityLens</span>`;
 $('#top-launch').innerHTML = `${icon('rocket')}<span>New scan</span>`;
-$('#top-search').innerHTML = `${icon('search')}<span>Search or ask</span><kbd>Ctrl K</kbd>`;
+$('#top-search').innerHTML = `${icon('search')}<span>Search</span><kbd>Ctrl K</kbd>`;
+askStatus().then((on) => { if (on) $('#top-search span').textContent = 'Search or ask'; });
 $('#top-search').addEventListener('click', () => openPalette());
 installPalette();
+// Theme: system → light → dark → system.
+const THEMES = ['system', 'light', 'dark'];
+function paintTheme() {
+  let t = 'system';
+  try { t = localStorage.getItem('ql.theme') || 'system'; } catch (_) { /* ignore */ }
+  if (t === 'system') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t);
+  const btn = $('#theme-btn');
+  btn.innerHTML = icon(t === 'dark' ? 'moon' : t === 'light' ? 'sun' : 'monitor');
+  btn.setAttribute('aria-label', `Theme: ${t}. Change theme`);
+  btn.title = `Theme: ${t}`;
+}
+$('#theme-btn').addEventListener('click', () => {
+  let t = 'system';
+  try { t = localStorage.getItem('ql.theme') || 'system'; } catch (_) { /* ignore */ }
+  const next = THEMES[(THEMES.indexOf(t) + 1) % THEMES.length];
+  try { localStorage.setItem('ql.theme', next); } catch (_) { /* ignore */ }
+  paintTheme();
+});
+paintTheme();
 $('#menu-btn').innerHTML = icon('menu');
 $('#menu-btn').addEventListener('click', () => document.body.classList.toggle('nav-open'));
 $('#scrim').addEventListener('click', () => document.body.classList.remove('nav-open'));
 
-startBackground($('#fx-bg'));
 connectLive();
 subscribe((type, data) => {
   if (type === 'monitor-alert' && data) toast(`${data.title} — open Monitors for details.`, data.title.includes('failed') ? 'bad' : 'warn');

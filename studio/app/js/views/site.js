@@ -20,8 +20,10 @@ function chart(points, series, { yMax, yFmt = (v) => v, height = H } = {}) {
     const area = s.fill ? `<path d="${d} L${x(pts[pts.length - 1][0])},${y(0)} L${x(pts[0][0])},${y(0)} Z" fill="${s.color}" opacity=".12"/>` : '';
     return `${area}<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2}" stroke-linejoin="round" stroke-linecap="round"/>${pts.map(([i, v]) => `<circle cx="${x(i)}" cy="${y(v)}" r="${s.width ? 4 : 3}" fill="${s.color}"><title>${esc(s.label)}: ${esc(yFmt(v))}</title></circle>`).join('')}`;
   }).join('');
+  const latest = points[n - 1];
+  const label = `${series.map((s) => s.label).join(', ')} over ${n} run${n === 1 ? '' : 's'}${latest ? `; latest ${series.map((s) => `${s.label} ${typeof s.get(latest) === 'number' ? yFmt(s.get(latest)) : 'n/a'}`).join(', ')}` : ''}`;
   const hits = points.map((p, i) => `<rect class="hit" data-i="${i}" x="${x(i) - (W / Math.max(n, 2)) / 2}" y="0" width="${W / Math.max(n, 2)}" height="${height}"/>`).join('');
-  return `<svg viewBox="0 0 ${W} ${height}" class="chart" role="img">${grid}${lines}${hits}</svg>`;
+  return `<svg viewBox="0 0 ${W} ${height}" class="chart" role="img" aria-label="${esc(label)}"><title>${esc(label)}</title>${grid}${lines}${hits}</svg>`;
 }
 
 export async function render(root, params, { setCrumbs }) {
@@ -29,7 +31,7 @@ export async function render(root, params, { setCrumbs }) {
   const [t, sites] = await Promise.all([api(`/api/sites/${params.slug}/timeline`), api('/api/sites').catch(() => [])]);
   const site = sites.find((s) => s.slug === params.slug);
   const name = site ? site.siteName : params.slug;
-  setCrumbs(['Sites', name, 'Timeline']);
+  setCrumbs(['Runs', name, 'History']);
   const runs = t.runs;
   const last = runs[runs.length - 1];
   const first = runs[0];
@@ -38,20 +40,19 @@ export async function render(root, params, { setCrumbs }) {
 
   root.innerHTML = `
     <div class="row wrap" style="justify-content:space-between;margin-bottom:16px">
-      <div><p class="eyebrow">Timeline · ${runs.length} run${runs.length === 1 ? '' : 's'}</p>
-        <h1 class="title" style="font-size:34px">${esc(name)}</h1>
+      <div><h1 class="title">${esc(name)}</h1>
         <p class="lede">${last ? `Now ${last.score ?? '—'}${delta != null ? ` · <span class="delta ${delta >= 0 ? 'up' : 'down'}">${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta)}</span> since ${esc(when(first.finishedAt))}` : ''}` : 'No runs yet.'}</p></div>
-      ${last ? `<div class="row wrap"><a class="btn" href="#/findings/${esc(params.slug)}/${esc(last.runId)}">${icon('list')}Latest issues</a><a class="btn ghost" href="#/city/${esc(params.slug)}/${esc(last.runId)}">${icon('layers')}Site city</a></div>` : ''}
+      ${last ? `<div class="row wrap"><a class="btn" href="#/findings/${esc(params.slug)}/${esc(last.runId)}">${icon('list')}Latest issues</a></div>` : ''}
     </div>
     ${runs.length ? `
     <section class="panel pad"><div class="panel-head"><h2>${icon('radar')}Quality score</h2><div class="grow"></div><div class="legend-row">${['score', ...engines].map((k) => `<span><i style="background:${k === 'score' ? 'var(--cyan)' : ENGINES[k].color}"></i>${k === 'score' ? 'Score' : esc(ENGINES[k].name)}</span>`).join('')}</div></div>
-      <div class="chart-wrap" id="c-score">${chart(runs, [{ label: 'Score', color: '#45f0ff', width: 3, fill: true, get: (r) => r.score }, ...engines.map((k) => ({ label: ENGINES[k].name, color: ENGINES[k].color, get: (r) => r.engines[k] }))], { yMax: 100 })}</div>
+      <div class="chart-wrap" id="c-score">${chart(runs, [{ label: 'Score', color: '#3b78e7', width: 3, fill: true, get: (r) => r.score }, ...engines.map((k) => ({ label: ENGINES[k].name, color: ENGINES[k].color, get: (r) => r.engines[k] }))], { yMax: 100 })}</div>
       <div class="chart-tip" id="tip" hidden></div></section>
     <div class="grid cols-2" style="gap:18px;margin-top:18px">
       <section class="panel pad"><div class="panel-head"><h2>${icon('list')}Issues</h2><div class="grow"></div><div class="legend-row"><span><i style="background:var(--bad)"></i>Critical</span><span><i style="background:var(--warn)"></i>Major</span><span><i style="background:var(--info)"></i>Minor</span></div></div>
-        <div class="chart-wrap">${chart(runs, [['critical', '#ff5572'], ['major', '#ffc547'], ['minor', '#5aa9ff']].map(([k, c]) => ({ label: k, color: c, get: (r) => r.bySeverity[k] })), { height: 200 })}</div></section>
+        <div class="chart-wrap">${chart(runs, [['critical', '#e0453a'], ['major', '#d18f00'], ['minor', '#2f7fe0']].map(([k, c]) => ({ label: k, color: c, get: (r) => r.bySeverity[k] })), { height: 200 })}</div></section>
       <section class="panel pad"><div class="panel-head"><h2>${icon('gauge')}Largest paint (lab)</h2></div>
-        ${runs.some((r) => r.vitals.largestContentfulPaintMs) ? `<div class="chart-wrap">${chart(runs, [{ label: 'LCP', color: '#8d7dff', width: 3, fill: true, get: (r) => r.vitals.largestContentfulPaintMs }], { height: 200, yFmt: (v) => `${(v / 1000).toFixed(1)}s` })}</div>` : '<p class="muted">Run Lighthouse to chart Core Web Vitals over time.</p>'}</section>
+        ${runs.some((r) => r.vitals.largestContentfulPaintMs) ? `<div class="chart-wrap">${chart(runs, [{ label: 'LCP', color: '#7a5ccf', width: 3, fill: true, get: (r) => r.vitals.largestContentfulPaintMs }], { height: 200, yFmt: (v) => `${(v / 1000).toFixed(1)}s` })}</div>` : '<p class="muted">Run Lighthouse to chart Core Web Vitals over time.</p>'}</section>
     </div>
     <section class="panel pad" style="margin-top:18px" id="budgets"><div class="panel-head"><h2>${icon('shield')}Quality budgets</h2><div class="grow"></div><span class="muted">A run that breaks one is marked, and <span class="mono">node cli.js gate</span> exits 1</span></div>
       <form class="budget-form" id="bform">${[['minScore', 'Minimum score', '85'], ['maxNewIssues', 'Max new or regressed issues', '0'], ['maxCritical', 'Max critical issues', '0'], ['maxSeriousA11y', 'Max serious accessibility issues', '0'], ['maxLcpMs', 'Max largest paint (ms)', '2500'], ['maxCls', 'Max layout shift', '0.1'], ['maxVisualRegions', 'Max changed visual regions', '0']].map(([k, l, ph]) => `<label class="field"><span>${l}</span><input class="input" type="number" step="any" min="0" name="${k}" placeholder="off (e.g. ${ph})"></label>`).join('')}

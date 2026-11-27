@@ -19,7 +19,7 @@ export async function render(root, _params, { setCrumbs }) {
 
   root.innerHTML = `
     <div class="row wrap" style="justify-content:space-between;margin-bottom:18px">
-      <div><p class="eyebrow">Always on</p><h1 class="title" style="font-size:34px">Monitors</h1>
+      <div><h1 class="title">Monitors</h1>
         <p class="lede">Run a saved setup on a schedule. You hear about it only when something is new or got worse.</p></div>
     </div>
     <div class="grid cols-2" style="gap:18px;align-items:start">
@@ -27,7 +27,7 @@ export async function render(root, _params, { setCrumbs }) {
         ${monitors.length ? monitors.map((m) => `
           <article class="panel pad monitor ${m.enabled ? '' : 'off'}" data-id="${esc(m.id)}">
             <div class="row" style="justify-content:space-between;gap:10px">
-              <div style="min-width:0"><h3 style="margin:0">${esc(m.name)}</h3><p class="muted" style="margin:2px 0 0;font-size:13px">${esc(describe(m))}</p></div>
+              <div style="min-width:0"><h2 style="margin:0;font-size:17px">${esc(m.name)}</h2><p class="muted" style="margin:2px 0 0;font-size:13px">${esc(describe(m))}</p></div>
               <label class="row" style="gap:8px;font-size:13px"><span class="switch"><input type="checkbox" data-toggle ${m.enabled ? 'checked' : ''}><i></i></span>${m.enabled ? 'On' : 'Paused'}</label>
             </div>
             <div class="monitor-meta">
@@ -41,7 +41,7 @@ export async function render(root, _params, { setCrumbs }) {
               <button class="btn sm ghost" data-edit>Edit</button>
               <button class="btn sm ghost" data-delete>${icon('trash')}Delete</button>
             </div>
-          </article>`).join('') : '<section class="panel pad empty"><div class="orb"></div><h3>No monitors yet</h3><p>Save a setup in New scan, then schedule it here.</p></section>'}
+          </article>`).join('') : '<section class="panel pad empty"><h2 style="font-size:18px">No monitors yet</h2><p>Save a setup in New scan, then schedule it here.</p></section>'}
       </section>
       <aside class="stack" style="gap:18px">
         <section class="panel pad">

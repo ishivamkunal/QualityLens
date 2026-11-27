@@ -10,7 +10,7 @@ const TILE_H = 170;
 export async function render(root, params, { setCrumbs }) {
   root.innerHTML = '<div class="panel skeleton" style="height:420px"></div>';
   const [data, detail] = await Promise.all([api(`/api/runs/${params.slug}/${params.runId}/issues`), api(`/api/runs/${params.slug}/${params.runId}`)]);
-  setCrumbs(['Findings', detail.siteName, 'Contact sheet']);
+  setCrumbs(['Runs', detail.siteName, 'Visual changes']);
   const fpOf = new Map();
   for (const i of data.issues) for (const id of i.occurrences) fpOf.set(id, i.fingerprint);
   const visual = data.findings.filter((f) => f.engine === 'visual' && f.referenceImage && f.screenshot);
@@ -28,21 +28,19 @@ export async function render(root, params, { setCrumbs }) {
   const shiftedCount = tiles.filter((t) => t.cause && ['shifted', 'masked', 'flaky'].includes(t.cause.kind)).length;
 
   root.innerHTML = `
-    <div class="row wrap" style="justify-content:space-between;margin-bottom:16px">
-      <div><p class="eyebrow">Contact sheet · ${esc(when(detail.finishedAt))}</p>
-        <h1 class="title" style="font-size:34px"><span class="grad-text">${tiles.length}</span> changed region${tiles.length === 1 ? '' : 's'}</h1>
-        <p class="lede">${esc(detail.siteName)} · ${visual.length} screenshot${visual.length === 1 ? '' : 's'} differ from the baseline${sitewide.length ? ` · ${sitewide.length} change${sitewide.length === 1 ? '' : 's'} repeat across pages` : ''}</p></div>
+    <div class="view-head">
+      <div><h2>${tiles.length} changed region${tiles.length === 1 ? '' : 's'}</h2>
+        <span class="muted">${visual.length} screenshot${visual.length === 1 ? '' : 's'} differ from the baseline${sitewide.length ? ` · ${sitewide.length} change${sitewide.length === 1 ? '' : 's'} repeat across pages` : ''}</span></div>
       <div class="row wrap">
         <div class="seg" role="group" aria-label="Show">${[['both', 'Before + after'], ['after', 'After only'], ['diff', 'Difference']].map(([k, l]) => `<button class="mode ${show === k ? 'on' : ''}" data-show="${k}">${l}</button>`).join('')}</div>
         ${shiftedCount ? `<label class="row" style="gap:8px;font-size:13px"><span class="switch"><input type="checkbox" id="hide-shifted" checked><i></i></span>Hide ${shiftedCount} moved, masked or unstable</label>` : ''}
         <select class="input" id="sort" style="width:170px" aria-label="Sort"><option value="page">By page</option><option value="size">Biggest first</option></select>
-        <a class="btn ghost" href="#/findings/${esc(params.slug)}/${esc(params.runId)}">Back to issues</a>
       </div>
     </div>
     ${sitewide.length ? `<section class="panel pad" style="margin-bottom:18px"><div class="panel-head"><h2>${icon('layers')}Changes that repeat across pages</h2></div>
       <div class="stack" style="gap:10px">${sitewide.map((g, gi) => `<div class="group-row"><div><strong>${groupTitle(g[0])}</strong><br><span class="muted">${g.length} screenshots · ${esc([...new Set(g.map((f) => pathOnly(f.page)))].slice(0, 6).join(', '))}${g.length > 6 ? '…' : ''}</span></div>
         ${g.some((f) => f.approveFile) ? `<button class="btn sm primary" data-approve-group="${gi}">${icon('check')}Approve on all ${g.length}</button>` : ''}</div>`).join('')}</div></section>` : ''}
-    ${tiles.length ? '<div class="sheet" id="sheet"></div>' : `<section class="panel pad empty"><div class="orb"></div><h3>No visual changes</h3><p>Every screenshot in this run matches its baseline.</p></section>`}`;
+    ${tiles.length ? '<div class="sheet" id="sheet"></div>' : `<section class="panel pad empty"><h3>No visual changes</h3><p>Every screenshot in this run matches its baseline.</p></section>`}`;
 
   const imageSize = new Map();
   const loadSize = (url) => imageSize.get(url) || imageSize.set(url, new Promise((resolve) => { const im = new Image(); im.onload = () => resolve([im.naturalWidth, im.naturalHeight]); im.onerror = () => resolve([1280, 800]); im.src = url; })).get(url);

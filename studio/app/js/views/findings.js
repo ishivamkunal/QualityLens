@@ -11,7 +11,7 @@ const MODES = [['slider', 'Slider'], ['onion', 'Onion skin'], ['blink', 'Blink']
 
 export async function render(root, params, { setCrumbs }) {
   if (!params.slug) {
-    root.innerHTML = `<section class="panel pad empty"><div class="orb"></div><h3>No findings yet</h3><p>Run a scan to see every problem in one place.</p><a class="btn primary" href="#/launch">${icon('rocket')}Launch a scan</a></section>`;
+    root.innerHTML = `<section class="panel pad empty"><h2>No runs yet</h2><p>Run a scan to see every problem in one place.</p><a class="btn primary" href="#/launch">${icon('rocket')}Launch a scan</a></section>`;
     setCrumbs(['Findings']);
     return null;
   }
@@ -21,7 +21,7 @@ export async function render(root, params, { setCrumbs }) {
     api(`/api/runs/${params.slug}/${params.runId}`),
     api('/api/runs').catch(() => []),
   ]);
-  setCrumbs(['Findings', detail.siteName]);
+  setCrumbs(['Runs', detail.siteName, 'Issues']);
   const byId = new Map(data.findings.map((f) => [f.id, f]));
   const issues = data.issues;
   const q = params.query;
@@ -48,32 +48,25 @@ export async function render(root, params, { setCrumbs }) {
   const c = data.counts;
 
   const headline = c.issues
-    ? `<span class="grad-text">${c.active}</span> issue${c.active === 1 ? '' : 's'} to look at`
+    ? `${c.active} open issue${c.active === 1 ? '' : 's'}`
     : 'Nothing to fix';
   const since = data.previousRunId
     ? `<div class="since">${[['new', c.new, 'new'], ['regressed', c.regressed, 'regressed'], ['fixed', c.fixed, 'fixed'], ['ongoing', c.ongoing, 'still open']].map(([k, n, l]) => `<button class="since-chip ${k}" data-status-jump="${k}" ${n ? '' : 'disabled'}><b>${n}</b> ${l}</button>`).join('')}<span class="muted">since the run of ${esc(runLabel(data.previousRunId))}</span></div>`
     : '<div class="since"><span class="muted">First run of this site: every issue is new. The next run shows what changed.</span></div>';
 
   root.innerHTML = `
-    <div class="row wrap" style="justify-content:space-between;margin-bottom:14px">
-      <div><p class="eyebrow">Findings · ${esc(when(detail.finishedAt))}</p>
-        <h1 class="title" style="font-size:34px">${headline}</h1>
-        <p class="lede">${esc(detail.siteName)} · ${c.findings} finding${c.findings === 1 ? '' : 's'} grouped into ${c.issues} issue${c.issues === 1 ? '' : 's'}${c.triaged ? ` · ${c.triaged} triaged` : ''}</p></div>
-      <div class="row wrap">
-        ${siteRuns.length > 1 ? `<select class="input" id="run-select" aria-label="Choose a run" style="width:220px">${siteRuns.map((r) => `<option value="${esc(r.runId)}" ${r.runId === params.runId ? 'selected' : ''}>${esc(when(r.finishedAt))} · ${r.score ?? '—'}</option>`).join('')}</select>` : ''}
-        ${visualIssues.length ? `<a class="btn" href="#/changes/${esc(params.slug)}/${esc(params.runId)}">${icon('layers')}Contact sheet</a>` : ''}
-        <a class="btn" href="#/map/${esc(params.slug)}/${esc(params.runId)}">${icon('graph')}Site map</a>
-        <a class="btn ghost" href="#/run/${esc(params.slug)}/${esc(params.runId)}">Run details</a>
-      </div>
+    <div class="view-head">
+      <h2>${headline}</h2>
+      <span class="muted">${c.findings} finding${c.findings === 1 ? '' : 's'} grouped into ${c.issues} issue${c.issues === 1 ? '' : 's'}${c.triaged ? ` · ${c.triaged} triaged` : ''}</span>
     </div>
     ${since}
     <div class="findings-layout">
       <aside class="panel filters" aria-label="Filters">
-        ${data.previousRunId ? `<div class="filter-group"><h4>Since last run</h4>${[['regressed', 'Regressed'], ['new', 'New'], ['ongoing', 'Still open']].map(([k, l]) => `<button class="filter-option" data-status="${k}" aria-pressed="${filter.status.has(k)}"><span class="status-dot ${k}"></span>${l}<span class="c">${c[k]}</span></button>`).join('')}</div>` : ''}
-        <div class="filter-group"><h4>Severity</h4>${SEVERITIES.map(([k, l]) => `<button class="filter-option" data-sev="${k}" aria-pressed="false"><span class="sev-dot ${k}"></span>${l}<span class="c">${sevCount(k)}</span></button>`).join('')}</div>
-        <div class="filter-group"><h4>Engine</h4>${ENGINE_ORDER.filter((k) => engineCount(k)).map((k) => `<button class="filter-option" data-engine="${k}" aria-pressed="${filter.engine.has(k)}"><span style="color:${ENGINES[k].color};display:inline-flex">${icon(ENGINES[k].icon)}</span>${esc(ENGINES[k].name)}<span class="c">${engineCount(k)}</span></button>`).join('') || '<p class="muted" style="margin:0;font-size:12.5px">No engine reported a problem.</p>'}</div>
-        ${devices.length > 1 ? `<div class="filter-group"><h4>Screen</h4><select class="input" id="f-device"><option value="">All screens</option>${devices.map((d) => `<option>${esc(d)}</option>`).join('')}</select></div>` : ''}
-        ${pages.length > 1 ? `<div class="filter-group"><h4>Page</h4><select class="input" id="f-page"><option value="">All pages</option>${pages.map((p) => `<option value="${esc(p)}">${esc(pathOnly(p))}</option>`).join('')}</select></div>` : ''}
+        ${data.previousRunId ? `<div class="filter-group"><h2 class="filter-h">Since last run</h2>${[['regressed', 'Regressed'], ['new', 'New'], ['ongoing', 'Still open']].map(([k, l]) => `<button class="filter-option" data-status="${k}" aria-pressed="${filter.status.has(k)}"><span class="status-dot ${k}"></span>${l}<span class="c">${c[k]}</span></button>`).join('')}</div>` : ''}
+        <div class="filter-group"><h2 class="filter-h">Severity</h2>${SEVERITIES.map(([k, l]) => `<button class="filter-option" data-sev="${k}" aria-pressed="false"><span class="sev-dot ${k}"></span>${l}<span class="c">${sevCount(k)}</span></button>`).join('')}</div>
+        <div class="filter-group"><h2 class="filter-h">Engine</h2>${ENGINE_ORDER.filter((k) => engineCount(k)).map((k) => `<button class="filter-option" data-engine="${k}" aria-pressed="${filter.engine.has(k)}"><span style="color:${ENGINES[k].color};display:inline-flex">${icon(ENGINES[k].icon)}</span>${esc(ENGINES[k].name)}<span class="c">${engineCount(k)}</span></button>`).join('') || '<p class="muted" style="margin:0;font-size:12.5px">No engine reported a problem.</p>'}</div>
+        ${devices.length > 1 ? `<div class="filter-group"><h2 class="filter-h">Screen</h2><select class="input" id="f-device" aria-label="Filter by screen"><option value="">All screens</option>${devices.map((d) => `<option>${esc(d)}</option>`).join('')}</select></div>` : ''}
+        ${pages.length > 1 ? `<div class="filter-group"><h2 class="filter-h">Page</h2><select class="input" id="f-page" aria-label="Filter by page"><option value="">All pages</option>${pages.map((p) => `<option value="${esc(p)}">${esc(pathOnly(p))}</option>`).join('')}</select></div>` : ''}
         <label class="row" style="gap:8px;font-size:13px"><span class="switch"><input type="checkbox" id="f-triaged"><i></i></span>Show ignored and accepted</label>
         <button class="btn sm ghost" id="f-clear">Clear filters</button>
         <p class="muted keys-hint">j/k move · [ ] page · i ignore · a accept · t ticket · u undo · m compare mode</p>
@@ -83,7 +76,7 @@ export async function render(root, params, { setCrumbs }) {
         <p class="muted" id="f-count" style="margin:0;font-size:12.5px" aria-live="polite"></p>
         <div class="finding-list" id="list" role="listbox" aria-label="Issues"></div>
         ${data.fixed.length ? `<details class="panel pad fixed-list"><summary><strong style="color:var(--good)">${icon('check')} ${data.fixed.length} fixed since the last run</strong></summary>
-          <ul>${data.fixed.map((i) => `<li><span class="badge good">Fixed</span> <span style="color:${ENGINES[i.engine] ? ENGINES[i.engine].color : 'inherit'}">${esc(ENGINES[i.engine] ? ENGINES[i.engine].name : i.engine)}</span> · ${esc(i.title)} <span class="muted">· was on ${i.pages} page${i.pages === 1 ? '' : 's'}</span></li>`).join('')}</ul></details>` : ''}
+          <ul>${data.fixed.map((i) => `<li><span class="badge good">Fixed</span> <span>${esc(ENGINES[i.engine] ? ENGINES[i.engine].name : i.engine)}</span> · ${esc(i.title)} <span class="muted">· was on ${i.pages} page${i.pages === 1 ? '' : 's'}</span></li>`).join('')}</ul></details>` : ''}
         ${data.pagesDiff && (data.pagesDiff.added.length || data.pagesDiff.removed.length) ? `<details class="panel pad fixed-list"><summary><strong>${icon('sitemap')} Site structure changed: ${data.pagesDiff.added.length} new page${data.pagesDiff.added.length === 1 ? '' : 's'}, ${data.pagesDiff.removed.length} gone</strong></summary>
           <ul>${data.pagesDiff.added.slice(0, 40).map((u) => `<li><span class="badge info">New</span> ${esc(pathOnly(u))}</li>`).join('')}${data.pagesDiff.removed.slice(0, 40).map((u) => `<li><span class="badge warn">Gone</span> ${esc(pathOnly(u))}</li>`).join('')}</ul></details>` : ''}
       </section>
@@ -115,7 +108,7 @@ export async function render(root, params, { setCrumbs }) {
         <span style="min-width:0">
           <span class="t">${esc(i.title)}</span>
           <span class="d" style="display:block">${(() => { const c = (first.causes || []).find((x) => !['shifted', 'masked', 'flaky'].includes(x.kind)); return c ? `<span class="sel">${esc(shortSelector(c.selector))}</span> ${esc(c.summary)}` : esc(first.detail || i.detail || ''); })()}</span>
-          <span class="meta"><span style="color:${ENGINES[i.engine].color}">${esc(ENGINES[i.engine].name)}</span>·<span>${i.pages.length > 1 ? `<b>${i.pages.length} pages</b>` : esc(pathOnly(i.pages[0] || first.page))}</span>${i.devices.length ? `·<span>${esc(i.devices.join(', '))}</span>` : ''}
+          <span class="meta"><span><i class="eng-dot" style="background:${ENGINES[i.engine].color}"></i>${esc(ENGINES[i.engine].name)}</span>·<span>${i.pages.length > 1 ? `<b>${i.pages.length} pages</b>` : esc(pathOnly(i.pages[0] || first.page))}</span>${i.devices.length ? `·<span>${esc(i.devices.join(', '))}</span>` : ''}
             ${data.previousRunId && st ? `<span class="badge ${st[0]} xs">${st[1]}</span>` : ''}${tr ? `<span class="badge ${tr[1]} xs">${tr[0]}</span>` : ''}</span>
         </span>
       </button>`;
@@ -127,7 +120,7 @@ export async function render(root, params, { setCrumbs }) {
     const hidden = issues.filter(isHidden).length;
     $('#f-count').textContent = `${shown.length} of ${issues.length} issue${issues.length === 1 ? '' : 's'}${!filter.triaged && hidden ? ` · ${hidden} ignored or accepted hidden` : ''}`;
     if (!shown.length) {
-      $('#list').innerHTML = `<div class="panel empty"><div class="orb" style="width:48px;height:48px"></div><h3>${issues.length ? 'No issues match' : 'All clear'}</h3><p>${issues.length ? 'Loosen the filters to see more.' : 'None of the checks in this run found a problem.'}</p></div>`;
+      $('#list').innerHTML = `<div class="panel empty"><h3>${issues.length ? 'No issues match' : 'All clear'}</h3><p>${issues.length ? 'Loosen the filters to see more.' : 'None of the checks in this run found a problem.'}</p></div>`;
       paintDetail(null);
       return;
     }
@@ -186,7 +179,7 @@ export async function render(root, params, { setCrumbs }) {
     const group = f.changeGroup ? data.findings.filter((x) => x.changeGroup === f.changeGroup && x.approveFile) : [];
     host.innerHTML = `${media}
       <div class="body">
-        <div class="row wrap"><span class="badge ${issue.severity === 'critical' ? 'bad' : issue.severity === 'major' ? 'warn' : 'info'}"><span class="pip"></span>${esc(issue.severity)}</span><span class="badge muted" style="color:${ENGINES[f.engine].color}">${esc(ENGINES[f.engine].name)}</span>
+        <div class="row wrap"><span class="badge ${issue.severity === 'critical' ? 'bad' : issue.severity === 'major' ? 'warn' : 'info'}"><span class="pip"></span>${esc(issue.severity)}</span><span class="badge muted"><i class="eng-dot" style="background:${ENGINES[f.engine].color}"></i>${esc(ENGINES[f.engine].name)}</span>
           ${data.previousRunId && st ? `<span class="badge ${st[0]}">${st[1]}</span>` : ''}
           <span class="muted" style="font-size:12px">${issue.seenInRuns > 1 ? `Seen in ${issue.seenInRuns} runs since ${esc(runLabel(issue.firstSeen))}` : 'First seen in this run'}</span></div>
         <h3>${esc(issue.title)}</h3>

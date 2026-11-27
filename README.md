@@ -52,26 +52,40 @@ npm run studio              # opens http://127.0.0.1:7891
 
 ## Using it
 
-Everything is in the left menu of one dashboard.
+One dashboard, organised as **websites → runs → one run page with tabs**.
+[NAVIGATION.md](NAVIGATION.md) walks through where everything is.
 
 | Menu | What it is for |
 |---|---|
-| **Overview** | Quality score, trend and the latest findings across all sites |
+| **Overview** | Every website you check, the ones that need attention first: last result, score, open issues, trend. Click a site to open its latest issues |
 | **New scan** | Pages (paste, discover by crawling, or import a sitemap), screens, checks, comparison mode, fine-tuning |
-| **Live** | Each page and screen as it is checked, with a stop button that keeps finished reports |
-| **Findings** | Issues from every check, marked New / Regressed / Still open, with what was fixed since the last run. Triage with `i` ignore, `a` accept, `t` ticket. Visual changes: slider, onion skin, blink, side by side or difference; each region boxed and explained; `n`/`p` steps through them; approve one page or the same change on all pages |
-| **Contact sheet** | Every changed region of a run as zoomed before/after tiles, with sitewide changes grouped |
-| **Page replay** | One page of a run: screenshots per screen, load timeline, issues, console, and with Lighthouse the paint filmstrip and request waterfall |
-| **Accessibility** | WCAG issues grouped by rule with suggested fixes (including the nearest passing colours), and an overlay that outlines failing elements and draws the keyboard focus order on the page |
-| **Site map · Site city** | The pages and links of a run as a graph clustered by section; or as a 3D city where each page is a building, taller for more serious issues |
-| **Runs · Timeline** | History; each run shows its score, budgets, a page × screen heatmap, screenshots, reports and **Evidence**; the timeline charts score, issues and LCP across runs and holds the site's budgets |
+| **Runs** | Every run, filterable by site. A running scan shows its progress here (and in the top-bar status chip) |
 | **Monitors** | Scheduled runs of saved setups and their alerts |
 | **Browser journeys · API tests** | Scripted flows and HTTP checks |
 | **How it works · Settings** | How the score is calculated, engine status, CI commands, GitHub repository for tickets |
 
-Press `Ctrl K` (or `/`) anywhere to jump to any site, run, issue or screen. End
-the query with `?` to ask a question about your runs; the local model (Ollama,
-optional) answers from your results with links, and never decides pass or fail.
+Each run has one page with the same header (site, time, score, result, a
+switch to other runs of the site, its **History**) and these tabs:
+
+| Tab | What it shows |
+|---|---|
+| **Summary** | Score per check, quality budgets, a page × screen heatmap, Core Web Vitals, screenshots, full reports, and the **evidence seal** with a downloadable evidence pack |
+| **Issues** | Issues from every check, marked New / Regressed / Still open, with what was fixed since the last run. Triage with `i` ignore, `a` accept, `t` ticket. Visual changes: slider, onion skin, blink, side by side or difference; each region boxed and explained; `n`/`p` steps through them; approve one page or the same change on all pages |
+| **Visual changes** | Every changed region as before/after tiles, with changes that repeat across pages grouped for one-click approval |
+| **Accessibility** | WCAG issues grouped by rule with suggested fixes (including the nearest passing colours), the checks a person must do, and an overlay that outlines failing elements and draws the keyboard focus order |
+| **Links** | The pages and links of the run as a graph clustered by section, with broken and non-production targets marked |
+
+A page's own view (**Page replay**: screenshots per screen, load timeline,
+issues, console, and with Lighthouse the filmstrip and request waterfall)
+opens from the Summary heatmap or an issue.
+
+Press `Ctrl K` (or `/`) anywhere to jump to any site, run, issue or screen.
+Light and dark themes follow the system; the button in the top bar switches.
+
+**Ask your runs** (experimental, off by default): with a local model server
+(for example Ollama) running, start QualityLens with `QL_ASK=1` and end a
+search with `?` to ask a question about your results. Answers come with links
+to the issues and never decide pass or fail.
 
 ### Comparison modes
 

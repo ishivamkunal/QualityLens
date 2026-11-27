@@ -3,14 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="light dark" />
+    <script src="/app/js/theme.js"></script>
     <title>QualityLens</title>
     <link rel="stylesheet" href="/app/app.css" />
   </head>
   <body>
     <a class="skip" href="#view">Skip to content</a>
-    <canvas id="fx-bg" aria-hidden="true"></canvas>
-    <div class="bg-veil" aria-hidden="true"></div>
     <div class="shell">
       <nav class="rail" aria-label="Main menu" id="rail">
         <a class="logo" href="#/" aria-label="QualityLens overview" id="logo"></a>
@@ -23,6 +22,7 @@
           <div class="crumbs" id="crumbs"></div>
           <div class="grow"></div>
           <button class="search-btn" id="top-search" aria-label="Search everything (Ctrl K)"></button>
+          <button class="btn ghost sm icon-btn" id="theme-btn" type="button"></button>
           <a class="status-chip" id="live-chip" href="#/live" hidden><span class="dot"></span><span id="live-chip-text">Idle</span></a>
           <a class="btn primary sm" href="#/launch" id="top-launch"></a>
         </header>

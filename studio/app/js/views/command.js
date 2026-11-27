@@ -1,14 +1,11 @@
-// Command: the headline score, radar of the latest run, engines, trend, runs.
+// Overview: every website, worst first, and the most recent runs.
 
 import { api, esc, icon, tone, gradeLabel, when, duration, ENGINES, ENGINE_ORDER, live, subscribe } from '../lib.js';
-import { scoreRing, animateIn, sparkline, startRadar } from '../fx.js';
-
-const SITE_KEY = 'qualitylens.command.site';
 
 export function runsTable(runs) {
   if (!runs.length) return '<div class="empty">No runs yet.</div>';
   const outcome = {
-    completed: ['good', 'Clean'], 'issues-found': ['warn', 'Findings'], failed: ['bad', 'Failed'], stopped: ['muted', 'Stopped'],
+    completed: ['good', 'Passed'], 'issues-found': ['warn', 'Issues found'], failed: ['bad', 'Failed'], stopped: ['muted', 'Stopped'],
   };
   return `<table class="runs-table"><thead><tr><th>Score</th><th>Website</th><th>Checks</th><th>Result</th><th>Duration</th><th>Finished</th></tr></thead><tbody>
     ${runs.map((r) => {
@@ -48,107 +45,72 @@ export function engineCards(engineScores, findings, slug, runId) {
   }).join('');
 }
 
+/** A small inline trend line for a table cell. */
+function miniTrend(points) {
+  const ys = points.filter((v) => typeof v === 'number').slice(-12);
+  if (ys.length < 2) return '<span class="muted">—</span>';
+  const w = 80, h = 22, max = 100;
+  const d = ys.map((v, i) => `${i ? 'L' : 'M'}${((i / (ys.length - 1)) * w).toFixed(1)},${(h - 2 - (v / max) * (h - 4)).toFixed(1)}`).join(' ');
+  return `<svg class="mini-trend" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Score trend: ${ys.join(', ')}"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+}
+
+const OUTCOME = { completed: ['good', 'Passed'], 'issues-found': ['warn', 'Issues found'], failed: ['bad', 'Failed'], stopped: ['muted', 'Stopped'] };
+
 export async function render(root, _params, { setCrumbs }) {
   setCrumbs(['Overview']);
-  root.innerHTML = `<div class="hero"><div class="panel skeleton" style="height:360px"></div><div class="panel skeleton" style="height:360px"></div></div>`;
+  root.innerHTML = '<div class="panel skeleton" style="height:320px"></div>';
   const [sites, runs] = await Promise.all([api('/api/sites'), api('/api/runs')]);
 
   if (!runs.length) {
     root.innerHTML = `
-      <section class="panel pad" style="padding:56px 40px;overflow:hidden">
-        <div class="empty" style="padding:0">
-          <div class="orb"></div>
-          <p class="eyebrow" style="margin-top:22px">Mission control</p>
-          <h1 class="title">Point it at a website.<br><span class="grad-text">Watch every page get inspected.</span></h1>
-          <p class="lede" style="margin:0 auto 26px">Links, images, browser errors, layout, page health, Lighthouse and visual changes — checked in a real browser, scored in one number.</p>
-          <a class="btn primary xl" href="#/launch">${icon('rocket')}Launch your first scan</a>
-        </div>
+      <div class="page-head"><div><h1>Overview</h1><p>No websites checked yet.</p></div></div>
+      <section class="panel pad empty">
+        <h2>Check your first website</h2>
+        <p style="max-width:60ch;margin:0 auto 20px">QualityLens opens each page in a real browser and checks links, images, browser errors, layout, accessibility, performance and visual changes. Everything runs on this computer.</p>
+        <a class="btn primary" href="#/launch">${icon('rocket')}New scan</a>
       </section>`;
     return null;
   }
 
-  let siteSlug = '';
-  try { siteSlug = localStorage.getItem(SITE_KEY) || ''; } catch (_) { /* private mode */ }
-  if (!sites.some((s) => s.slug === siteSlug)) siteSlug = sites[0].slug;
-  let stopRadar = () => {};
-
-  const paint = async () => {
-    const site = sites.find((s) => s.slug === siteSlug) || sites[0];
-    const siteRuns = runs.filter((r) => r.slug === site.slug);
-    const latest = siteRuns.find((r) => typeof r.score === 'number') || siteRuns[0];
-    const previous = siteRuns.filter((r) => typeof r.score === 'number')[1];
-    const delta = latest && previous && typeof latest.score === 'number' ? latest.score - previous.score : null;
-    let detail = null;
-    try { detail = await api(`/api/runs/${latest.slug}/${latest.runId}`); } catch (_) { /* radar stays empty */ }
-
-    const blips = detail ? detail.thumbs.map((t) => ({ id: `${t.label}/${t.viewport}`, label: `${new URL(t.url).pathname} · ${t.viewport}`, verdict: t.verdict || 'unknown' })) : [];
-    const totalFindings = Object.values(latest.findings || {}).reduce((a, b) => a + (b || 0), 0);
-
+  const paint = () => {
+    const rows = sites.map((site) => {
+      const siteRuns = runs.filter((r) => r.slug === site.slug);
+      const latest = siteRuns[0];
+      const scored = siteRuns.filter((r) => typeof r.score === 'number');
+      const delta = scored.length > 1 ? scored[0].score - scored[1].score : null;
+      const open = Object.values((latest && latest.findings) || {}).reduce((a, b) => a + (b || 0), 0);
+      return { site, latest, delta, open, trend: [...scored].reverse().map((r) => r.score) };
+    }).filter((r) => r.latest);
+    // What needs attention first: failed, then most issues, then lowest score.
+    const rank = { failed: 0, 'issues-found': 1, stopped: 2, completed: 3 };
+    rows.sort((a, b) => (rank[a.latest.outcome] ?? 4) - (rank[b.latest.outcome] ?? 4) || b.open - a.open || (a.latest.score ?? 101) - (b.latest.score ?? 101));
+    const attention = rows.filter((r) => r.latest.outcome === 'failed' || r.open).length;
     root.innerHTML = `
-      <section class="hero">
-        <div class="panel hero-main">
-          <div class="row wrap" style="justify-content:space-between">
-            <div>
-              <p class="eyebrow">Overview</p>
-              <h1 class="title"><span class="grad-text">${esc(site.siteName)}</span></h1>
-              <p class="lede">Last checked ${esc(when(latest.finishedAt))} · ${latest.pages || '—'} page${latest.pages === 1 ? '' : 's'} × ${(latest.viewports || []).length || '—'} screen${(latest.viewports || []).length === 1 ? '' : 's'} · ${duration(latest.durationMs)}</p>
-            </div>
-            ${sites.length > 1 ? `<div class="site-switch" role="group" aria-label="Choose website">${sites.slice(0, 6).map((s) => `<button class="chip" data-site="${esc(s.slug)}" aria-pressed="${s.slug === site.slug}">${esc(s.siteName)}</button>`).join('')}</div>` : ''}
-          </div>
-          <div class="score-wrap">
-            ${scoreRing(latest.score)}
-            <div class="score-meta stack" style="gap:10px">
-              <div><h2>${esc(gradeLabel(latest.score))}</h2>
-                <div class="row">${delta === 0 ? '<span class="muted">No change since last run</span>' : delta != null ? `<span class="delta ${delta >= 0 ? 'up' : 'down'}">${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta)} since last run</span>` : '<span class="muted">First scored run</span>'}</div></div>
-              <div class="row wrap">
-                <span class="badge ${totalFindings ? 'warn' : 'good'}"><span class="pip"></span>${totalFindings ? `${totalFindings} finding${totalFindings === 1 ? '' : 's'}` : 'No findings'}</span>
-                ${latest.outcome === 'failed' ? '<span class="badge bad"><span class="pip"></span>Run failed</span>' : ''}
-              </div>
-              <div class="row wrap" style="margin-top:6px">
-                <a class="btn primary" href="#/findings/${esc(latest.slug)}/${esc(latest.runId)}">${icon('list')}Explore findings</a>
-                <a class="btn" href="#/map/${esc(latest.slug)}/${esc(latest.runId)}">${icon('graph')}Site map</a>
-                <a class="btn ghost" href="#/run/${esc(latest.slug)}/${esc(latest.runId)}">Run details ${icon('arrow')}</a>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="panel radar-panel">
-          <div class="panel-head"><h2>Page radar</h2><div class="grow"></div><span class="muted mono">${blips.length} page × screen</span></div>
-          <canvas id="radar" aria-label="Radar of checked pages: problems sit on the outer ring" role="img"></canvas>
-          <div class="radar-legend"><span><i style="background:#34f0a3"></i>Healthy</span><span><i style="background:#ffc547"></i>Needs review</span><span><i style="background:#ff5572"></i>Down</span><span><i style="background:#8d7dff"></i>Not graded</span></div>
-        </div>
+      <div class="page-head">
+        <div><h1>Overview</h1><p>${rows.length} website${rows.length === 1 ? '' : 's'} · ${attention ? `${attention} need${attention === 1 ? 's' : ''} attention` : 'all passing'} · last run ${esc(when(runs[0].finishedAt))}</p></div>
+      </div>
+      <div id="live-mini"></div>
+      <section class="panel">
+        <table class="runs-table sites-table">
+          <thead><tr><th>Website</th><th>Last result</th><th>Score</th><th>Issues</th><th>Trend</th><th>Last run</th></tr></thead>
+          <tbody>${rows.map(({ site, latest, delta, open, trend }) => {
+            const [t, label] = OUTCOME[latest.outcome] || ['muted', latest.outcome || '—'];
+            return `<tr data-href="#/findings/${esc(latest.slug)}/${esc(latest.runId)}" tabindex="0" aria-label="${esc(site.siteName)}: ${esc(label)}, open its latest issues">
+              <td><strong>${esc(site.siteName)}</strong><div class="muted" style="font-size:12px">${latest.pages || '—'} page${latest.pages === 1 ? '' : 's'} · ${(latest.viewports || []).join(', ')}</div></td>
+              <td><span class="badge ${t}"><span class="pip"></span>${esc(label)}</span></td>
+              <td><span class="score-pill ${tone(latest.score)}">${latest.score ?? '—'}</span>${delta ? ` <span class="delta ${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : '−'}${Math.abs(delta)}</span>` : ''}</td>
+              <td>${open ? `<strong>${open}</strong>` : '<span class="muted">0</span>'}</td>
+              <td class="trend-cell">${miniTrend(trend)}</td>
+              <td class="muted">${esc(when(latest.finishedAt))}</td>
+            </tr>`;
+          }).join('')}</tbody>
+        </table>
       </section>
 
-      <section style="margin-top:22px">
-        <div class="panel-head"><h2>Engines</h2><div class="grow"></div><span class="muted">Click an engine to see its findings</span></div>
-        <div class="engines">${engineCards(latest.engineScores, latest.findings, latest.slug, latest.runId)}</div>
-      </section>
-
-      <section class="grid cols-2" style="margin-top:22px">
-        <div class="panel pad">
-          <div class="panel-head"><h2>Quality trend</h2><div class="grow"></div><span class="muted mono">${site.trend.length} scored run${site.trend.length === 1 ? '' : 's'}</span></div>
-          ${sparkline(site.trend.map((t) => t.score))}
-        </div>
-        <div class="panel pad">
-          <div class="panel-head"><h2>Live</h2><div class="grow"></div><a class="btn sm" href="#/live">${icon('pulse')}Open</a></div>
-          <div id="live-mini"></div>
-        </div>
-      </section>
-
-      <section class="panel pad" style="margin-top:22px">
-        <div class="panel-head"><h2>Recent runs</h2><div class="grow"></div><a class="btn sm ghost" href="#/runs">All runs ${icon('arrow')}</a></div>
-        ${runsTable(runs.slice(0, 8))}
+      <section style="margin-top:24px">
+        <div class="view-head"><h2>Recent runs</h2><a class="btn sm" href="#/runs">All runs</a></div>
+        <div class="panel">${runsTable(runs.slice(0, 8))}</div>
       </section>`;
-
-    animateIn(root);
-    stopRadar();
-    stopRadar = startRadar(root.querySelector('#radar'), blips);
-    root.querySelectorAll('[data-site]').forEach((b) => b.addEventListener('click', () => {
-      siteSlug = b.dataset.site;
-      try { localStorage.setItem(SITE_KEY, siteSlug); } catch (_) { /* ignore */ }
-      paint();
-    }));
-    root.querySelectorAll('.engine[data-href]').forEach((b) => b.addEventListener('click', () => { location.hash = b.dataset.href; }));
     bindRows(root);
     paintLive();
   };
@@ -159,18 +121,16 @@ export async function render(root, _params, { setCrumbs }) {
     if (live.state === 'running' && live.plan) {
       const targets = [...live.targets.values()];
       const done = targets.filter((t) => t.state === 'done').length;
-      host.innerHTML = `<p style="margin:0 0 10px"><strong>${esc(live.plan.siteName)}</strong> <span class="muted">is being checked now.</span></p>
-        <div class="meter"><i style="width:${Math.round(live.pct)}%;animation:none"></i></div>
-        <p class="muted mono" style="margin:10px 0 0">${done}/${targets.length} pages scanned · ${esc(live.label || live.stage)}</p>`;
-    } else {
-      host.innerHTML = `<p class="muted" style="margin:0 0 14px">No scan running. Launch one and watch every page get inspected live.</p><a class="btn primary" href="#/launch">${icon('rocket')}Launch scan</a>`;
-    }
+      host.innerHTML = `<a class="panel pad live-banner" href="#/live"><span class="badge info"><span class="pip"></span>Running</span>
+        <strong>${esc(live.plan.siteName)}</strong><span class="muted">${done}/${targets.length} pages · ${esc(live.label || live.stage || '')}</span>
+        <div class="meter" style="flex:1;min-width:120px"><i style="width:${Math.round(live.pct)}%;animation:none"></i></div><span>Open</span></a>`;
+    } else host.innerHTML = '';
   };
 
-  await paint();
+  paint();
   const unsubscribe = subscribe((type) => {
     if (type === 'complete') { setTimeout(() => window.dispatchEvent(new HashChangeEvent('hashchange')), 300); return; }
     if (['plan', 'progress', 'target', 'status'].includes(type)) paintLive();
   });
-  return () => { stopRadar(); unsubscribe(); };
+  return () => unsubscribe();
 }

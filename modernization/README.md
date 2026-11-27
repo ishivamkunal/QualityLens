@@ -14,6 +14,7 @@ Status 2026-11-26. Read in order:
 10. [Evidence report](10-evidence-report.md) — is it correct and useful? Precision, recall and false alarms measured on real pages with known answers, compared with other tools; fixes ranked by measured impact; what to cut. Scripts and raw data in `validation/`.
 11. [Threat model](11-threat-model.md) — STRIDE with probe evidence, scanner results, SBOMs, licence findings.
 12. [Usability protocol](12-usability-protocol.md) — a five-person moderated test, ready to run.
+13. [UI redesign](13-ui-redesign.md) — from demo reel to working tool: one run page with tabs, light and dark themes, effects removed. User guide: [NAVIGATION.md](../NAVIGATION.md).
 
 ## In one paragraph
 

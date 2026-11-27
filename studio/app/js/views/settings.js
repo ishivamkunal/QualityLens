@@ -5,16 +5,17 @@ import { api, esc, icon, toast } from '../lib.js';
 export async function settings(root, _params, { setCrumbs }) {
   setCrumbs(['Settings']);
   root.innerHTML = '<div class="panel skeleton" style="height:360px"></div>';
-  const [health, ai, configs, engine] = await Promise.all([
+  const [health, ai, configs, engine, askState] = await Promise.all([
     api('/health').catch(() => ({})),
     api('/api/v3/ai/status').catch(() => ({})),
     api('/api/configs').catch(() => []),
     api('/api/engine').catch(() => null),
+    api('/api/ask/status').catch(() => ({ enabled: false })),
   ]);
   const row = (title, body, side) => `<div class="row wrap" style="justify-content:space-between;padding:14px 0;border-top:1px solid var(--line);gap:16px">
     <div style="max-width:62ch"><strong>${title}</strong><div class="muted" style="font-size:13px">${body}</div></div><div>${side}</div></div>`;
   root.innerHTML = `
-    <div style="margin-bottom:20px"><p class="eyebrow">Settings</p><h1 class="title" style="font-size:34px">This installation</h1></div>
+    <div style="margin-bottom:20px"><h1 class="title">Settings</h1></div>
     <div class="grid cols-2" style="align-items:start">
       <section class="panel pad">
         <div class="panel-head"><h2>Saved setups</h2><div class="grow"></div><a class="btn sm" href="#/launch">${icon('rocket')}New scan</a></div>
@@ -29,6 +30,7 @@ export async function settings(root, _params, { setCrumbs }) {
         ${row('Where results are kept', 'Reports, screenshots and history: <span class="mono">backstop_data/projects/</span>. Tool runs: <span class="mono">qualitylens-data/</span>.', '')}
         ${row('Passwords', 'Site passwords and sign-in details are used for one run and never written to disk.', `<span class="badge good">${icon('shield', 'style="width:12px;height:12px"')}Not stored</span>`)}
         ${row('AI summaries (optional)', esc(ai.message || ai.reason || 'Set QL_AI_ENDPOINT to a local model server to enable summaries. Every check works without it.'), `<span class="badge ${ai.available || ai.connected ? 'good' : 'muted'}">${ai.available || ai.connected ? 'Connected' : 'Off'}</span>`)}
+        ${row('Ask your runs (experimental)', askState.enabled ? 'Questions ending with “?” in the search box (Ctrl K) are answered by your local model from your run results. Answers can be wrong: check the linked issues.' : 'Off by default. To try it, run a local model server (for example Ollama) and start QualityLens with <span class="mono">QL_ASK=1</span>.', `<span class="badge ${askState.enabled ? 'good' : 'muted'}">${askState.enabled ? 'On' : 'Off'}</span>`)}
       </section>
       <section class="panel pad" style="grid-column:1/-1">
         <div class="panel-head"><h2>Tickets</h2></div>
@@ -76,13 +78,12 @@ qlens verify backstop_data/projects/&lt;site&gt;/runs/&lt;run&gt;   # evidence u
 }
 
 const GUIDE = [
-  ['rocket', 'New scan', '#/launch', 'Paste the pages of a website (or import its sitemap), choose what to look for, choose screen sizes, then press Launch scan. Cookie banners, confirmation gates and sign-in are set up in step 04.'],
-  ['pulse', 'Live', '#/live', 'Opens automatically when a scan starts. Every page × screen is a tile that lights up as it is inspected. Stop ends the whole run.'],
-  ['radar', 'Overview', '#/', 'The headline quality score for each website, a score per check, the trend across runs and the most recent runs.'],
-  ['list', 'Findings', '#/findings', 'Every problem from every check in one list, worst first, with the screenshot and where on the page it is.'],
-  ['access', 'Accessibility', '#/accessibility', 'WCAG 2.2 failures grouped by rule and success criterion, plus the checks only a person can do.'],
-  ['graph', 'Site map', '#/map', 'How your pages link together. Broken links and links to staging sites glow red and pink.'],
-  ['clock', 'Runs', '#/runs', 'The full history. Open a run for its score, screenshots, Core Web Vitals and shareable reports.'],
+  ['rocket', 'New scan', '#/launch', 'List the pages of a website (or import its sitemap), choose the checks and screen sizes, then start the scan. Cookie banners, confirmation gates and sign-in are set up under Access.'],
+  ['pulse', 'Watch it run', '#/live', 'A running scan shows its progress page by page. Open it from the status chip in the top bar or the banner on Overview. Stop ends the whole run and keeps what finished.'],
+  ['list', 'Read the results', '#/runs', 'Every run has one page with tabs: Summary (score, checks, screenshots, Core Web Vitals, reports, evidence), Issues (every problem, worst first), Visual changes, Accessibility and Links.'],
+  ['radar', 'Overview', '#/', 'Every website you check, the ones that need attention first, with the latest result, score and trend. Click a website to open its latest issues.'],
+  ['clock', 'Runs', '#/runs', 'The full history. History on a run page shows that site’s scores over time and its quality budgets.'],
+  ['bell', 'Monitors', '#/monitors', 'Run a saved setup on a schedule and get an alert when something breaks.'],
   ['journey', 'Browser journeys', '#/journeys', 'Script a user flow — click, type, check — and replay it in Chromium, Firefox or WebKit with a video and trace.'],
   ['api', 'API tests', '#/api', 'Call an endpoint and check its status and response.'],
 ];
@@ -90,8 +91,8 @@ const GUIDE = [
 export async function help(root, _params, { setCrumbs }) {
   setCrumbs(['How it works']);
   root.innerHTML = `
-    <div style="margin-bottom:22px"><p class="eyebrow">Guide</p><h1 class="title" style="font-size:34px">Everything is in the menu on the left</h1>
-      <p class="lede">Three steps cover most work: <strong>New scan</strong> → watch it in <strong>Live</strong> → fix what <strong>Findings</strong> shows. The rest of the menu goes deeper.</p></div>
+    <div style="margin-bottom:22px"><h1 class="title">How it works</h1>
+      <p class="lede">Most work is three steps: start a <strong>New scan</strong>, watch it run, then read the run's <strong>Issues</strong> tab. Press <kbd>Ctrl</kbd> <kbd>K</kbd> anywhere to jump to a site, run or issue.</p></div>
     <div class="engines" style="grid-template-columns:repeat(auto-fill,minmax(280px,1fr))">
       ${GUIDE.map(([ic, name, href, text], i) => `<a class="engine" href="${href}" style="text-decoration:none">
         <div class="row"><div class="ico" style="color:var(--cyan)">${icon(ic)}</div><div class="name">${i < 3 ? `<span class="mono muted">${i + 1}.</span> ` : ''}${esc(name)}</div></div>

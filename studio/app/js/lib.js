@@ -97,6 +97,8 @@ const P = {
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   sitemap: '<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/>',
   monitor: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
   phone: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
   tablet: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M11 18h2"/>',
   bell: '<path d="M6 9a6 6 0 1 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9z"/><path d="M10 19a2 2 0 0 0 4 0"/>',
@@ -114,15 +116,20 @@ export function icon(name, extra = '') {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${P[name] || ''}</svg>`;
 }
 
+/** A theme colour (CSS custom property) for canvas drawing. */
+export function themeColor(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#888';
+}
+
 export const ENGINES = {
-  health:  { name: 'Page health', icon: 'heart',    color: '#34f0a3', desc: 'Every page loads, with a heading and content.' },
-  links:   { name: 'Links',       icon: 'link',     color: '#45f0ff', desc: 'Dead links and links to staging or test sites.' },
-  images:  { name: 'Images',      icon: 'image',    color: '#5aaaff', desc: 'Broken images, soft 404s and missing alt text.' },
-  console: { name: 'Browser errors', icon: 'terminal', color: '#ff5fd2', desc: 'JavaScript exceptions and failed requests.' },
-  layout:  { name: 'Layout',      icon: 'layout',   color: '#ffc547', desc: 'Overlaps, clipped text and elements off screen.' },
-  a11y:    { name: 'Accessibility', icon: 'access', color: '#5ef0d0', desc: 'WCAG 2.2 A/AA failures, mapped to success criteria.' },
-  audit:   { name: 'Lighthouse',  icon: 'gauge',    color: '#8d7dff', desc: 'Performance, accessibility, best practices and SEO.' },
-  visual:  { name: 'Visual',      icon: 'eye',      color: '#ff8a5f', desc: 'Pixel changes against a baseline or another site.' },
+  health:  { name: 'Page health', icon: 'heart',    color: '#2e9e4f', desc: 'Every page loads, with a heading and content.' },
+  links:   { name: 'Links',       icon: 'link',     color: '#3b78e7', desc: 'Dead links and links to staging or test sites.' },
+  images:  { name: 'Images',      icon: 'image',    color: '#2f7fe0', desc: 'Broken images, soft 404s and missing alt text.' },
+  console: { name: 'Browser errors', icon: 'terminal', color: '#c94f9b', desc: 'JavaScript exceptions and failed requests.' },
+  layout:  { name: 'Layout',      icon: 'layout',   color: '#d18f00', desc: 'Overlaps, clipped text and elements off screen.' },
+  a11y:    { name: 'Accessibility', icon: 'access', color: '#1f9e9a', desc: 'WCAG 2.2 A/AA failures, mapped to success criteria.' },
+  audit:   { name: 'Lighthouse',  icon: 'gauge',    color: '#7a5ccf', desc: 'Performance, accessibility, best practices and SEO.' },
+  visual:  { name: 'Visual',      icon: 'eye',      color: '#e07b39', desc: 'Pixel changes against a baseline or another site.' },
 };
 export const ENGINE_ORDER = ['health', 'links', 'images', 'console', 'a11y', 'layout', 'audit', 'visual'];
 

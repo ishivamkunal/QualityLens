@@ -1,7 +1,7 @@
 // Live: pipeline, page × screen matrix, counters, console, and the finale.
 
 import { esc, icon, live, subscribe, api, toast, ENGINES, pathOnly, tone, gradeLabel, duration } from '../lib.js';
-import { scoreRing, animateIn, burst } from '../fx.js';
+import { scoreRing, animateIn } from '../fx.js';
 
 const STAGES = [
   ['auth', 'Sessions', 'key'],
@@ -37,8 +37,7 @@ export async function render(root, _params, { setCrumbs }) {
     // A scan may have started (or status arrived) while the history was loading.
     if (live.plan) { showFrame(); return; }
     root.innerHTML =`<section class="panel pad empty" style="padding:64px 24px">
-      <div class="orb"></div>
-      <h3>Nothing is running</h3>
+      <h1 style="font-size:22px">Nothing is running</h1>
       <p style="max-width:52ch;margin:0 auto 22px">When a scan starts, every page and screen appears here and lights up as it is inspected.</p>
       <div class="row" style="justify-content:center">
         <a class="btn primary" href="#/launch">${icon('rocket')}Launch a scan</a>
@@ -53,7 +52,7 @@ export async function render(root, _params, { setCrumbs }) {
     root.innerHTML = `
       <section class="panel live-head">
         <div class="orbit" aria-hidden="true"><span class="spin"></span>
-          <svg viewBox="0 0 120 120"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#45f0ff"/><stop offset="1" stop-color="#ff5fd2"/></linearGradient></defs>
+          <svg viewBox="0 0 120 120"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b78e7"/><stop offset="1" stop-color="#c94f9b"/></linearGradient></defs>
             <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="8"/>
             <circle id="orbit-arc" cx="60" cy="60" r="52" fill="none" stroke="url(#lg)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${2 * Math.PI * 52}" stroke-dashoffset="${2 * Math.PI * 52}" style="transition:stroke-dashoffset .6s"/></svg>
           <div class="pct" id="pct">0%</div></div>
@@ -218,16 +217,15 @@ export async function render(root, _params, { setCrumbs }) {
     overlay.setAttribute('aria-modal', 'true');
     overlay.setAttribute('aria-label', 'Scan complete');
     const total = Object.values(d.findings || {}).reduce((a, b) => a + (b || 0), 0);
-    overlay.innerHTML = `<canvas aria-hidden="true"></canvas>
+    overlay.innerHTML = `
       <div class="panel card">
         <p class="eyebrow">Scan complete · ${esc(duration(Date.now() - (live.startedAt || Date.now())))}</p>
         <div style="display:grid;place-items:center;margin:18px 0">${scoreRing(score.score)}</div>
         <h2 style="margin:0 0 6px;font-size:24px">${esc(gradeLabel(score.score))}</h2>
         <p class="muted" style="margin:0 0 22px">${d.action === 'reference' ? 'Baseline saved.' : total ? `${total} finding${total === 1 ? '' : 's'} to review across ${Object.values(d.findings || {}).filter(Boolean).length} engine(s).` : 'No findings in the selected checks.'}</p>
         <div class="row wrap" style="justify-content:center">
-          <a class="btn primary" href="#/findings/${esc(d.slug)}/${esc(d.runId)}" data-close>${icon('list')}Explore findings</a>
-          <a class="btn" href="#/map/${esc(d.slug)}/${esc(d.runId)}" data-close>${icon('graph')}Site map</a>
-          <a class="btn ghost" href="#/run/${esc(d.slug)}/${esc(d.runId)}" data-close>Details</a>
+          <a class="btn primary" href="#/findings/${esc(d.slug)}/${esc(d.runId)}" data-close>${icon('list')}Open issues</a>
+          <a class="btn" href="#/run/${esc(d.slug)}/${esc(d.runId)}" data-close>Summary</a>
           <button class="btn ghost" data-close>${icon('x')}Close</button>
         </div>
       </div>`;
@@ -237,7 +235,6 @@ export async function render(root, _params, { setCrumbs }) {
     document.addEventListener('keydown', onEsc);
     overlay.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', close));
     animateIn(overlay);
-    if (tone(score.score) !== 'bad') burst(overlay.querySelector('canvas'));
     overlay.querySelector('.btn.primary').focus();
   };
 
@@ -253,7 +250,7 @@ export async function render(root, _params, { setCrumbs }) {
     root.querySelectorAll('.tile.scanning').forEach((t) => t.classList.replace('scanning', 'queued'));
     const head = root.querySelector('.live-head .stack');
     if (head && live.plan && !root.querySelector('#live-findings')) {
-      head.insertAdjacentHTML('beforeend', `<a class="btn sm" id="live-findings" href="#/findings/${esc(live.plan.slug)}/${esc(live.plan.runId)}">${icon('list')}Findings</a>`);
+      head.insertAdjacentHTML('beforeend', `<a class="btn sm" id="live-findings" href="#/findings/${esc(live.plan.slug)}/${esc(live.plan.runId)}">${icon('list')}Issues so far</a>`);
     }
   };
   const showFrame = () => {

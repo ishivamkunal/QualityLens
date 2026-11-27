@@ -16,11 +16,10 @@ export async function render(root, params, { setCrumbs }) {
   const sev = { critical: 'bad', major: 'warn', minor: 'info' };
 
   root.innerHTML = `
-    <div class="row wrap" style="justify-content:space-between;margin-bottom:16px">
-      <div><p class="eyebrow">Page replay · run ${esc(params.runId)}</p>
-        <h1 class="title" style="font-size:32px;word-break:break-all">${esc(pathOnly(url) || url)}</h1>
-        <p class="lede"><a href="${esc(safeUrl(url))}" target="_blank" rel="noopener">${esc(url)} ${icon('external')}</a> · ${d.issues.length} issue${d.issues.length === 1 ? '' : 's'} on this page</p></div>
-      <div class="row wrap"><a class="btn ghost" href="#/findings/${esc(params.slug)}/${esc(params.runId)}?page=${encodeURIComponent(url)}">All issues</a><a class="btn ghost" href="#/run/${esc(params.slug)}/${esc(params.runId)}">Run details</a></div>
+    <div class="view-head">
+      <div><h2 style="word-break:break-all">${esc(pathOnly(url) || url)}</h2>
+        <span class="muted"><a href="${esc(safeUrl(url))}" target="_blank" rel="noopener">${esc(url)} ${icon('external')}</a> · ${d.issues.length} issue${d.issues.length === 1 ? '' : 's'} on this page</span></div>
+      <a class="btn sm" href="#/findings/${esc(params.slug)}/${esc(params.runId)}?page=${encodeURIComponent(url)}">Issues on this page</a>
     </div>
 
     <section class="replay-screens">${d.screens.map((s) => `
@@ -47,7 +46,7 @@ export async function render(root, params, { setCrumbs }) {
 
     <div class="grid cols-2" style="margin-top:18px;gap:18px">
       <section class="panel pad"><div class="panel-head"><h2>${icon('list')}Issues on this page</h2></div>
-        ${d.issues.length ? `<ul class="replay-issues">${d.issues.map((i) => `<li><a href="#/findings/${esc(params.slug)}/${esc(params.runId)}?issue=${esc(i.fingerprint)}"><span class="badge ${sev[i.severity]}">${esc(i.severity)}</span> <span style="color:${ENGINES[i.engine].color}">${esc(ENGINES[i.engine].name)}</span> · ${esc(i.title)}${i.pages > 1 ? ` <span class="muted">· also on ${i.pages - 1} other page${i.pages === 2 ? '' : 's'}</span>` : ''}</a></li>`).join('')}</ul>` : '<p class="muted">No issues on this page.</p>'}
+        ${d.issues.length ? `<ul class="replay-issues">${d.issues.map((i) => `<li><a href="#/findings/${esc(params.slug)}/${esc(params.runId)}?issue=${esc(i.fingerprint)}"><span class="badge ${sev[i.severity]}">${esc(i.severity)}</span> <span><i class="eng-dot" style="background:${ENGINES[i.engine].color}"></i>${esc(ENGINES[i.engine].name)}</span> · ${esc(i.title)}${i.pages > 1 ? ` <span class="muted">· also on ${i.pages - 1} other page${i.pages === 2 ? '' : 's'}</span>` : ''}</a></li>`).join('')}</ul>` : '<p class="muted">No issues on this page.</p>'}
         ${d.visual.length ? `<h4 style="margin:14px 0 6px">Visual changes</h4><ul class="replay-issues">${d.visual.flatMap((v) => v.causes.filter((c) => c.kind !== 'shifted').map((c) => `<li><span class="sel">${esc(shortSelector(c.selector))}</span> ${esc(c.summary)} <span class="muted">(${esc(v.viewport || '')})</span></li>`)).join('') || '<li class="muted">Changed, no element-level detail recorded.</li>'}</ul>` : ''}
       </section>
       <section class="panel pad"><div class="panel-head"><h2>${icon('terminal')}Browser console</h2><div class="grow"></div><span class="muted">${d.links.total} links · ${Object.entries(d.links.byCategory).map(([k, v]) => `${v} ${k}`).join(' · ')}</span></div>

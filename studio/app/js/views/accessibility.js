@@ -20,12 +20,12 @@ export async function render(root, params, { setCrumbs }) {
   const run = params.slug ? runs.find((r) => r.slug === params.slug && r.runId === params.runId) || null : runs[0];
   if (!run) {
     root.innerHTML = `${header('')}
-      <section class="panel pad empty"><div class="orb"></div><h3>No accessibility scan yet</h3>
+      <section class="panel pad empty"><h3>${params.slug ? 'This run did not check accessibility' : 'No accessibility scan yet'}</h3>
       <p style="max-width:56ch;margin:0 auto 20px">Turn on <strong>Accessibility</strong> in New scan. Every page and screen is checked against WCAG 2.2 A and AA with axe-core, and each failure is linked to its success criterion.</p>
       <a class="btn primary" href="#/launch?check=a11y">${icon('rocket')}Start an accessibility scan</a></section>`;
     return null;
   }
-  setCrumbs(['Accessibility', run.siteName]);
+  setCrumbs(['Runs', run.siteName, 'Accessibility']);
   const data = await fetch(`/backstop_data/projects/${encodeURIComponent(run.slug)}/runs/${encodeURIComponent(run.runId)}/a11y-results.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (!data) {
     root.innerHTML = `${header('')}<section class="panel pad empty"><h3>This run has no accessibility results</h3><p>The check may have been stopped before it finished.</p></section>`;
@@ -38,7 +38,7 @@ export async function render(root, params, { setCrumbs }) {
   try { manual = JSON.parse(localStorage.getItem(manualKey) || '{}'); } catch (_) { /* private mode */ }
 
   const overlays = await api(`/api/runs/${run.slug}/${run.runId}/overlays`).catch(() => []);
-  root.innerHTML = `${header(`${esc(run.siteName)} · ${esc(when(run.finishedAt))}`, runs, run)}
+  root.innerHTML = `${header("Checked with axe-core on every page and screen")}
     <section class="engines" style="margin-bottom:22px">
       ${[['critical', 'Critical'], ['serious', 'Serious'], ['moderate', 'Moderate'], ['minor', 'Minor']].map(([k, l]) => `
         <button class="engine" data-impact="${k}" aria-pressed="false"><div class="name">${l}</div><div class="val" style="color:var(--${IMPACT[k] === 'info' ? 'info' : IMPACT[k]})">${s[k] || 0}<small>rule${s[k] === 1 ? '' : 's'}</small></div></button>`).join('')}
@@ -81,11 +81,11 @@ export async function render(root, params, { setCrumbs }) {
             ${p.nodes.slice(0, 6).map((n) => `<div style="margin-top:8px"><code class="mono" style="color:var(--cyan)">${esc(n.target)}</code><div class="muted" style="font-size:12px;white-space:pre-line">${esc(n.summary)}</div></div>`).join('')}
           </div>`).join('')}
         </div>
-      </details>`).join('') : `<div class="panel empty"><div class="orb" style="width:48px;height:48px"></div><h3>${data.violations.length ? 'Nothing matches' : 'No automated WCAG failures'}</h3><p>${data.violations.length ? 'Clear the filter to see every rule.' : 'Now do the manual checks on the right.'}</p></div>`;
+      </details>`).join('') : `<div class="panel empty"><h3>${data.violations.length ? 'Nothing matches' : 'No automated WCAG failures'}</h3><p>${data.violations.length ? 'Clear the filter to see every rule.' : 'Now do the manual checks on the right.'}</p></div>`;
   };
   root.querySelectorAll('[data-impact]').forEach((b) => b.addEventListener('click', () => {
     filter.impact = filter.impact === b.dataset.impact ? '' : b.dataset.impact;
-    root.querySelectorAll('[data-impact]').forEach((x) => { x.setAttribute('aria-pressed', String(x.dataset.impact === filter.impact)); x.style.borderColor = x.dataset.impact === filter.impact ? 'rgba(69,240,255,.6)' : ''; });
+    root.querySelectorAll('[data-impact]').forEach((x) => { x.setAttribute('aria-pressed', String(x.dataset.impact === filter.impact)); x.style.borderColor = x.dataset.impact === filter.impact ? 'rgba(59,120,231,.6)' : ''; });
     paint();
   }));
   root.querySelector('#a-text').addEventListener('input', (e) => { filter.text = e.target.value.trim().toLowerCase(); paint(); });
@@ -101,10 +101,10 @@ export async function render(root, params, { setCrumbs }) {
     panel.className = 'panel pad';
     panel.style.marginTop = '18px';
     panel.innerHTML = `<div class="panel-head"><h2>${icon('eye')}See it on the page</h2><div class="grow"></div>
-        <select class="input" id="ov-page" style="width:auto;min-width:240px">${overlays.map((o, i) => `<option value="${i}">${esc(pathOnly(o.pageUrl) || '/')} · ${esc(o.viewport)} · ${o.violations} rule${o.violations === 1 ? '' : 's'}</option>`).join('')}</select>
+        <select class="input" id="ov-page" aria-label="Page and screen to show" style="width:auto;min-width:240px">${overlays.map((o, i) => `<option value="${i}">${esc(pathOnly(o.pageUrl) || '/')} · ${esc(o.viewport)} · ${o.violations} rule${o.violations === 1 ? '' : 's'}</option>`).join('')}</select>
         <label class="row" style="gap:6px;font-size:13px"><span class="switch"><input type="checkbox" id="ov-fail" checked><i></i></span>Failures</label>
         <label class="row" style="gap:6px;font-size:13px"><span class="switch"><input type="checkbox" id="ov-focus"><i></i></span>Focus order</label></div>
-      <div class="ov-stage" id="ov-stage"></div>
+      <div class="ov-stage" id="ov-stage" tabindex="0" role="region" aria-label="Screenshot with accessibility problems marked"></div>
       <p class="muted" style="font-size:12.5px;margin:10px 0 0">Outlines show where each failing element is (red critical or serious, amber moderate, blue minor). Focus order numbers every element the Tab key reaches, in order: jumps across the page usually mean a confusing keyboard path.</p>`;
     root.append(panel);
     const paint = () => {
@@ -115,12 +115,12 @@ export async function render(root, params, { setCrumbs }) {
       const W = ov.width || 1280;
       const H = ov.height || 2000;
       const pct = (v, total) => `${(v / total) * 100}%`;
-      const colors = { critical: '#ff5572', serious: '#ff5572', moderate: '#ffc547', minor: '#5aa9ff' };
+      const colors = { critical: '#e0453a', serious: '#e0453a', moderate: '#d18f00', minor: '#2f7fe0' };
       const focus = ov.focus || [];
       const path = focus.map((f) => `${((f.x + f.w / 2) / W) * 1000},${((f.y + f.h / 2) / H) * (1000 * H / W)}`).join(' ');
       panel.querySelector('#ov-stage').innerHTML = `<div class="ov-page" style="aspect-ratio:${W} / ${H}">
           ${ov.shot ? `<img src="${esc(safeUrl(ov.shot))}" alt="Full page of ${esc(o.pageUrl)}">` : '<div class="ov-noshot">No full-page picture for this run</div>'}
-          ${showFail ? (ov.nodes || []).map((n) => `<div class="ov-box" style="left:${pct(n.x, W)};top:${pct(n.y, H)};width:${pct(Math.max(n.w, 6), W)};height:${pct(Math.max(n.h, 6), H)};--c:${colors[n.impact] || '#ffc547'}" title="${esc(n.help)} — ${esc(n.target)}"><span>${esc(n.rule)}</span></div>`).join('') : ''}
+          ${showFail ? (ov.nodes || []).map((n) => `<div class="ov-box" style="left:${pct(n.x, W)};top:${pct(n.y, H)};width:${pct(Math.max(n.w, 6), W)};height:${pct(Math.max(n.h, 6), H)};--c:${colors[n.impact] || '#d18f00'}" title="${esc(n.help)} — ${esc(n.target)}"><span>${esc(n.rule)}</span></div>`).join('') : ''}
           ${showFocus && focus.length ? `<svg class="ov-focus" viewBox="0 0 1000 ${(1000 * H / W).toFixed(0)}" preserveAspectRatio="none"><polyline points="${path}"/></svg>${focus.map((f) => `<div class="ov-dot" style="left:${pct(f.x + f.w / 2, W)};top:${pct(f.y + f.h / 2, H)}" title="${f.n}. ${esc(f.label)}">${f.n}</div>`).join('')}` : ''}
         </div>`;
     };
@@ -130,11 +130,6 @@ export async function render(root, params, { setCrumbs }) {
   return null;
 }
 
-function header(sub, runs = [], run = null) {
-  return `<div class="row wrap" style="justify-content:space-between;margin-bottom:20px">
-    <div><p class="eyebrow">Accessibility · WCAG 2.2 A/AA</p><h1 class="title" style="font-size:34px">Can everyone use it?</h1>${sub ? `<p class="lede">${sub}</p>` : ''}</div>
-    <div class="row wrap">
-      ${runs.length > 1 ? `<select class="input" id="a-run" aria-label="Choose a scan" style="width:260px">${runs.slice(0, 20).map((r) => `<option value="${esc(r.slug)}/${esc(r.runId)}" ${run && r.runId === run.runId && r.slug === run.slug ? 'selected' : ''}>${esc(r.siteName)} · ${esc(when(r.finishedAt))}</option>`).join('')}</select>` : ''}
-      <a class="btn primary" href="#/launch?check=a11y">${icon('rocket')}New accessibility scan</a>
-    </div></div>`;
+function header(sub) {
+  return `<div class="view-head"><div><h2>WCAG 2.2 A and AA</h2>${sub ? `<span class="muted">${sub}</span>` : ''}</div></div>`;
 }
