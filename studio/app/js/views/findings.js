@@ -29,7 +29,7 @@ export async function render(root, params, { setCrumbs }) {
     severity: new Set(),
     engine: new Set(q && q.get('engine') ? [q.get('engine')] : []),
     status: new Set(q && q.get('status') ? [q.get('status')] : []),
-    device: '', page: '', text: '',
+    device: '', page: (q && q.get('page')) || '', text: '',
     triaged: false,
   };
   let selected = null;     // issue

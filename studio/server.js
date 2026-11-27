@@ -247,6 +247,8 @@ const runState = {
 const { buildFindings, scoreRun, buildGraph, readPlan } = require("../engines/report/insights");
 const { sealRun, verifyRun } = require("../engines/report/evidence");
 const { buildIssues, setTriage } = require("../engines/report/issues");
+const { pageReplay } = require("../engines/report/page-replay");
+const { siteTimeline } = require("../engines/report/timeline");
 
 // Older runs predate the stored score; compute it once and remember it.
 const scoreCache = new Map();
@@ -2324,6 +2326,19 @@ async function handleRequest(req, res) {
     );
     return;
   }
+  // A site's quality over every run.
+  {
+    const m = pathname.match(/^\/api\/sites\/([a-z0-9_-]{1,120})\/timeline$/i);
+    if (req.method === "GET" && m) {
+      const siteDir = path.join(PROJECTS_DIR, m[1]);
+      if (!siteDir.startsWith(PROJECTS_DIR + path.sep) || !fs.existsSync(siteDir)) {
+        sendJson(res, 404, { error: "Site not found" });
+        return;
+      }
+      sendJson(res, 200, { slug: m[1], ...siteTimeline(siteDir, (runId) => toServeUrl(path.join(siteDir, "runs", runId))) });
+      return;
+    }
+  }
   // Triage an issue for a site: ignore, accept, ticket or mark as being fixed.
   // Keyed by the issue fingerprint, so the decision follows it across runs.
   {
@@ -2414,7 +2429,7 @@ async function handleRequest(req, res) {
     }
   }
   {
-    const m = pathname.match(/^\/api\/runs\/([a-z0-9_-]{1,120})\/([0-9]{8}-[0-9]{6})(?:\/(findings|graph|evidence|issues))?$/i);
+    const m = pathname.match(/^\/api\/runs\/([a-z0-9_-]{1,120})\/([0-9]{8}-[0-9]{6})(?:\/(findings|graph|evidence|issues|page))?$/i);
     if (req.method === "GET" && m) {
       const runDir = path.join(PROJECTS_DIR, m[1], "runs", m[2]);
       if (!runDir.startsWith(PROJECTS_DIR + path.sep) || !fs.existsSync(runDir)) {
@@ -2427,6 +2442,7 @@ async function handleRequest(req, res) {
         else if (m[3] === "graph") sendJson(res, 200, buildGraph(runDir, serveBase));
         else if (m[3] === "evidence") sendJson(res, 200, await verifyRun(runDir));
         else if (m[3] === "issues") sendJson(res, 200, buildIssues(runDir, serveBase));
+        else if (m[3] === "page") sendJson(res, 200, pageReplay(runDir, serveBase, new URL(req.url, "http://x").searchParams.get("url") || ""));
         else sendJson(res, 200, runDetail(m[1], m[2], runDir, serveBase));
       } catch (e) {
         sendJson(res, 500, { error: `Could not read this run: ${e.message}` });

@@ -67,6 +67,8 @@ async function renderDetail(root, params, { setCrumbs }) {
       <div class="stack" style="gap:10px">
         <a class="btn primary" href="#/findings/${esc(run.slug)}/${esc(run.runId)}">${icon('list')}Explore findings</a>
         <a class="btn" href="#/map/${esc(run.slug)}/${esc(run.runId)}">${icon('graph')}Site map</a>
+        <a class="btn ghost" href="#/city/${esc(run.slug)}/${esc(run.runId)}">${icon('layers')}Site city</a>
+        <a class="btn ghost" href="#/site/${esc(run.slug)}">${icon('pulse')}Timeline</a>
       </div>
     </section>
 
@@ -74,6 +76,8 @@ async function renderDetail(root, params, { setCrumbs }) {
       <div class="panel-head"><h2>Engines</h2></div>
       <div class="engines">${engineCards(run.engineScores, run.findings, run.slug, run.runId)}</div>
     </section>
+
+    <section class="panel pad" style="margin-top:22px" id="heat-panel" hidden><div class="panel-head"><h2>${icon('layers')}Every page on every screen</h2><div class="grow"></div><span class="muted">Worst issue per cell · click for the page replay</span></div><div id="heat"></div></section>
 
     ${run.vitals.length ? `<section class="panel pad" style="margin-top:22px">
       <div class="panel-head"><h2>Core Web Vitals</h2><div class="grow"></div><span class="muted">Lab average across ${run.vitals.length} page${run.vitals.length === 1 ? '' : 's'}</span></div>
@@ -126,6 +130,30 @@ async function renderDetail(root, params, { setCrumbs }) {
         <div class="ev-lists">${list('Changed', v.changed)}${list('Missing', v.missing)}${list('Added', v.added)}</div>`;
   };
   root.querySelector('#ev-verify')?.addEventListener('click', paintEvidence);
+  // Page × screen heatmap.
+  api(`/api/runs/${params.slug}/${params.runId}/issues`).then((d) => {
+    const pages = (run.plan.pages || []).map((p) => p.url);
+    const screens = (run.plan.viewports || []).map((v) => v.label);
+    if (!pages.length || !screens.length) return;
+    const norm = (u) => String(u || '').replace(/[?#].*$/, '').replace(/\/$/, '');
+    const cell = new Map();
+    const rank = { critical: 3, major: 2, minor: 1 };
+    for (const f of d.findings) {
+      const devs = (f.devices || []).length ? f.devices : screens;
+      for (const dv of devs) {
+        const k = `${norm(f.page)}|${dv}`;
+        const c = cell.get(k) || { n: 0, worst: null };
+        c.n += 1;
+        if (!c.worst || rank[f.severity] > rank[c.worst]) c.worst = f.severity;
+        cell.set(k, c);
+      }
+    }
+    const host = root.querySelector('#heat');
+    host.innerHTML = `<div class="heat" style="grid-template-columns:minmax(160px,1.4fr) repeat(${screens.length}, minmax(70px, 1fr))">
+      <div></div>${screens.map((sc) => `<div class="heat-h">${esc(sc)}</div>`).join('')}
+      ${pages.map((p) => `<div class="heat-p" title="${esc(p)}">${esc(pathOnly(p) || '/')}</div>${screens.map((sc) => { const c = cell.get(`${norm(p)}|${sc}`); return `<a class="heat-c ${c ? c.worst : 'clean'}" href="#/page/${esc(params.slug)}/${esc(params.runId)}?url=${encodeURIComponent(p)}" title="${esc(pathOnly(p))} on ${esc(sc)}: ${c ? `${c.n} finding${c.n === 1 ? '' : 's'}, worst ${c.worst}` : 'clean'}">${c ? c.n : ''}</a>`; }).join('')}`).join('')}</div>`;
+    root.querySelector('#heat-panel').hidden = false;
+  }).catch(() => {});
   paintEvidence();
   root.querySelectorAll('.engine[data-href]').forEach((b) => b.addEventListener('click', () => { location.hash = b.dataset.href; }));
   return null;

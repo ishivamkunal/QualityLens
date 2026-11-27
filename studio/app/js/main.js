@@ -12,6 +12,9 @@ import * as accessibility from './views/accessibility.js';
 import { journeys, apiTests } from './views/tools.js';
 import { settings, help } from './views/settings.js';
 import * as changes from './views/changes.js';
+import * as replay from './views/replay.js';
+import * as siteView from './views/site.js';
+import * as city from './views/city.js';
 import { installPalette, openPalette } from './palette.js';
 
 // The whole product in one menu. Order follows the usual job:
@@ -45,6 +48,9 @@ const ROUTES = [
   ['^/map$', 'map', sitemap.render, 'latest'],
   [`^/map/${RUN}$`, 'map', sitemap.render, true],
   [`^/changes/${RUN}$`, 'findings', changes.render, true],
+  [`^/page/${RUN}$`, 'runs', replay.render, true],
+  [`^/city/${RUN}$`, 'map', city.render, true],
+  ['^/site/([\\w-]+)$', 'runs', siteView.render, 'site'],
   ['^/accessibility$', 'accessibility', accessibility.render],
   [`^/accessibility/${RUN}$`, 'accessibility', accessibility.render, true],
   ['^/journeys$', 'journeys', journeys],
@@ -81,7 +87,7 @@ async function route() {
   let match = null;
   for (const [pattern, id, view, kind] of ROUTES) {
     const m = path.match(new RegExp(pattern));
-    if (m) { match = { id, view, kind, params: { slug: kind === true ? m[1] : undefined, runId: kind === true ? m[2] : undefined, query: new URLSearchParams(queryString || '') } }; break; }
+    if (m) { match = { id, view, kind, params: { slug: kind === true || kind === 'site' ? m[1] : undefined, runId: kind === true ? m[2] : undefined, query: new URLSearchParams(queryString || '') } }; break; }
   }
   if (!match) { location.replace('#/'); return; }
 

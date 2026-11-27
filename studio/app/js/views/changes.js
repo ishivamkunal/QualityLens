@@ -61,7 +61,7 @@ export async function render(root, params, { setCrumbs }) {
     const sheet = root.querySelector('#sheet');
     if (!sheet) return;
     const ordered = tiles.filter((t) => !hideShifted || !t.cause || (t.cause.kind !== 'shifted' && t.cause.kind !== 'masked')).sort(sort === 'size' ? (a, b) => (b.r.changedPixels || 0) - (a.r.changedPixels || 0) : (a, b) => a.f.page.localeCompare(b.f.page) || a.i - b.i);
-    sheet.innerHTML = ordered.map((t, k) => `<a class="tile" data-k="${k}" href="#/findings/${esc(params.slug)}/${esc(params.runId)}?issue=${esc(fpOf.get(t.f.id) || '')}">
+    sheet.innerHTML = ordered.map((t, k) => `<a class="ctile" data-k="${k}" href="#/findings/${esc(params.slug)}/${esc(params.runId)}?issue=${esc(fpOf.get(t.f.id) || '')}">
         <div class="tile-imgs ${show}"><div class="crop before"></div><div class="crop after"></div><div class="crop diff"></div></div>
         <div class="tile-cap"><span class="mono">${esc(pathOnly(t.f.page))}</span><span class="muted">${esc((t.f.devices || []).join(', '))} · #${t.i + 1}</span>
           ${t.cause ? `<span class="tile-cause" title="${esc(t.cause.selector)}">${t.cause.selector ? `${esc(shortSelector(t.cause.selector))} · ` : ''}${esc(t.cause.summary)}</span>` : `<span class="muted">${Number(t.r.changedPixels || 0).toLocaleString()} px changed</span>`}</div></a>`).join('');

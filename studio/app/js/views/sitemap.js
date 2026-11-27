@@ -59,11 +59,24 @@ export async function render(root, params, { setCrumbs }) {
   const tip = root.querySelector('#tip');
   const show = { external: true, problems: false };
 
+  // Sections: the first path segment of internal pages, the host of
+  // external ones. Nodes start near their section and are pulled toward it,
+  // so a large site reads as islands instead of a hairball.
+  const sectionOf = (n) => {
+    try {
+      const u = new URL(n.id || n.url || n.label);
+      if (n.kind === 'external') return `↗ ${u.hostname.replace(/^www\./, '')}`;
+      return `/${u.pathname.split('/').filter(Boolean)[0] || ''}`;
+    } catch (_) { return n.kind === 'external' ? '↗ external' : '/'; }
+  };
+  const sectionNames = [...new Set(graph.nodes.map(sectionOf))];
+  const sectionAngle = new Map(sectionNames.map((s, i) => [s, (i / Math.max(1, sectionNames.length)) * Math.PI * 2]));
   const byId = new Map();
-  const nodes = graph.nodes.map((n, i) => {
-    const a = (i / graph.nodes.length) * Math.PI * 2;
-    const r = n.scanned ? 60 : 220 + Math.random() * 120;
-    const node = { ...n, x: Math.cos(a) * r, y: Math.sin(a) * r, vx: 0, vy: 0, radius: n.scanned ? 11 + Math.min(10, Math.sqrt(n.outbound)) : 4 + Math.min(8, Math.sqrt(n.inbound) * 1.6) };
+  const nodes = graph.nodes.map((n) => {
+    const section = sectionOf(n);
+    const a = sectionAngle.get(section) + (Math.random() - 0.5) * 0.5;
+    const r = (n.kind === 'external' ? 320 : 170) + Math.random() * 60;
+    const node = { ...n, section, x: Math.cos(a) * r, y: Math.sin(a) * r, vx: 0, vy: 0, radius: n.scanned ? 11 + Math.min(10, Math.sqrt(n.outbound)) : 4 + Math.min(8, Math.sqrt(n.inbound) * 1.6) };
     byId.set(n.id, node);
     return node;
   });
@@ -120,8 +133,16 @@ export async function render(root, params, { setCrumbs }) {
       e.s.vx += dx * f; e.s.vy += dy * f;
       e.t.vx -= dx * f; e.t.vy -= dy * f;
     }
+    const centroids = new Map();
+    for (const n of shown) {
+      const c = centroids.get(n.section) || { x: 0, y: 0, n: 0 };
+      c.x += n.x; c.y += n.y; c.n += 1;
+      centroids.set(n.section, c);
+    }
     for (const n of shown) {
       if (n === dragging) continue;
+      const c = centroids.get(n.section);
+      if (c && c.n > 1) { n.vx += (c.x / c.n - n.x) * 0.012 * alpha; n.vy += (c.y / c.n - n.y) * 0.012 * alpha; }
       n.vx -= n.x * 0.004 * alpha; n.vy -= n.y * 0.004 * alpha;
       n.vx *= 0.82; n.vy *= 0.82;
       n.x += n.vx; n.y += n.vy;
@@ -157,6 +178,24 @@ export async function render(root, params, { setCrumbs }) {
       }
     }
     ctx.globalAlpha = 1;
+    // Section titles behind the nodes.
+    const groups = new Map();
+    for (const n of nodes) {
+      if (!visible(n)) continue;
+      const g = groups.get(n.section) || { x: 0, y: 0, n: 0, minY: Infinity };
+      const [sx, sy] = toScreen(n);
+      g.x += sx; g.y += sy; g.n += 1; g.minY = Math.min(g.minY, sy);
+      groups.set(n.section, g);
+    }
+    ctx.textAlign = 'center';
+    for (const [name, g] of groups) {
+      if (g.n < 3) continue;
+      ctx.fillStyle = name.startsWith('↗') ? 'rgba(141,125,255,0.35)' : 'rgba(69,240,255,0.32)';
+      ctx.font = `700 ${13 * dpr}px "Segoe UI", system-ui, sans-serif`;
+      ctx.fillText(`${name} · ${g.n}`, g.x / g.n, g.minY - 22 * dpr);
+    }
+    ctx.textAlign = 'start';
+    const labels = [];
     for (const n of nodes) {
       if (!visible(n)) continue;
       const [x, y] = toScreen(n);
@@ -178,11 +217,26 @@ export async function render(root, params, { setCrumbs }) {
         ctx.beginPath(); ctx.arc(x, y, r * 0.35, 0, Math.PI * 2); ctx.fill();
       }
       if (n.scanned || n === focus || linked.has(n) || view.k > 1.4) {
-        ctx.fillStyle = dim ? 'rgba(234,240,255,0.4)' : '#eaf0ff';
-        ctx.font = `${(n.scanned ? 12 : 11) * dpr}px "Segoe UI", system-ui, sans-serif`;
-        ctx.fillText(String(n.label).slice(0, 34), x + r + 6 * dpr, y + 4 * dpr);
+        const priority = n === focus ? 4 : linked.has(n) ? 3 : n.scanned ? 2 + Math.min(0.9, n.inbound / 100) : 1;
+        labels.push({ n, x: x + r + 6 * dpr, y: y + 4 * dpr, dim, priority });
       }
       ctx.globalAlpha = 1;
+    }
+    // Labels last, most important first, never on top of each other.
+    const placed = [];
+    labels.sort((a, b) => b.priority - a.priority);
+    for (const l of labels) {
+      const text = String(l.n.label).slice(0, 34);
+      ctx.font = `${(l.n.scanned ? 12 : 11) * dpr}px "Segoe UI", system-ui, sans-serif`;
+      const w = ctx.measureText(text).width;
+      const h = 14 * dpr;
+      const box = { x: l.x - 2, y: l.y - h + 2, w: w + 4, h };
+      if (l.priority < 4 && placed.some((p) => box.x < p.x + p.w && box.x + box.w > p.x && box.y < p.y + p.h && box.y + box.h > p.y)) continue;
+      placed.push(box);
+      ctx.fillStyle = 'rgba(3,5,10,0.72)';
+      ctx.fillRect(box.x, box.y, box.w, box.h);
+      ctx.fillStyle = l.dim ? 'rgba(234,240,255,0.4)' : '#eaf0ff';
+      ctx.fillText(text, l.x, l.y);
     }
   };
 

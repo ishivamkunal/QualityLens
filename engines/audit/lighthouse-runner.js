@@ -297,6 +297,31 @@ async function auditOnce(lighthouse, url, options) {
   }
 }
 
+/** Up to 8 frames of the load (small JPEG data URLs Lighthouse already made). */
+function filmstrip(lhr) {
+  const items = (lhr && lhr.audits && lhr.audits['screenshot-thumbnails'] && lhr.audits['screenshot-thumbnails'].details && lhr.audits['screenshot-thumbnails'].details.items) || [];
+  const step = Math.max(1, Math.ceil(items.length / 8));
+  return items.filter((_, i) => i % step === 0).slice(0, 8).map((f) => ({ timing: Math.round(f.timing || 0), data: String(f.data || '').slice(0, 60000) }));
+}
+
+/** The 25 requests that finished last, enough to draw a waterfall. */
+function waterfall(lhr) {
+  const items = (lhr && lhr.audits && lhr.audits['network-requests'] && lhr.audits['network-requests'].details && lhr.audits['network-requests'].details.items) || [];
+  return items
+    .filter((r) => typeof r.networkRequestTime === 'number' || typeof r.startTime === 'number')
+    .map((r) => ({
+      url: String(r.url || '').slice(0, 240),
+      type: r.resourceType || '',
+      start: Math.round(r.networkRequestTime ?? r.startTime ?? 0),
+      end: Math.round(r.networkEndTime ?? r.endTime ?? 0),
+      kb: Math.round((r.transferSize || 0) / 1024),
+      status: r.statusCode || 0,
+    }))
+    .sort((a, b) => b.end - a.end)
+    .slice(0, 25)
+    .sort((a, b) => a.start - b.start);
+}
+
 /** Run fn with a wall-clock cap; a hung DevTools session cannot stall the batch. */
 function withTimeout(promise, ms) {
   let timer;
@@ -400,6 +425,9 @@ async function runLighthouseAudits(urls, options = {}) {
         scores: picked.scores,
         metrics: picked.metrics,
         failingIssues: picked.failingIssues,
+        // For the page replay: how the page painted, and its slowest requests.
+        filmstrip: filmstrip(picked.lhr),
+        waterfall: waterfall(picked.lhr),
         gate: picked.gate,
         runs: good.length,
         attempts,
