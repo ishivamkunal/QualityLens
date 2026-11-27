@@ -1,0 +1,834 @@
+{
+  "measuredAt": "2026-11-27T11:03:24.815Z",
+  "options": {
+    "mode": "pixel",
+    "maxMismatch": 0.01,
+    "minTileSSIM": 0.5,
+    "ignoreAntialiasing": false,
+    "maxChangedPixels": 4,
+    "heatmap": false
+  },
+  "pairs": [
+    {
+      "site": "www.w3.org/WAI/",
+      "from": "20261111004651",
+      "to": "20261112105945",
+      "textChanged": true,
+      "addedLines": [
+        "Skip to Content Change Text Size or Colors All Translations",
+        "The multiplier effect: How authoring tools can transform web accessibility",
+        "(2026-Nov-10)",
+        "In the W3C blog post The multiplier effect: How authoring tools can transform web accessibility, W3C WAI Director Shawn Lawton Henry covers how authoring tools can help make vast amounts of content more accessible with less effort.",
+        "See All News",
+        "Subscribe to WAI News",
+        "See what we have for you:",
+        "Get Resources for…",
+        "Training Course:",
+        "Digital Accessibility Foundations",
+        "Web Accessibility Perspectives:",
+        "Video Captions",
+        "More About Video Captions",
+        "See All Perspectives Videos",
+        "Featured Resource:"
+      ],
+      "removedLines": [
+        "Skip to Content",
+        "Change Text Size or Colors",
+        "Menu",
+        "For Review: Cognitive Accessibility Research Modules — First Draft Notes",
+        "Cognitive Accessibility Research Modules are available as first Draft Notes. The documents cover research on accessibility for people with cognitive and learning disabilities for Voice Systems and Conversational Interfaces, Technology Assisted Indoor Navigation / Wayfinding, Online Safety and Wellbeing (Algorithms and Data), and Supported Decision-Making Online. They address user needs, accessibility issues, directions for solutions, and areas for further research. We particularly seek input on what might be appropriate to add to these documents, including other relevant research, additional user needs, and the connection between research and priorities for new work in W3C groups. Information on related work is in Cognitive Accessibility at W3C.",
+        "See All News Subscribe to WAI News",
+        "See what we have for you: Get Resources for…",
+        "Training Course: Digital Accessibility Foundations",
+        "Web Accessibility Perspectives: Video Captions",
+        "More About Video Captions See All Perspectives Videos",
+        "Featured Resource: Making Audio and Video Media Accessible"
+      ],
+      "status": "fail",
+      "changedPixels": 4981240,
+      "sizeChanged": true,
+      "regions": 50,
+      "causes": [
+        {
+          "kind": "shift",
+          "selector": "#openmenu",
+          "summary": "#openmenu removed — everything below moved 2578 px up"
+        },
+        {
+          "kind": "changed",
+          "selector": "#top > footer.w3c-global-footer.wai-global-footer > div.inner > p.w3c-copyright",
+          "summary": "moved 2582 px up, 80 px right; size 1424×40 → 1264×44"
+        },
+        {
+          "kind": "removed",
+          "selector": "form > div > label > span.visuallyhidden",
+          "summary": "removed (“Search:”)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#site-header > div.logos:nth-of-type(1) > div.claim > span",
+          "summary": "moved 228 px up, 338 px right; size 549×17 → 358×42; colour rgb(0, 0, 0) → rgb(255, 255, 255)"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.col2:nth-of-type(2) > section.teaser.resource-inline:nth-of-type(2) > a.teaser-c.stealthy-link > img",
+          "summary": "image 2019-12-03-w3cx-accessibility-i… → 2019-12-03-w3cx-accessibility-i…; moved 2247 px up, 906 px right; size 1134×675 → 422×251; colour rgb(0, 0, 238) → rgb(0, 0, 0)"
+        },
+        {
+          "kind": "removed",
+          "selector": "#main > h1.visuallyhidden",
+          "summary": "removed (“W3C Web Accessibility Initiative Home”)"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.col1.grid-line-right:nth-of-type(1) > section.teaser.news-teaser > p:nth-of-type(2) > strong",
+          "summary": "moved 1114 px up, 96 px right; size 485×17 → 553×16"
+        },
+        {
+          "kind": "removed",
+          "selector": "section.teaser.news-teaser > article.news-teaser:nth-of-type(2) > p:nth-of-type(2) > a",
+          "summary": "removed (“WCAG”)"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.col1.grid-line-right:nth-of-type(1) > section.teaser.news-teaser > article.news-teaser:nth-of-type(5) > p:nth-of-type(2)",
+          "summary": "text “is updated. The starting place for back…” → “is published as a W3C Group Note. WCAG-…”; moved 936 px up, 96 px right; size 1424×36 → 761×120"
+        },
+        {
+          "kind": "appeared",
+          "selector": "section.teaser.news-teaser > article.news-teaser:nth-of-type(1) > p:nth-of-type(2) > a",
+          "summary": "new element “The multiplier effect: How authoring to…”"
+        },
+        {
+          "kind": "changed",
+          "selector": "section.teaser.resource-inline:nth-of-type(4) > a.teaser-c.stealthy-link > div > span.button",
+          "summary": "moved 2463 px up, 906 px right; size 279×17 → 299×38; colour rgb(0, 0, 238) → rgb(255, 255, 255); background rgba(0, 0, 0, 0) → rgb(0, 90, 106)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#mwa-title > span.title",
+          "summary": "moved 678 px up, 80 px right; size 280×26 → 1264×43; colour rgb(0, 0, 0) → rgb(0, 90, 106)"
+        }
+      ],
+      "textClaims": [
+        {
+          "selector": "div.col1.grid-line-right:nth-of-type(1) > section.teaser.news-teaser > article.news-teaser:nth-of-type(5) > p:nth-of-type(2)",
+          "claim": "text “is updated. The starting place for back…” → “is published as a W3C Group Note. WCAG-…”; moved 936 px up, 96 px right; size 1424×36 → 761×120",
+          "verified": true
+        },
+        {
+          "selector": "div.col1.grid-line-right:nth-of-type(1) > section.teaser.news-teaser > article.news-teaser:nth-of-type(7) > h3",
+          "claim": "text “For Review: Cognitive Accessibility Res…” → “For Review: W3C Accessibility Guideline…”; moved 816 px up, 96 px right; size 1424×22 → 761×50; colour rgb(0, 0, 0) → rgb(0, 90, 106)",
+          "verified": true
+        },
+        {
+          "selector": "div.col1.grid-line-right:nth-of-type(1) > section.teaser.news-teaser > article.news-teaser:nth-of-type(6) > h3",
+          "claim": "text “For Review: W3C Accessibility Guideline…” → “For Review: WCAG 3 Working Draft – Marc…”; moved 831 px up, 96 px right; size 1424×22 → 761×25; colour rgb(0, 0, 0) → rgb(0, 90, 106)",
+          "verified": true
+        }
+      ],
+      "coverage": 0.06666666666666667
+    },
+    {
+      "site": "www.w3.org/WAI/",
+      "from": "20261112105945",
+      "to": "20261116074412",
+      "textChanged": false,
+      "addedLines": [],
+      "removedLines": [],
+      "status": "fail",
+      "changedPixels": 6402,
+      "sizeChanged": false,
+      "regions": 3,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "div.col2:nth-of-type(2) > section.teaser.media-inline:nth-of-type(3) > div.media-wrapper:nth-of-type(1) > iframe",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.col2:nth-of-type(2) > section.teaser.media-inline:nth-of-type(3) > div.media-wrapper:nth-of-type(1) > iframe",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.col2:nth-of-type(2) > section.teaser.media-inline:nth-of-type(3) > div.media-wrapper:nth-of-type(1) > iframe",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "textClaims": [],
+      "coverage": null
+    },
+    {
+      "site": "www.w3.org/WAI/",
+      "from": "20261116074412",
+      "to": "20261117194201",
+      "textChanged": false,
+      "addedLines": [],
+      "removedLines": [],
+      "status": "fail",
+      "changedPixels": 122307,
+      "sizeChanged": true,
+      "regions": 2,
+      "causes": [
+        {
+          "kind": "shift",
+          "selector": "div.col1.grid-line-right:nth-of-type(1) > section.teaser.news-teaser > a.button.button-more:nth-of-type(2) > span",
+          "summary": "everything below it moved 19 px up (38 elements)"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.col2:nth-of-type(2) > section.teaser.media-inline:nth-of-type(3) > div.media-wrapper:nth-of-type(1) > iframe",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "shifted",
+          "selector": "",
+          "summary": "moved with the layout shift"
+        }
+      ],
+      "textClaims": [],
+      "coverage": null
+    },
+    {
+      "site": "www.w3.org/WAI/",
+      "from": "20261117194201",
+      "to": "20261120050827",
+      "textChanged": false,
+      "addedLines": [],
+      "removedLines": [],
+      "status": "fail",
+      "changedPixels": 122307,
+      "sizeChanged": true,
+      "regions": 2,
+      "causes": [
+        {
+          "kind": "shift",
+          "selector": "div.col1.grid-line-right:nth-of-type(1) > section.teaser.news-teaser > a.button.button-more:nth-of-type(2) > span",
+          "summary": "everything below it moved 19 px down (38 elements)"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.col2:nth-of-type(2) > section.teaser.media-inline:nth-of-type(3) > div.media-wrapper:nth-of-type(1) > iframe",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "shifted",
+          "selector": "",
+          "summary": "moved with the layout shift"
+        }
+      ],
+      "textClaims": [],
+      "coverage": null
+    },
+    {
+      "site": "www.python.org/",
+      "from": "20261125192950",
+      "to": "20261126020549",
+      "textChanged": true,
+      "addedLines": [
+        "PyCon mini Tokyo 2026",
+        "Python programmability on Algorand makes the entire development lifecycle easier and means more affordable and efficient maintenance and upgrades going forward.",
+        "Using Python to build a solution for instant tokenized real estate redemptions by Brian Whippo, Head of Developer Relations, Algorand Foundation"
+      ],
+      "removedLines": [
+        "Python E-Commerce Forum",
+        "Since its founding in 2007, Lincoln Loop has been building sites for their clients with Python and Django. They credit Python's philosophy of practicality and explicitness, along with the rich ecosystem of open-source libraries available on PyPI, as keys to their success. Additionally, the inclusivity, openness, and strong culture of collaboration in the Python community have enabled the agency to find and hire great people who are lifelong learners.",
+        "Lincoln Loop: Building a sustainable business inspired by Python’s ethos by Peter Baumgartner"
+      ],
+      "status": "fail",
+      "changedPixels": 958430,
+      "sizeChanged": true,
+      "regions": 50,
+      "causes": [
+        {
+          "kind": "shift",
+          "selector": "div.shrubbery > ul.menu > li:nth-of-type(6) > span.tag-wrapper",
+          "summary": "everything below it moved 110 px up (84 elements)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#content",
+          "summary": "size 1440×1391 → 1440×1280"
+        },
+        {
+          "kind": "shifted",
+          "selector": "#site-map > div.site-base:nth-of-type(2)",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.shrubbery > div.success-story-item > blockquote > a",
+          "summary": "text “Since its founding in 2007, Lincoln Loo…” → “Python programmability on Algorand make…”; size 470×242 → 454×84"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.shrubbery > ul.menu > li:nth-of-type(2) > a",
+          "summary": "text “Build a Multi-Agent Travel Assistant wi…” → “PyLadies Asia Conference 2026”; size 326×24 → 192×24"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.shrubbery > ul.menu > li:nth-of-type(1) > a",
+          "summary": "text “Python E-Commerce Forum” → “Build a Multi-Agent Travel Assistant wi…”; size 173×24 → 326×24"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.shrubbery > ul.menu > li:nth-of-type(3) > a",
+          "summary": "text “PyLadies Asia Conference 2026” → “Python Camp Workshop”; size 192×24 → 151×24"
+        },
+        {
+          "kind": "shifted",
+          "selector": "li.tier-1.element-4:nth-of-type(4) > ul.subnav.menu > li.tier-2.element-5:nth-of-type(5) > a",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.shrubbery > ul.menu > li:nth-of-type(4) > a",
+          "summary": "text “Python Camp Workshop” → “PyCon Tajikistan 2026”; size 151×24 → 136×24"
+        },
+        {
+          "kind": "shifted",
+          "selector": "li.tier-1.element-4:nth-of-type(4) > ul.subnav.menu > li.tier-2.element-10:nth-of-type(10) > a",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "shifted",
+          "selector": "li.tier-1.element-7:nth-of-type(7) > ul.subnav.menu > li.tier-2.element-4:nth-of-type(4) > a",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "shifted",
+          "selector": "li.tier-1.element-4:nth-of-type(4) > ul.subnav.menu > li.tier-2.element-8:nth-of-type(8) > a",
+          "summary": "moved with the layout shift"
+        }
+      ],
+      "textClaims": [
+        {
+          "selector": "div.shrubbery > div.success-story-item > blockquote > a",
+          "claim": "text “Since its founding in 2007, Lincoln Loo…” → “Python programmability on Algorand make…”; size 470×242 → 454×84",
+          "verified": true
+        },
+        {
+          "selector": "div.shrubbery > ul.menu > li:nth-of-type(2) > a",
+          "claim": "text “Build a Multi-Agent Travel Assistant wi…” → “PyLadies Asia Conference 2026”; size 326×24 → 192×24",
+          "verified": true
+        },
+        {
+          "selector": "div.shrubbery > ul.menu > li:nth-of-type(1) > a",
+          "claim": "text “Python E-Commerce Forum” → “Build a Multi-Agent Travel Assistant wi…”; size 173×24 → 326×24",
+          "verified": true
+        },
+        {
+          "selector": "div.shrubbery > ul.menu > li:nth-of-type(3) > a",
+          "claim": "text “PyLadies Asia Conference 2026” → “Python Camp Workshop”; size 192×24 → 151×24",
+          "verified": true
+        },
+        {
+          "selector": "div.shrubbery > ul.menu > li:nth-of-type(4) > a",
+          "claim": "text “Python Camp Workshop” → “PyCon Tajikistan 2026”; size 151×24 → 136×24",
+          "verified": true
+        },
+        {
+          "selector": "div.shrubbery > ul.menu > li:nth-of-type(5) > a",
+          "claim": "text “PyCon Tajikistan 2026” → “PyCon mini Tokyo 2026”; size 136×24 → 145×24",
+          "verified": true
+        }
+      ],
+      "coverage": 0.6666666666666666
+    },
+    {
+      "site": "www.python.org/",
+      "from": "20261126020549",
+      "to": "20261126093810",
+      "textChanged": true,
+      "addedLines": [
+        "Python's convenience has made it the most popular language for machine learning and artificial intelligence. Python's flexibility has allowed Anyscale to make ML/AI scalable from laptops to clusters.",
+        "Python provides convenience and flexibility for scalable ML/AI by Dean Wampler"
+      ],
+      "removedLines": [
+        "Python programmability on Algorand makes the entire development lifecycle easier and means more affordable and efficient maintenance and upgrades going forward.",
+        "Using Python to build a solution for instant tokenized real estate redemptions by Brian Whippo, Head of Developer Relations, Algorand Foundation"
+      ],
+      "status": "fail",
+      "changedPixels": 34674,
+      "sizeChanged": false,
+      "regions": 4,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#content",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.shrubbery > div.success-story-item > blockquote > a",
+          "summary": "text “Python programmability on Algorand make…” → “Python's convenience has made it the mo…”; size 454×84 → 463×116"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.shrubbery > div.success-story-item > blockquote > a",
+          "summary": "text “Python programmability on Algorand make…” → “Python's convenience has made it the mo…”; size 454×84 → 463×116"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.shrubbery > div.success-story-item > blockquote > a",
+          "summary": "text “Python programmability on Algorand make…” → “Python's convenience has made it the mo…”; size 454×84 → 463×116"
+        }
+      ],
+      "textClaims": [
+        {
+          "selector": "div.shrubbery > div.success-story-item > blockquote > a",
+          "claim": "text “Python programmability on Algorand make…” → “Python's convenience has made it the mo…”; size 454×84 → 463×116",
+          "verified": true
+        },
+        {
+          "selector": "div.shrubbery > div.success-story-item > blockquote > a",
+          "claim": "text “Python programmability on Algorand make…” → “Python's convenience has made it the mo…”; size 454×84 → 463×116",
+          "verified": true
+        },
+        {
+          "selector": "div.shrubbery > div.success-story-item > blockquote > a",
+          "claim": "text “Python programmability on Algorand make…” → “Python's convenience has made it the mo…”; size 454×84 → 463×116",
+          "verified": true
+        }
+      ],
+      "coverage": 0.5
+    },
+    {
+      "site": "www.python.org/",
+      "from": "20261126093810",
+      "to": "20261127040432",
+      "textChanged": true,
+      "addedLines": [
+        "2026-12-19",
+        "SciPy India 2026",
+        "When an Open Data standard is created and promoted, it’s important to think why - what change is this trying to drive? What will people do with this data that they couldn’t do before?",
+        "Saving the world with Open Data and Python by James Baster"
+      ],
+      "removedLines": [
+        "2026-11-26",
+        "Build a Multi-Agent Travel Assistant with Google ADK",
+        "Python's convenience has made it the most popular language for machine learning and artificial intelligence. Python's flexibility has allowed Anyscale to make ML/AI scalable from laptops to clusters.",
+        "Python provides convenience and flexibility for scalable ML/AI by Dean Wampler"
+      ],
+      "status": "fail",
+      "changedPixels": 23173,
+      "sizeChanged": false,
+      "regions": 14,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "div.shrubbery > div.success-story-item > blockquote > a",
+          "summary": "text “Python's convenience has made it the mo…” → “When an Open Data standard is created a…”; size 463×116 → 462×116"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.shrubbery > div.success-story-item > blockquote > a",
+          "summary": "text “Python's convenience has made it the mo…” → “When an Open Data standard is created a…”; size 463×116 → 462×116"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.shrubbery > div.success-story-item > blockquote > a",
+          "summary": "text “Python's convenience has made it the mo…” → “When an Open Data standard is created a…”; size 463×116 → 462×116"
+        },
+        {
+          "kind": "changed",
+          "selector": "tr > td > p > a",
+          "summary": "text “Python provides convenience and flexibi…” → “Saving the world with Open Data and Pyt…”; size 360×16 → 262×16"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.shrubbery > ul.menu > li:nth-of-type(1) > a",
+          "summary": "text “Build a Multi-Agent Travel Assistant wi…” → “PyLadies Asia Conference 2026”; size 326×24 → 192×24"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.medium-widget.success-stories-widget:nth-of-type(1) > div.shrubbery > div.success-story-item > blockquote",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.shrubbery > ul.menu > li:nth-of-type(2) > a",
+          "summary": "text “PyLadies Asia Conference 2026” → “Python Camp Workshop”; size 192×24 → 151×24"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.shrubbery > ul.menu > li:nth-of-type(3) > a",
+          "summary": "text “Python Camp Workshop” → “PyCon Tajikistan 2026”; size 151×24 → 136×24"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.shrubbery > ul.menu > li:nth-of-type(5) > a",
+          "summary": "text “PyCon mini Tokyo 2026” → “SciPy India 2026”; size 145×24 → 102×24"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.shrubbery > ul.menu > li:nth-of-type(4) > a",
+          "summary": "text “PyCon Tajikistan 2026” → “PyCon mini Tokyo 2026”; size 136×24 → 145×24"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.shrubbery > ul.menu > li:nth-of-type(2) > time",
+          "summary": "text “11-29” → “12-10”"
+        },
+        {
+          "kind": "changed",
+          "selector": "#content",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "textClaims": [
+        {
+          "selector": "div.shrubbery > div.success-story-item > blockquote > a",
+          "claim": "text “Python's convenience has made it the mo…” → “When an Open Data standard is created a…”; size 463×116 → 462×116",
+          "verified": true
+        },
+        {
+          "selector": "div.shrubbery > div.success-story-item > blockquote > a",
+          "claim": "text “Python's convenience has made it the mo…” → “When an Open Data standard is created a…”; size 463×116 → 462×116",
+          "verified": true
+        },
+        {
+          "selector": "div.shrubbery > div.success-story-item > blockquote > a",
+          "claim": "text “Python's convenience has made it the mo…” → “When an Open Data standard is created a…”; size 463×116 → 462×116",
+          "verified": true
+        },
+        {
+          "selector": "tr > td > p > a",
+          "claim": "text “Python provides convenience and flexibi…” → “Saving the world with Open Data and Pyt…”; size 360×16 → 262×16",
+          "verified": true
+        },
+        {
+          "selector": "div.shrubbery > ul.menu > li:nth-of-type(1) > a",
+          "claim": "text “Build a Multi-Agent Travel Assistant wi…” → “PyLadies Asia Conference 2026”; size 326×24 → 192×24",
+          "verified": true
+        },
+        {
+          "selector": "div.shrubbery > ul.menu > li:nth-of-type(2) > a",
+          "claim": "text “PyLadies Asia Conference 2026” → “Python Camp Workshop”; size 192×24 → 151×24",
+          "verified": true
+        },
+        {
+          "selector": "div.shrubbery > ul.menu > li:nth-of-type(3) > a",
+          "claim": "text “Python Camp Workshop” → “PyCon Tajikistan 2026”; size 151×24 → 136×24",
+          "verified": true
+        },
+        {
+          "selector": "div.shrubbery > ul.menu > li:nth-of-type(5) > a",
+          "claim": "text “PyCon mini Tokyo 2026” → “SciPy India 2026”; size 145×24 → 102×24",
+          "verified": true
+        },
+        {
+          "selector": "div.shrubbery > ul.menu > li:nth-of-type(4) > a",
+          "claim": "text “PyCon Tajikistan 2026” → “PyCon mini Tokyo 2026”; size 136×24 → 145×24",
+          "verified": true
+        },
+        {
+          "selector": "div.shrubbery > ul.menu > li:nth-of-type(2) > time",
+          "claim": "text “11-29” → “12-10”",
+          "verified": true
+        }
+      ],
+      "coverage": 0.75
+    },
+    {
+      "site": "www.python.org/",
+      "from": "20261127040432",
+      "to": "20261127074836",
+      "textChanged": true,
+      "addedLines": [
+        "Python and its broad variety of libraries are very well suited to develop customized machine learning tools which tackle the complex challenges posed by financial time series.",
+        "Python for Financial Machine Learning at Union Investment by Dr. Christian Mandery and Nikolas Gerlich"
+      ],
+      "removedLines": [
+        "When an Open Data standard is created and promoted, it’s important to think why - what change is this trying to drive? What will people do with this data that they couldn’t do before?",
+        "Saving the world with Open Data and Python by James Baster"
+      ],
+      "status": "fail",
+      "changedPixels": 17612,
+      "sizeChanged": false,
+      "regions": 7,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "div.shrubbery > div.success-story-item > blockquote > a",
+          "summary": "text “When an Open Data standard is created a…” → “Python and its broad variety of librari…”; size 462×116 → 472×116"
+        },
+        {
+          "kind": "changed",
+          "selector": "tr > td > p > em",
+          "summary": "text “by James Baster” → “by Dr. Christian Mandery and Nikolas Ge…”; moved 264 px left; size 94×16 → 488×39"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.shrubbery > div.success-story-item > blockquote > a",
+          "summary": "text “When an Open Data standard is created a…” → “Python and its broad variety of librari…”; size 462×116 → 472×116"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.shrubbery > div.success-story-item > blockquote > a",
+          "summary": "text “When an Open Data standard is created a…” → “Python and its broad variety of librari…”; size 462×116 → 472×116"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.medium-widget.success-stories-widget:nth-of-type(1) > div.shrubbery > div.success-story-item > blockquote",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.shrubbery > ul.menu > li:nth-of-type(3) > a",
+          "summary": "text “PyCon Tajikistan 2026” → “PyCon mini Tokyo 2026”; size 136×24 → 145×24"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.shrubbery > ul.menu > li:nth-of-type(4) > a",
+          "summary": "text “PyCon mini Tokyo 2026” → “PyCon Tajikistan 2026”; size 145×24 → 136×24"
+        }
+      ],
+      "textClaims": [
+        {
+          "selector": "div.shrubbery > div.success-story-item > blockquote > a",
+          "claim": "text “When an Open Data standard is created a…” → “Python and its broad variety of librari…”; size 462×116 → 472×116",
+          "verified": true
+        },
+        {
+          "selector": "tr > td > p > em",
+          "claim": "text “by James Baster” → “by Dr. Christian Mandery and Nikolas Ge…”; moved 264 px left; size 94×16 → 488×39",
+          "verified": true
+        },
+        {
+          "selector": "div.shrubbery > div.success-story-item > blockquote > a",
+          "claim": "text “When an Open Data standard is created a…” → “Python and its broad variety of librari…”; size 462×116 → 472×116",
+          "verified": true
+        },
+        {
+          "selector": "div.shrubbery > div.success-story-item > blockquote > a",
+          "claim": "text “When an Open Data standard is created a…” → “Python and its broad variety of librari…”; size 462×116 → 472×116",
+          "verified": true
+        },
+        {
+          "selector": "div.shrubbery > ul.menu > li:nth-of-type(3) > a",
+          "claim": "text “PyCon Tajikistan 2026” → “PyCon mini Tokyo 2026”; size 136×24 → 145×24",
+          "verified": true
+        },
+        {
+          "selector": "div.shrubbery > ul.menu > li:nth-of-type(4) > a",
+          "claim": "text “PyCon mini Tokyo 2026” → “PyCon Tajikistan 2026”; size 145×24 → 136×24",
+          "verified": true
+        }
+      ],
+      "coverage": 0.5
+    },
+    {
+      "site": "www.gov.uk/",
+      "from": "20261124091043",
+      "to": "20261124185720",
+      "textChanged": true,
+      "addedLines": [
+        "TEXTS",
+        "VIDEO",
+        "AUDIO",
+        "SOFTWARE",
+        "IMAGES",
+        "SIGN UP | LOG IN",
+        "UPLOAD",
+        "Sign up for free",
+        "Log in",
+        "ABOUT BLOG EVENTS PROJECTS HELP DONATE CONTACT JOBS VOLUNTEER",
+        "DONATE",
+        "This snapshot cannot be displayed due to an internal error.",
+        "The Wayback Machine is an initiative of the Internet Archive, a 501(c)(3) non-profit, building a digital library of Internet sites and other cultural artifacts in digital form.",
+        "Other projects include Open Library & archive-it.org.",
+        "Your use of the Wayback Machine is subject to the Internet Archive's Terms of Use."
+      ],
+      "removedLines": [
+        "Cookies on GOV.UK",
+        "We use some essential cookies to make this website work.",
+        "We’d like to set additional cookies to understand how you use GOV.UK, remember your settings and improve government services.",
+        "We also use cookies set by other sites to help us deliver content from their services.",
+        "Accept additional cookies",
+        "Reject additional cookies",
+        "View cookies",
+        "Skip to main content",
+        "Navigation menu",
+        "Menu",
+        "Search GOV.UK",
+        "The best place to find government services and information",
+        "Search",
+        "Search GOV.UK",
+        "Popular on GOV.UK",
+        "HMRC account: sign in or set up",
+        "eVisas: access and use your online immigration status",
+        "Universal Credit account: sign in",
+        "Personal tax account: sign in or set up",
+        "Childcare account: sign in"
+      ],
+      "status": "fail",
+      "changedPixels": 6904894,
+      "sizeChanged": true,
+      "regions": 2,
+      "causes": [
+        {
+          "kind": "removed",
+          "selector": "div.govuk-footer__meta-item.govuk-footer__meta-item--grow:nth-of-type(1) > ul.govuk-footer__inline-list.govuk-\\!-display-none-print > li.govuk-footer__inline-list-item:nth-of-type(1) > a.govuk-footer__link",
+          "summary": "removed (“Help”)"
+        },
+        {
+          "kind": "removed",
+          "selector": "#global-cookie-message > div.govuk-width-container > div.js-confirmation-buttons.govuk-button-group:nth-of-type(2) > a.govuk-link",
+          "summary": "removed (“View cookies”)"
+        }
+      ],
+      "textClaims": [],
+      "coverage": 0
+    },
+    {
+      "site": "www.gov.uk/",
+      "from": "20261124185720",
+      "to": "20261125093415",
+      "textChanged": true,
+      "addedLines": [
+        "Cookies on GOV.UK",
+        "We use some essential cookies to make this website work.",
+        "We’d like to set additional cookies to understand how you use GOV.UK, remember your settings and improve government services.",
+        "We also use cookies set by other sites to help us deliver content from their services.",
+        "Accept additional cookies",
+        "Reject additional cookies",
+        "View cookies",
+        "Skip to main content",
+        "Navigation menu",
+        "Menu",
+        "Search GOV.UK",
+        "The best place to find government services and information",
+        "Search",
+        "Search GOV.UK",
+        "Popular on GOV.UK",
+        "HMRC account: sign in or set up",
+        "eVisas: access and use your online immigration status",
+        "Universal Credit account: sign in",
+        "Personal tax account: sign in or set up",
+        "Childcare account: sign in"
+      ],
+      "removedLines": [
+        "TEXTS",
+        "VIDEO",
+        "AUDIO",
+        "SOFTWARE",
+        "IMAGES",
+        "SIGN UP | LOG IN",
+        "UPLOAD",
+        "Sign up for free",
+        "Log in",
+        "ABOUT BLOG EVENTS PROJECTS HELP DONATE CONTACT JOBS VOLUNTEER",
+        "DONATE",
+        "This snapshot cannot be displayed due to an internal error.",
+        "The Wayback Machine is an initiative of the Internet Archive, a 501(c)(3) non-profit, building a digital library of Internet sites and other cultural artifacts in digital form.",
+        "Other projects include Open Library & archive-it.org.",
+        "Your use of the Wayback Machine is subject to the Internet Archive's Terms of Use."
+      ],
+      "status": "fail",
+      "changedPixels": 6904894,
+      "sizeChanged": true,
+      "regions": 2,
+      "causes": [
+        {
+          "kind": "appeared",
+          "selector": "div.govuk-footer__meta-item.govuk-footer__meta-item--grow:nth-of-type(1) > ul.govuk-footer__inline-list.govuk-\\!-display-none-print > li.govuk-footer__inline-list-item:nth-of-type(1) > a.govuk-footer__link",
+          "summary": "new element “Help”"
+        },
+        {
+          "kind": "removed",
+          "selector": "#footerHome > p:nth-of-type(1) > a:nth-of-type(2)",
+          "summary": "removed (“projects”)"
+        }
+      ],
+      "textClaims": [],
+      "coverage": 0
+    },
+    {
+      "site": "www.gov.uk/",
+      "from": "20261125093415",
+      "to": "20261125183041",
+      "textChanged": false,
+      "addedLines": [],
+      "removedLines": [],
+      "status": "pass",
+      "changedPixels": 0,
+      "sizeChanged": false,
+      "regions": 0,
+      "causes": [],
+      "textClaims": [],
+      "coverage": null
+    },
+    {
+      "site": "www.gov.uk/",
+      "from": "20261125183041",
+      "to": "20261126111538",
+      "textChanged": false,
+      "addedLines": [],
+      "removedLines": [],
+      "status": "pass",
+      "changedPixels": 0,
+      "sizeChanged": false,
+      "regions": 0,
+      "causes": [],
+      "textClaims": [],
+      "coverage": null
+    },
+    {
+      "site": "biharunpacked.com/",
+      "from": "20261026101501",
+      "to": "live",
+      "textChanged": true,
+      "addedLines": [
+        "Skip to content",
+        "Bihar",
+        "UNPACKED",
+        "Explore",
+        "Districts",
+        "Places",
+        "Roads & routes",
+        "Photos",
+        "Topics",
+        "Search Bihar",
+        "⌘ K",
+        "Kept",
+        "An independent atlas of Bihar",
+        "About us",
+        "Contact us",
+        "Privacy policy",
+        "Terms & conditions",
+        "Sources & evidence ↗",
+        "PHOTOGRAPHIC COMPOSITION",
+        "DISTRICT OUTLINES / 2021"
+      ],
+      "removedLines": [
+        "biharunpacked.com",
+        "has been recently registered with namecheap.com",
+        "Want a domain name like this?",
+        "Discover domains on auction now",
+        "See all auctions",
+        "northernsoul.com $944 Ends in 5h Bid now",
+        "visionyoga.com $275 Ends in 5h Bid now",
+        "akunslot.com $147 Ends in 5h Bid now",
+        "arch.to $15 Ends in 6d 4h Bid now",
+        "Download the Namecheap Auctions app",
+        "Take auctions with you wherever you go"
+      ],
+      "status": "fail",
+      "changedPixels": 9447756,
+      "sizeChanged": true,
+      "regions": 1,
+      "causes": [
+        {
+          "kind": "removed",
+          "selector": "tbody > tr:nth-of-type(1) > td:nth-of-type(3) > b.font-normal.text-gray-70",
+          "summary": "removed (“5h”)"
+        }
+      ],
+      "textClaims": [],
+      "coverage": 0
+    }
+  ]
+}

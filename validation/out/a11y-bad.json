@@ -1,0 +1,69 @@
+{
+  "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html",
+  "note": "Rows of the W3C evaluation report marked as failures, Level A and AA only (AAA excluded: QualityLens targets AA). Parsed from the report table; 4.1.1 is obsolete in WCAG 2.2.",
+  "w3cFailedAAA": [
+    "1.1.1",
+    "1.3.1",
+    "1.3.2",
+    "1.4.1",
+    "1.4.3",
+    "1.4.5",
+    "2.1.1",
+    "2.4.1",
+    "2.4.2",
+    "2.4.4",
+    "2.4.6",
+    "2.4.7",
+    "3.1.1",
+    "3.2.1",
+    "3.2.2",
+    "3.2.4",
+    "3.3.2",
+    "4.1.1",
+    "4.1.2"
+  ],
+  "product": {
+    "found": [
+      "1.1.1",
+      "1.4.3",
+      "2.4.4",
+      "2.5.8",
+      "3.1.1",
+      "4.1.2"
+    ],
+    "matched": [
+      "1.1.1",
+      "1.4.3",
+      "2.4.4",
+      "3.1.1",
+      "4.1.2"
+    ],
+    "recall": 0.2631578947368421
+  },
+  "htmlcs": {
+    "found": [
+      "1.1.1",
+      "1.3.1",
+      "1.4.3",
+      "3.1.1",
+      "4.1.2"
+    ],
+    "matched": [
+      "1.1.1",
+      "1.3.1",
+      "1.4.3",
+      "3.1.1",
+      "4.1.2"
+    ],
+    "recall": 0.2631578947368421
+  },
+  "union": [
+    "1.1.1",
+    "1.3.1",
+    "1.4.3",
+    "2.4.4",
+    "3.1.1",
+    "4.1.2"
+  ],
+  "unionRecall": 0.3157894736842105
+}

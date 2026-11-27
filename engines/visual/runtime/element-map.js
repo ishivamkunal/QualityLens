@@ -68,6 +68,9 @@ function collectInPage(max) {
     if (r.width < 2 || r.height < 2) continue;
     const st = getComputedStyle(el);
     if (st.visibility === 'hidden' || st.display === 'none' || Number(st.opacity) === 0) continue;
+    // Laid out but not painted (inside a closed <details>, content-visibility
+    // hidden): it has a box but nobody can see it.
+    if (el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
     if (!meaningful(el)) continue;
     out.push({
       s: selector(el),

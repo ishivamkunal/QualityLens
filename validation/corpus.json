@@ -1,0 +1,61 @@
+{
+  "about": "Real pages and published answer keys used to validate QualityLens. Ground truth comes from the mutation scripts (fault injection), from archived HTML (Wayback pairs), from pages built to behave a known way (the-internet), and from W3C test cases. Nothing here is labelled by hand.",
+  "injection": [
+    "https://books.toscrape.com/",
+    "https://books.toscrape.com/catalogue/page-2.html",
+    "https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html",
+    "https://books.toscrape.com/catalogue/category/books/travel_2/index.html",
+    "https://biharunpacked.com/",
+    "https://biharunpacked.com/districts/",
+    "https://biharunpacked.com/districts/gaya/",
+    "https://biharunpacked.com/economy/",
+    "https://biharunpacked.com/questions/",
+    "https://the-internet.herokuapp.com/tables",
+    "https://the-internet.herokuapp.com/checkboxes",
+    "https://the-internet.herokuapp.com/status_codes",
+    "https://www.w3.org/WAI/demos/bad/before/home.html",
+    "https://www.w3.org/WAI/demos/bad/after/home.html"
+  ],
+  "grouping": [
+    { "name": "books", "pages": ["https://books.toscrape.com/", "https://books.toscrape.com/catalogue/page-2.html", "https://books.toscrape.com/catalogue/category/books/travel_2/index.html", "https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html"] },
+    { "name": "bihar", "pages": ["https://biharunpacked.com/districts/gaya/", "https://biharunpacked.com/districts/patna/", "https://biharunpacked.com/districts/bhagalpur/"] }
+  ],
+  "repeat": [
+    "https://books.toscrape.com/",
+    "https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html",
+    "https://biharunpacked.com/",
+    "https://biharunpacked.com/districts/gaya/",
+    "https://biharunpacked.com/economy/",
+    "https://the-internet.herokuapp.com/tables",
+    "https://www.w3.org/WAI/demos/bad/before/home.html",
+    "https://www.w3.org/WAI/",
+    "https://www.python.org/",
+    "https://www.gov.uk/"
+  ],
+  "flake": {
+    "dynamicByDesign": ["https://the-internet.herokuapp.com/dynamic_content", "https://the-internet.herokuapp.com/challenging_dom"],
+    "static": ["https://the-internet.herokuapp.com/tables", "https://books.toscrape.com/", "https://www.w3.org/WAI/demos/bad/after/home.html"]
+  },
+  "wayback": [
+    { "url": "www.w3.org/WAI/", "snapshots": ["20261111004651", "20261112105945", "20261116074412", "20261117194201", "20261120050827"] },
+    { "url": "www.python.org/", "snapshots": ["20261125192950", "20261126020549", "20261126093810", "20261127040432", "20261127074836"] },
+    { "url": "www.gov.uk/", "snapshots": ["20261124091043", "20261124185720", "20261125093415", "20261125183041", "20261126111538"] },
+    { "url": "biharunpacked.com/", "snapshots": ["20261026101501", "live"] }
+  ],
+  "links": {
+    "statusCodes": "https://the-internet.herokuapp.com/status_codes",
+    "crawlSites": ["https://books.toscrape.com/", "https://biharunpacked.com/", "https://the-internet.herokuapp.com/"]
+  },
+  "a11y": {
+    "act": "https://act-rules.github.io/testcases.json",
+    "bad": { "before": "https://www.w3.org/WAI/demos/bad/before/home.html", "after": "https://www.w3.org/WAI/demos/bad/after/home.html" }
+  },
+  "stress": {
+    "login": "https://the-internet.herokuapp.com/login",
+    "basicAuth": "https://the-internet.herokuapp.com/basic_auth",
+    "abTest": "https://the-internet.herokuapp.com/abtest",
+    "spa": "https://demo.playwright.dev/todomvc/",
+    "cookieWall": "https://www.gov.uk/",
+    "crawl": "https://books.toscrape.com/"
+  }
+}

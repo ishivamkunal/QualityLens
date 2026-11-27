@@ -11,6 +11,9 @@ Status 2026-11-26. Read in order:
 7. [Product guidance](07-product.md) — what can be claimed, comparison caveats, licensing choices, launch.
 8. [Visual calibration](08-visual-calibration.md) — measured pass/fail rule for screenshots; strict and tolerant profiles.
 9. [Innovation audit](09-innovation-audit.md) — 24 ranked ideas from a walk-through against leading tools.
+10. [Evidence report](10-evidence-report.md) — is it correct and useful? Precision, recall and false alarms measured on real pages with known answers, compared with other tools; fixes ranked by measured impact; what to cut. Scripts and raw data in `validation/`.
+11. [Threat model](11-threat-model.md) — STRIDE with probe evidence, scanner results, SBOMs, licence findings.
+12. [Usability protocol](12-usability-protocol.md) — a five-person moderated test, ready to run.
 
 ## In one paragraph
 

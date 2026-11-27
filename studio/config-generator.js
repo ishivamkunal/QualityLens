@@ -175,7 +175,11 @@ function securitySettings(formData) {
  * An explicit formData.visualComparison still wins.
  */
 const VISUAL_SENSITIVITY = {
-  strict: { mode: 'pixel', maxMismatch: 0.01, minTileSSIM: 0.5, ignoreAntialiasing: false },
+  // maxChangedPixels: validation found small real changes on long pages that
+  // 0.01 % alone missed; same-machine noise on seven real sites was exactly 0
+  // px in 140 repeat comparisons, so a 4 px floor adds no false alarms there
+  // (validation/out/floor-sweep-*.json, modernization/10-evidence-report.md).
+  strict: { mode: 'pixel', maxMismatch: 0.01, minTileSSIM: 0.5, ignoreAntialiasing: false, maxChangedPixels: 4 },
   tolerant: { mode: 'pixel', maxMismatch: 2, minTileSSIM: 0.5, ignoreAntialiasing: true },
 };
 

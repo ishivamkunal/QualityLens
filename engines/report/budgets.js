@@ -64,7 +64,8 @@ function evaluateBudgets(runDir, budgets, facts) {
     checks.push({ key, label: def.label, limit, actual: Math.round(actual * 1000) / 1000, unit: def.unit, passed });
   };
   const issues = facts.issues || { issues: [], counts: {} };
-  const active = issues.issues.filter((i) => !i.triage || (i.triage.state !== 'ignored' && i.triage.state !== 'accepted'));
+  // "Check by hand" accessibility items are questions, not failures.
+  const active = issues.issues.filter((i) => !String(i.ruleId || '').startsWith('review:') && (!i.triage || (i.triage.state !== 'ignored' && i.triage.state !== 'accepted')));
   add('minScore', facts.score);
   add('maxNewIssues', issues.previousRunId ? active.filter((i) => i.status === 'new' || i.status === 'regressed').length : null);
   add('maxCritical', active.filter((i) => i.severity === 'critical').length);

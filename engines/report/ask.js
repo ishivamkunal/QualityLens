@@ -20,6 +20,21 @@ const { siteTimeline } = require('./timeline');
 const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; } };
 const ENGINE = { health: 'health', links: 'links', images: 'images', console: 'browser errors', layout: 'layout', a11y: 'accessibility', audit: 'lighthouse', visual: 'visual' };
 
+/**
+ * Ask is experimental and off by default: it needs a model server the user
+ * runs themselves, and its accuracy was measured on 18 questions only
+ * (validation/ask-eval.cjs). Turn it on with QL_ASK=1.
+ */
+function askEnabled() {
+  return process.env.QL_ASK === '1';
+}
+
+function countsOf(list) {
+  const open = list.filter((i) => !i.triage);
+  const tally = (key) => open.reduce((m, i) => { const k = key(i); m[k] = (m[k] || 0) + 1; return m; }, {});
+  return { openIssues: open.length, triaged: list.length - open.length, bySeverity: tally((i) => i.severity), byCheck: tally((i) => ENGINE[i.engine] || i.engine), byStatus: tally((i) => i.status) };
+}
+
 function digest(projectsDir) {
   const sites = [];
   const index = new Map(); // fingerprint -> { slug, runId, title }
@@ -40,6 +55,9 @@ function digest(projectsDir) {
       score: latest.score,
       history: t.runs.slice(-8).map((r) => ({ run: r.runId, score: r.score, issues: r.issues })),
       budgets: readJson(path.join(siteDir, 'budgets.json')) || undefined,
+      // Totals computed here: validation found the model miscounted long
+      // issue lists (2 of 18 answers were off by one or two).
+      counts: issues ? countsOf(issues.issues) : undefined,
       issues: issues ? issues.issues.slice(0, 40).map((i) => {
         index.set(i.fingerprint, { slug, runId: latest.runId, title: i.title });
         return { id: i.fingerprint, check: ENGINE[i.engine] || i.engine, severity: i.severity, title: i.title, status: i.status, pages: i.pages.length, firstSeen: i.firstSeen, triage: i.triage ? i.triage.state : undefined, examplePages: i.pages.slice(0, 3) };
@@ -133,6 +151,7 @@ async function ask(question, projectsDir) {
     'Answer ONLY from the JSON data you are given. If the data does not answer the question, say so plainly.',
     'Be concise: at most 8 short sentences or bullet points. Use plain words.',
     'Reply in plain text with "- " bullets. Never reply with JSON or code blocks.',
+    'For totals use each site’s "counts" (openIssues, bySeverity, byCheck, byStatus); never count the issues list yourself, it may be cut short.',
     'Cite issues as [issue:<id>] using their id, and runs as [run:<slug>/<runId>].',
     'You never decide whether something passes or fails; describe what the data shows.',
   ].join(' ');
@@ -181,4 +200,4 @@ async function ask(question, projectsDir) {
   }
 }
 
-module.exports = { ask, digest, linkify, keywordAnswer, plain };
+module.exports = { ask, askEnabled, digest, linkify, keywordAnswer, plain };

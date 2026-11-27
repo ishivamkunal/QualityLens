@@ -41,6 +41,8 @@ function comparePixels(a, b, options = {}) {
   const maxMismatch = number(options.maxMismatch, 0.1, 0, 100);
   const minSSIM = number(options.minSSIM, 0.995, -1, 1);
   const minTileSSIM = number(options.minTileSSIM, -1, -1, 1);
+  // Absolute floor: a percentage alone misses small changes on long pages.
+  const maxChangedPixels = options.maxChangedPixels == null ? null : number(options.maxChangedPixels, 0, 0, Number.MAX_SAFE_INTEGER);
   const mode = options.mode || "pixel";
   if (!["pixel", "ssim", "perceptual", "hybrid"].includes(mode))
     throw new Error("Unknown comparison mode");
@@ -176,7 +178,7 @@ function comparePixels(a, b, options = {}) {
   };
   return {
     status:
-      sameDimensions && passes[mode] && worstSSIM >= minTileSSIM
+      sameDimensions && passes[mode] && worstSSIM >= minTileSSIM && (maxChangedPixels == null || changed <= maxChangedPixels)
         ? "pass"
         : "fail",
     heatmap,
@@ -203,6 +205,7 @@ function comparePixels(a, b, options = {}) {
         maxMismatch,
         minSSIM,
         minTileSSIM,
+        ...(maxChangedPixels == null ? {} : { maxChangedPixels }),
       },
     },
   };

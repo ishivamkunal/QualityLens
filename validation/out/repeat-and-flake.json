@@ -1,0 +1,745 @@
+{
+  "measuredAt": "2026-11-27T09:15:16.063Z",
+  "machine": "Intel(R) Core(TM) i7-10750H CPU @ 2.60GHz, 12 threads",
+  "repeats": 20,
+  "pages": [
+    {
+      "url": "https://books.toscrape.com/",
+      "captures": 21,
+      "strictFalseAlarms": 0,
+      "tolerantFalseAlarms": 0,
+      "changedPixels": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sizeChanged": 0
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html",
+      "captures": 21,
+      "strictFalseAlarms": 0,
+      "tolerantFalseAlarms": 0,
+      "changedPixels": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sizeChanged": 0
+    },
+    {
+      "url": "https://biharunpacked.com/",
+      "captures": 21,
+      "strictFalseAlarms": 11,
+      "tolerantFalseAlarms": 5,
+      "changedPixels": [
+        5000,
+        7,
+        5000,
+        5397,
+        5398,
+        3,
+        6,
+        5003,
+        5397,
+        9,
+        6,
+        5,
+        5006,
+        5,
+        5397,
+        5399,
+        4997,
+        6,
+        8,
+        5004
+      ],
+      "sizeChanged": 0
+    },
+    {
+      "url": "https://biharunpacked.com/districts/gaya/",
+      "captures": 21,
+      "strictFalseAlarms": 11,
+      "tolerantFalseAlarms": 3,
+      "changedPixels": [
+        8,
+        4999,
+        17688,
+        0,
+        2,
+        4465,
+        17689,
+        17687,
+        5007,
+        4461,
+        14,
+        0,
+        10,
+        0,
+        4999,
+        1,
+        4459,
+        5003,
+        0,
+        5002
+      ],
+      "sizeChanged": 0
+    },
+    {
+      "url": "https://biharunpacked.com/economy/",
+      "captures": 21,
+      "strictFalseAlarms": 14,
+      "tolerantFalseAlarms": 10,
+      "changedPixels": [
+        2,
+        16325,
+        4997,
+        4999,
+        29657,
+        5393,
+        16325,
+        16325,
+        29657,
+        4997,
+        16326,
+        29657,
+        2,
+        29658,
+        2,
+        0,
+        5001,
+        5395,
+        0,
+        0
+      ],
+      "sizeChanged": 0
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "captures": 21,
+      "strictFalseAlarms": 0,
+      "tolerantFalseAlarms": 0,
+      "changedPixels": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sizeChanged": 0
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/before/home.html",
+      "captures": 21,
+      "strictFalseAlarms": 0,
+      "tolerantFalseAlarms": 0,
+      "changedPixels": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sizeChanged": 0
+    },
+    {
+      "url": "https://www.w3.org/WAI/",
+      "captures": 21,
+      "strictFalseAlarms": 0,
+      "tolerantFalseAlarms": 0,
+      "changedPixels": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sizeChanged": 0
+    },
+    {
+      "url": "https://www.python.org/",
+      "captures": 21,
+      "strictFalseAlarms": 0,
+      "tolerantFalseAlarms": 0,
+      "changedPixels": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sizeChanged": 0
+    },
+    {
+      "url": "https://www.gov.uk/",
+      "captures": 21,
+      "strictFalseAlarms": 0,
+      "tolerantFalseAlarms": 0,
+      "changedPixels": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sizeChanged": 0
+    }
+  ],
+  "flake": [
+    {
+      "url": "https://the-internet.herokuapp.com/dynamic_content",
+      "how": "randomised by design",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 40785,
+      "named": [
+        "#content > div.row:nth-of-type(3) > div.large-10.columns:nth-of-type(2)",
+        "#content > div.row:nth-of-type(1) > div.large-10.columns:nth-of-type(2)",
+        "#content > div.row:nth-of-type(2) > div.large-10.columns:nth-of-type(2)",
+        "#content > div.row:nth-of-type(1) > div.large-2.columns:nth-of-type(1) > img",
+        "#content > div.row:nth-of-type(3) > div.large-2.columns:nth-of-type(1) > img"
+      ],
+      "namesClock": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/dynamic_content",
+      "how": "randomised by design",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 38036,
+      "named": [
+        "#content > div.row:nth-of-type(3) > div.large-10.columns:nth-of-type(2)",
+        "#content > div.row:nth-of-type(1) > div.large-10.columns:nth-of-type(2)",
+        "#content > div.row:nth-of-type(2) > div.large-10.columns:nth-of-type(2)",
+        "#content > div.row:nth-of-type(1) > div.large-2.columns:nth-of-type(1) > img",
+        "#content > div.row:nth-of-type(3) > div.large-2.columns:nth-of-type(1) > img"
+      ],
+      "namesClock": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/dynamic_content",
+      "how": "randomised by design",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 41154,
+      "named": [
+        "#content > div.row:nth-of-type(3) > div.large-10.columns:nth-of-type(2)",
+        "#content > div.row:nth-of-type(2) > div.large-10.columns:nth-of-type(2)",
+        "#content > div.row:nth-of-type(1) > div.large-10.columns:nth-of-type(2)",
+        "#content > div.row:nth-of-type(3) > div.large-2.columns:nth-of-type(1) > img",
+        "#content > div.row:nth-of-type(2) > div.large-2.columns:nth-of-type(1) > img",
+        "#content > div.row:nth-of-type(1) > div.large-2.columns:nth-of-type(1) > img"
+      ],
+      "namesClock": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/dynamic_content",
+      "how": "randomised by design",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 40041,
+      "named": [
+        "#content > div.row:nth-of-type(2) > div.large-10.columns:nth-of-type(2)",
+        "#content > div.row:nth-of-type(1) > div.large-10.columns:nth-of-type(2)",
+        "#content > div.row:nth-of-type(3) > div.large-10.columns:nth-of-type(2)",
+        "#content > div.row:nth-of-type(2) > div.large-2.columns:nth-of-type(1) > img",
+        "#content > div.row:nth-of-type(1) > div.large-2.columns:nth-of-type(1) > img",
+        "#content > div.row:nth-of-type(3) > div.large-2.columns:nth-of-type(1) > img"
+      ],
+      "namesClock": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/dynamic_content",
+      "how": "randomised by design",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 39150,
+      "named": [
+        "#content > div.row:nth-of-type(2) > div.large-10.columns:nth-of-type(2)",
+        "#content > div.row:nth-of-type(1) > div.large-10.columns:nth-of-type(2)",
+        "#content > div.row:nth-of-type(3) > div.large-10.columns:nth-of-type(2)",
+        "#content > div.row:nth-of-type(2) > div.large-2.columns:nth-of-type(1) > img",
+        "#content > div.row:nth-of-type(1) > div.large-2.columns:nth-of-type(1) > img"
+      ],
+      "namesClock": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/challenging_dom",
+      "how": "randomised by design",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 4708,
+      "named": [
+        "#canvas",
+        "div.row > div.large-12.columns > div.large-2.columns:nth-of-type(1) > a.button.alert:nth-of-type(2)",
+        "div.row > div.large-12.columns > div.large-2.columns:nth-of-type(1) > a.button:nth-of-type(1)",
+        "div.row > div.large-12.columns > div.large-2.columns:nth-of-type(1) > a.button.success:nth-of-type(3)"
+      ],
+      "namesClock": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/challenging_dom",
+      "how": "randomised by design",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 3931,
+      "named": [
+        "#canvas",
+        "div.row > div.large-12.columns > div.large-2.columns:nth-of-type(1) > a.button:nth-of-type(1)",
+        "div.row > div.large-12.columns > div.large-2.columns:nth-of-type(1) > a.button.success:nth-of-type(3)"
+      ],
+      "namesClock": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/challenging_dom",
+      "how": "randomised by design",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 3816,
+      "named": [
+        "#canvas",
+        "div.row > div.large-12.columns > div.large-2.columns:nth-of-type(1) > a.button.alert:nth-of-type(2)",
+        "div.row > div.large-12.columns > div.large-2.columns:nth-of-type(1) > a.button:nth-of-type(1)",
+        "div.row > div.large-12.columns > div.large-2.columns:nth-of-type(1) > a.button.success:nth-of-type(3)"
+      ],
+      "namesClock": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/challenging_dom",
+      "how": "randomised by design",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 4368,
+      "named": [
+        "#canvas",
+        "div.row > div.large-12.columns > div.large-2.columns:nth-of-type(1) > a.button.success:nth-of-type(3)",
+        "div.row > div.large-12.columns > div.large-2.columns:nth-of-type(1) > a.button.alert:nth-of-type(2)",
+        "div.row > div.large-12.columns > div.large-2.columns:nth-of-type(1) > a.button:nth-of-type(1)"
+      ],
+      "namesClock": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/challenging_dom",
+      "how": "randomised by design",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 4330,
+      "named": [
+        "#canvas",
+        "div.row > div.large-12.columns > div.large-2.columns:nth-of-type(1) > a.button:nth-of-type(1)",
+        "div.row > div.large-12.columns > div.large-2.columns:nth-of-type(1) > a.button.alert:nth-of-type(2)",
+        "div.row > div.large-12.columns > div.large-2.columns:nth-of-type(1) > a.button.success:nth-of-type(3)"
+      ],
+      "namesClock": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "how": "static page",
+      "truth": "stable",
+      "predicted": "stable",
+      "changedPixels": 0,
+      "named": [],
+      "namesClock": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "how": "static page",
+      "truth": "stable",
+      "predicted": "stable",
+      "changedPixels": 0,
+      "named": [],
+      "namesClock": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "how": "static page",
+      "truth": "stable",
+      "predicted": "stable",
+      "changedPixels": 0,
+      "named": [],
+      "namesClock": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "how": "static page",
+      "truth": "stable",
+      "predicted": "stable",
+      "changedPixels": 0,
+      "named": [],
+      "namesClock": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "how": "static page",
+      "truth": "stable",
+      "predicted": "stable",
+      "changedPixels": 0,
+      "named": [],
+      "namesClock": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "how": "injected clock",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 1249,
+      "named": [
+        "#ql-clock"
+      ],
+      "namesClock": true
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "how": "injected clock",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 1237,
+      "named": [
+        "#ql-clock"
+      ],
+      "namesClock": true
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "how": "injected clock",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 1343,
+      "named": [
+        "#ql-clock"
+      ],
+      "namesClock": true
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "how": "injected clock",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 1381,
+      "named": [
+        "#ql-clock"
+      ],
+      "namesClock": true
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "how": "injected clock",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 1214,
+      "named": [
+        "#ql-clock"
+      ],
+      "namesClock": true
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "how": "static page",
+      "truth": "stable",
+      "predicted": "stable",
+      "changedPixels": 0,
+      "named": [],
+      "namesClock": null
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "how": "static page",
+      "truth": "stable",
+      "predicted": "stable",
+      "changedPixels": 0,
+      "named": [],
+      "namesClock": null
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "how": "static page",
+      "truth": "stable",
+      "predicted": "stable",
+      "changedPixels": 0,
+      "named": [],
+      "namesClock": null
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "how": "static page",
+      "truth": "stable",
+      "predicted": "stable",
+      "changedPixels": 0,
+      "named": [],
+      "namesClock": null
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "how": "static page",
+      "truth": "stable",
+      "predicted": "stable",
+      "changedPixels": 0,
+      "named": [],
+      "namesClock": null
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "how": "injected clock",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 1341,
+      "named": [
+        "#ql-clock"
+      ],
+      "namesClock": true
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "how": "injected clock",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 1354,
+      "named": [
+        "#ql-clock"
+      ],
+      "namesClock": true
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "how": "injected clock",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 1060,
+      "named": [
+        "#ql-clock"
+      ],
+      "namesClock": true
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "how": "injected clock",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 1265,
+      "named": [
+        "#ql-clock"
+      ],
+      "namesClock": true
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "how": "injected clock",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 1245,
+      "named": [
+        "#ql-clock"
+      ],
+      "namesClock": true
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/after/home.html",
+      "how": "static page",
+      "truth": "stable",
+      "predicted": "stable",
+      "changedPixels": 0,
+      "named": [],
+      "namesClock": null
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/after/home.html",
+      "how": "static page",
+      "truth": "stable",
+      "predicted": "stable",
+      "changedPixels": 0,
+      "named": [],
+      "namesClock": null
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/after/home.html",
+      "how": "static page",
+      "truth": "stable",
+      "predicted": "stable",
+      "changedPixels": 0,
+      "named": [],
+      "namesClock": null
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/after/home.html",
+      "how": "static page",
+      "truth": "stable",
+      "predicted": "stable",
+      "changedPixels": 0,
+      "named": [],
+      "namesClock": null
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/after/home.html",
+      "how": "static page",
+      "truth": "stable",
+      "predicted": "stable",
+      "changedPixels": 0,
+      "named": [],
+      "namesClock": null
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/after/home.html",
+      "how": "injected clock",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 1094,
+      "named": [
+        "#ql-clock"
+      ],
+      "namesClock": true
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/after/home.html",
+      "how": "injected clock",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 1220,
+      "named": [
+        "#ql-clock"
+      ],
+      "namesClock": true
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/after/home.html",
+      "how": "injected clock",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 1204,
+      "named": [
+        "#ql-clock"
+      ],
+      "namesClock": true
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/after/home.html",
+      "how": "injected clock",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 1072,
+      "named": [
+        "#ql-clock"
+      ],
+      "namesClock": true
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/after/home.html",
+      "how": "injected clock",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 1269,
+      "named": [
+        "#ql-clock"
+      ],
+      "namesClock": true
+    }
+  ]
+}

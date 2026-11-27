@@ -722,7 +722,10 @@ function spawnStreaming(cmd, args, cwd, extraEnv, opts = {}) {
       resolve({ code: 1, lastError: "", cancelled: true });
       return;
     }
-    const useShell = !!opts.shell && process.platform === "win32";
+    // A shell is needed only to launch .cmd/.bat shims on Windows; the visual
+    // engine normally runs through node.exe directly, where a shell would let
+    // characters such as & in the install path break or inject into the command.
+    const useShell = !!opts.shell && process.platform === "win32" && /\.(cmd|bat)$/i.test(cmd);
     logger.debug(`spawn: ${cmd} ${args.join(" ")} (shell=${useShell})`);
 
     let child;
@@ -1979,6 +1982,11 @@ async function runPipeline(formData) {
       line: `[QA] Full log saved to ${path.relative(PROJECT_ROOT, currentLogPath)}`,
     });
   endRunLog();
+  // Session cookies captured for this run's sign-in are not kept at rest
+  // (threat model: plaintext session cookies readable by any local process).
+  try {
+    fs.writeFileSync(path.join(BACKSTOP_DATA, "cookies.json"), "[]", "utf8");
+  } catch (_) {}
   try {
     monitors.completed(formData, OUT && OUT.runDir, cancelled ? "stopped" : failure ? "failed" : outcome);
   } catch (e) {
@@ -2522,7 +2530,15 @@ async function handleRequest(req, res) {
     }
   }
   // Ask your runs: the local model answers from a digest of your results.
+  if (req.method === "GET" && pathname === "/api/ask/status") {
+    sendJson(res, 200, { enabled: require("../engines/report/ask").askEnabled() });
+    return;
+  }
   if (req.method === "POST" && pathname === "/api/ask") {
+    if (!require("../engines/report/ask").askEnabled()) {
+      sendJson(res, 403, { error: "Ask is off. Start QualityLens with QL_ASK=1 and a local model server to turn it on.", disabled: true });
+      return;
+    }
     try {
       const body = await readBody(req);
       sendJson(res, 200, await require("../engines/report/ask").ask(body.question, PROJECTS_DIR));

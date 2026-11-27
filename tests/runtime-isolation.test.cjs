@@ -59,7 +59,7 @@ test('capture browsers keep web security unless a run opts out, and TLS strictne
     assert.equal(bs.engineOptions.ignoreHTTPSErrors, false);
     assert.equal(strict.runtimeConfig.strictTls, true);
     // Screenshot comparison defaults to the calibrated strict profile.
-    assert.deepEqual(bp.comparison, { mode: 'pixel', maxMismatch: 0.01, minTileSSIM: 0.5, ignoreAntialiasing: false });
+    assert.deepEqual(bp.comparison, { mode: 'pixel', maxMismatch: 0.01, minTileSSIM: 0.5, ignoreAntialiasing: false, maxChangedPixels: 4 });
   } finally {
     fs.rmSync(path.join(PROJECTS_DIR, 'isolation_probe'), { recursive: true, force: true });
     fs.rmSync(path.join(PROJECTS_DIR, 'isolation-probe'), { recursive: true, force: true });

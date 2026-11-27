@@ -1,0 +1,4668 @@
+{
+  "measuredAt": "2026-11-27T08:51:52.027Z",
+  "options": {
+    "mode": "pixel",
+    "maxMismatch": 0.01,
+    "minTileSSIM": 0.5,
+    "ignoreAntialiasing": false,
+    "heatmap": false
+  },
+  "cases": [
+    {
+      "url": "https://books.toscrape.com/",
+      "kind": "none",
+      "control": "second-clean-capture",
+      "status": "pass",
+      "changedPixels": 0,
+      "regions": 0,
+      "expectedChange": false,
+      "predictedChange": false,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [],
+      "captureMs": 4914
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "kind": "text",
+      "selector": "li.col-xs-6.col-sm-4:nth-of-type(3) > article.product_pod > h3 > a",
+      "detail": {
+        "from": "Soumission",
+        "to": "noissimuoS"
+      },
+      "status": "fail",
+      "changedPixels": 548,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "li.col-xs-6.col-sm-4:nth-of-type(3) > article.product_pod > h3 > a",
+        "summary": "text “Soumission” → “noissimuoS”"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "li.col-xs-6.col-sm-4:nth-of-type(3) > article.product_pod > h3 > a",
+          "summary": "text “Soumission” → “noissimuoS”"
+        }
+      ],
+      "captureMs": 5240
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "kind": "colour",
+      "selector": "article.product_pod > div.product_price:nth-of-type(2) > form > button.btn.btn-primary",
+      "status": "fail",
+      "changedPixels": 500,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "article.product_pod > div.product_price:nth-of-type(2) > form > button.btn.btn-primary",
+        "summary": "colour rgb(255, 255, 255) → rgb(214, 0, 112)"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "article.product_pod > div.product_price:nth-of-type(2) > form > button.btn.btn-primary",
+          "summary": "colour rgb(255, 255, 255) → rgb(214, 0, 112)"
+        }
+      ],
+      "captureMs": 5690
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "kind": "hide",
+      "selector": "li > ul > li:nth-of-type(9) > a",
+      "status": "fail",
+      "changedPixels": 251,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "li > ul > li:nth-of-type(9) > a",
+        "summary": "removed (“Fiction”)"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "removed",
+          "selector": "li > ul > li:nth-of-type(9) > a",
+          "summary": "removed (“Fiction”)"
+        }
+      ],
+      "captureMs": 6184
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "kind": "remove",
+      "selector": "li.col-xs-6.col-sm-4:nth-of-type(20) > article.product_pod > h3 > a",
+      "status": "fail",
+      "changedPixels": 793,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "li.col-xs-6.col-sm-4:nth-of-type(20) > article.product_pod > h3 > a",
+        "summary": "removed (“It's Only the Himalayas”)"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "removed",
+          "selector": "li.col-xs-6.col-sm-4:nth-of-type(20) > article.product_pod > h3 > a",
+          "summary": "removed (“It's Only the Himalayas”)"
+        }
+      ],
+      "captureMs": 6116
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "kind": "insert",
+      "selector": "li.col-xs-6.col-sm-4:nth-of-type(17) > article.product_pod > h3 > a",
+      "detail": {
+        "insertedBefore": "li.col-xs-6.col-sm-4:nth-of-type(17) > article.product_pod > h3 > a"
+      },
+      "status": "fail",
+      "changedPixels": 14354,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "li.col-xs-6.col-sm-4:nth-of-type(17) > article.product_pod > h3 > div.ql-injected-notice",
+        "summary": "new element “Injected notice for validation”"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "appeared",
+          "selector": "li.col-xs-6.col-sm-4:nth-of-type(17) > article.product_pod > h3 > div.ql-injected-notice",
+          "summary": "new element “Injected notice for validation”"
+        }
+      ],
+      "captureMs": 6006
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "kind": "shift1",
+      "selector": "li.col-xs-6.col-sm-4:nth-of-type(2) > article.product_pod > div.product_price:nth-of-type(2) > p.price_color:nth-of-type(1)",
+      "status": "fail",
+      "changedPixels": 315,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "li.col-xs-6.col-sm-4:nth-of-type(2) > article.product_pod > div.product_price:nth-of-type(2) > p.price_color:nth-of-type(1)",
+        "summary": "looks different (style or rendering)"
+      },
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "li.col-xs-6.col-sm-4:nth-of-type(2) > article.product_pod > div.product_price:nth-of-type(2) > p.price_color:nth-of-type(1)",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 5666
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "kind": "image",
+      "selector": "article.product_pod > div.image_container:nth-of-type(1) > a > img.thumbnail",
+      "detail": {
+        "src": "https://books.toscrape.com/media/cache/26/0c/260c6ae16bce31c8f8c95daddd9f4a1c.jpg"
+      },
+      "status": "fail",
+      "changedPixels": 14570,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "article.product_pod > div.image_container:nth-of-type(1) > a > img.thumbnail",
+        "summary": "image 2cdad67c44b002e7ead0cc35693c0e8… → 260c6ae16bce31c8f8c95daddd9f4a1…; moved 12 px right; size 127×155 → 103×155"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "article.product_pod > div.image_container:nth-of-type(1) > a > img.thumbnail",
+          "summary": "image 2cdad67c44b002e7ead0cc35693c0e8… → 260c6ae16bce31c8f8c95daddd9f4a1…; moved 12 px right; size 127×155 → 103×155"
+        }
+      ],
+      "captureMs": 5769
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "kind": "font",
+      "selector": "li > ul > li:nth-of-type(17) > a",
+      "status": "fail",
+      "changedPixels": 18993,
+      "regions": 3,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "li > ul > li:nth-of-type(33) > a",
+          "summary": "moved 4 px down"
+        }
+      ],
+      "captureMs": 5704
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "kind": "attr",
+      "selector": "li.col-xs-6.col-sm-4:nth-of-type(1) > article.product_pod > h3 > a",
+      "status": "pass",
+      "changedPixels": 0,
+      "regions": 0,
+      "expectedChange": false,
+      "predictedChange": false,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [],
+      "captureMs": 5763
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/page-2.html",
+      "kind": "none",
+      "control": "second-clean-capture",
+      "status": "pass",
+      "changedPixels": 0,
+      "regions": 0,
+      "expectedChange": false,
+      "predictedChange": false,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [],
+      "captureMs": 5927
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/page-2.html",
+      "kind": "text",
+      "selector": "article.product_pod > div.product_price:nth-of-type(2) > form > button.btn.btn-primary",
+      "detail": {
+        "from": "Add to basket",
+        "to": "ddA to basket"
+      },
+      "status": "fail",
+      "changedPixels": 552,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "article.product_pod > div.product_price:nth-of-type(2) > form > button.btn.btn-primary",
+        "summary": "text “Add to basket” → “ddA to basket”"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "article.product_pod > div.product_price:nth-of-type(2) > form > button.btn.btn-primary",
+          "summary": "text “Add to basket” → “ddA to basket”"
+        }
+      ],
+      "captureMs": 6691
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/page-2.html",
+      "kind": "colour",
+      "selector": "article.product_pod > div.product_price:nth-of-type(2) > form > button.btn.btn-primary",
+      "status": "fail",
+      "changedPixels": 500,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "article.product_pod > div.product_price:nth-of-type(2) > form > button.btn.btn-primary",
+        "summary": "colour rgb(255, 255, 255) → rgb(214, 0, 112)"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "article.product_pod > div.product_price:nth-of-type(2) > form > button.btn.btn-primary",
+          "summary": "colour rgb(255, 255, 255) → rgb(214, 0, 112)"
+        }
+      ],
+      "captureMs": 6052
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/page-2.html",
+      "kind": "hide",
+      "selector": "li > ul > li:nth-of-type(9) > a",
+      "status": "fail",
+      "changedPixels": 251,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "li > ul > li:nth-of-type(9) > a",
+        "summary": "removed (“Fiction”)"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "removed",
+          "selector": "li > ul > li:nth-of-type(9) > a",
+          "summary": "removed (“Fiction”)"
+        }
+      ],
+      "captureMs": 5822
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/page-2.html",
+      "kind": "remove",
+      "selector": "li > ul > li:nth-of-type(26) > a",
+      "status": "fail",
+      "changedPixels": 587,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "li > ul > li:nth-of-type(27) > a",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 6027
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/page-2.html",
+      "kind": "insert",
+      "selector": "li.col-xs-6.col-sm-4:nth-of-type(8) > article.product_pod > h3 > a",
+      "detail": {
+        "insertedBefore": "li.col-xs-6.col-sm-4:nth-of-type(8) > article.product_pod > h3 > a"
+      },
+      "status": "fail",
+      "changedPixels": 15187,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "li.col-xs-6.col-sm-4:nth-of-type(8) > article.product_pod > h3 > div.ql-injected-notice",
+        "summary": "new element “Injected notice for validation”"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "appeared",
+          "selector": "li.col-xs-6.col-sm-4:nth-of-type(8) > article.product_pod > h3 > div.ql-injected-notice",
+          "summary": "new element “Injected notice for validation”"
+        }
+      ],
+      "captureMs": 5719
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/page-2.html",
+      "kind": "shift1",
+      "selector": "li.col-xs-6.col-sm-4:nth-of-type(16) > article.product_pod > div.product_price:nth-of-type(2) > p.instock.availability:nth-of-type(2)",
+      "status": "fail",
+      "changedPixels": 291,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "li.col-xs-6.col-sm-4:nth-of-type(16) > article.product_pod > div.product_price:nth-of-type(2) > p.instock.availability:nth-of-type(2)",
+        "summary": "looks different (style or rendering)"
+      },
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "li.col-xs-6.col-sm-4:nth-of-type(16) > article.product_pod > div.product_price:nth-of-type(2) > p.instock.availability:nth-of-type(2)",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 5214
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/page-2.html",
+      "kind": "image",
+      "selector": "article.product_pod > div.image_container:nth-of-type(1) > a > img.thumbnail",
+      "detail": {
+        "src": "https://books.toscrape.com/media/cache/5c/c8/5cc8e107246cb478960d4f0aba1e1c8e.jpg"
+      },
+      "status": "fail",
+      "changedPixels": 14416,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "article.product_pod > div.image_container:nth-of-type(1) > a > img.thumbnail",
+        "summary": "image 5d72709c6a7a9584a4d1cf07648bfce… → 5cc8e107246cb478960d4f0aba1e1c8…; moved 9 px left; size 104×155 → 123×155"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "article.product_pod > div.image_container:nth-of-type(1) > a > img.thumbnail",
+          "summary": "image 5d72709c6a7a9584a4d1cf07648bfce… → 5cc8e107246cb478960d4f0aba1e1c8…; moved 9 px left; size 104×155 → 123×155"
+        }
+      ],
+      "captureMs": 5421
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/page-2.html",
+      "kind": "font",
+      "selector": "li.col-xs-6.col-sm-4:nth-of-type(9) > article.product_pod > div.product_price:nth-of-type(2) > p.price_color:nth-of-type(1)",
+      "status": "fail",
+      "changedPixels": 579,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "li.col-xs-6.col-sm-4:nth-of-type(9) > article.product_pod > div.product_price:nth-of-type(2) > p.price_color:nth-of-type(1)",
+        "summary": "looks different (style or rendering)"
+      },
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "li.col-xs-6.col-sm-4:nth-of-type(9) > article.product_pod > div.product_price:nth-of-type(2) > p.price_color:nth-of-type(1)",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 5291
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/page-2.html",
+      "kind": "attr",
+      "selector": "article.product_pod > div.product_price:nth-of-type(2) > form > button.btn.btn-primary",
+      "status": "pass",
+      "changedPixels": 0,
+      "regions": 0,
+      "expectedChange": false,
+      "predictedChange": false,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [],
+      "captureMs": 5291
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html",
+      "kind": "none",
+      "control": "second-clean-capture",
+      "status": "pass",
+      "changedPixels": 0,
+      "regions": 0,
+      "expectedChange": false,
+      "predictedChange": false,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [],
+      "captureMs": 4495
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html",
+      "kind": "text",
+      "selector": "div.page_inner > div.row > div.col-sm-8.h1 > small",
+      "detail": {
+        "from": "We love being scraped!",
+        "to": "eW love being scraped!"
+      },
+      "status": "fail",
+      "changedPixels": 1580,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "div.page_inner > div.row > div.col-sm-8.h1 > small",
+        "summary": "text “We love being scraped!” → “eW love being scraped!”"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "div.page_inner > div.row > div.col-sm-8.h1 > small",
+          "summary": "text “We love being scraped!” → “eW love being scraped!”"
+        }
+      ],
+      "captureMs": 4415
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html",
+      "kind": "colour",
+      "selector": "table.table.table-striped > tbody > tr:nth-of-type(2) > th",
+      "status": "fail",
+      "changedPixels": 535,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "table.table.table-striped > tbody > tr:nth-of-type(2) > th",
+        "summary": "colour rgb(51, 51, 51) → rgb(214, 0, 112)"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "table.table.table-striped > tbody > tr:nth-of-type(2) > th",
+          "summary": "colour rgb(51, 51, 51) → rgb(214, 0, 112)"
+        }
+      ],
+      "captureMs": 4395
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html",
+      "kind": "hide",
+      "selector": "table.table.table-striped > tbody > tr:nth-of-type(3) > th",
+      "status": "fail",
+      "changedPixels": 642,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "table.table.table-striped > tbody > tr:nth-of-type(3) > th",
+        "summary": "removed (“Price (excl. tax)”)"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "removed",
+          "selector": "table.table.table-striped > tbody > tr:nth-of-type(3) > th",
+          "summary": "removed (“Price (excl. tax)”)"
+        }
+      ],
+      "captureMs": 4681
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html",
+      "kind": "remove",
+      "selector": "div.page_inner > ul.breadcrumb > li:nth-of-type(1) > a",
+      "status": "fail",
+      "changedPixels": 2094,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "div.container-fluid.page > div.page_inner > ul.breadcrumb > li.active:nth-of-type(4)",
+          "summary": "moved 38 px left"
+        }
+      ],
+      "captureMs": 4421
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html",
+      "kind": "insert",
+      "selector": "div.page_inner > ul.breadcrumb > li:nth-of-type(2) > a",
+      "detail": {
+        "insertedBefore": "div.page_inner > ul.breadcrumb > li:nth-of-type(2) > a"
+      },
+      "status": "fail",
+      "changedPixels": 449408,
+      "regions": 22,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "shift",
+          "selector": "div.page_inner > div.row > div.col-sm-8.h1 > small",
+          "summary": "everything below it moved 75 px down (27 elements)"
+        },
+        {
+          "kind": "shifted",
+          "selector": "div.thumbnail > div.carousel-inner > div.item.active > img",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "shifted",
+          "selector": "table.table.table-striped > tbody > tr:nth-of-type(7) > td",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "shifted",
+          "selector": "article.product_page > div.row:nth-of-type(1) > div.col-sm-6.product_main:nth-of-type(2) > div.alert.alert-warning",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "shifted",
+          "selector": "#content_inner > article.product_page > p",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "shifted",
+          "selector": "table.table.table-striped > tbody > tr:nth-of-type(2) > td",
+          "summary": "moved with the layout shift"
+        }
+      ],
+      "captureMs": 4452
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html",
+      "kind": "shift1",
+      "selector": "table.table.table-striped > tbody > tr:nth-of-type(5) > td",
+      "status": "fail",
+      "changedPixels": 853,
+      "regions": 2,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "table.table.table-striped > tbody > tr:nth-of-type(5) > td",
+        "summary": "looks different (style or rendering)"
+      },
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "table.table.table-striped > tbody > tr:nth-of-type(6) > td",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "table.table.table-striped > tbody > tr:nth-of-type(5) > td",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 4750
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html",
+      "kind": "image",
+      "skipped": "no second image",
+      "regions": 0,
+      "located": null,
+      "causes": [],
+      "captureMs": null
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html",
+      "kind": "font",
+      "selector": "table.table.table-striped > tbody > tr:nth-of-type(4) > td",
+      "status": "fail",
+      "changedPixels": 19248,
+      "regions": 4,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "table.table.table-striped > tbody > tr:nth-of-type(4) > td",
+        "summary": "everything below it moved 4 px down (6 elements)"
+      },
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "shift",
+          "selector": "table.table.table-striped > tbody > tr:nth-of-type(4) > td",
+          "summary": "everything below it moved 4 px down (6 elements)"
+        },
+        {
+          "kind": "shifted",
+          "selector": "",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "shifted",
+          "selector": "table.table.table-striped > tbody > tr:nth-of-type(5) > td",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "shifted",
+          "selector": "table.table.table-striped > tbody > tr:nth-of-type(6) > td",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "shifted",
+          "selector": "",
+          "summary": "moved with the layout shift"
+        }
+      ],
+      "captureMs": 4521
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html",
+      "kind": "attr",
+      "selector": "article.product_page > div.row:nth-of-type(1) > div.col-sm-6.product_main:nth-of-type(2) > div.alert.alert-warning",
+      "status": "pass",
+      "changedPixels": 0,
+      "regions": 0,
+      "expectedChange": false,
+      "predictedChange": false,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [],
+      "captureMs": 4476
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/category/books/travel_2/index.html",
+      "kind": "none",
+      "control": "second-clean-capture",
+      "status": "pass",
+      "changedPixels": 0,
+      "regions": 0,
+      "expectedChange": false,
+      "predictedChange": false,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [],
+      "captureMs": 4592
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/category/books/travel_2/index.html",
+      "kind": "text",
+      "selector": "li > ul > li:nth-of-type(16) > a",
+      "detail": {
+        "from": "Sports and Games",
+        "to": "stropS and Games"
+      },
+      "status": "fail",
+      "changedPixels": 325,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "li > ul > li:nth-of-type(16) > a",
+        "summary": "text “Sports and Games” → “stropS and Games”"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "li > ul > li:nth-of-type(16) > a",
+          "summary": "text “Sports and Games” → “stropS and Games”"
+        }
+      ],
+      "captureMs": 4970
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/category/books/travel_2/index.html",
+      "kind": "colour",
+      "selector": "div.col-sm-8.col-md-9 > section > div.alert.alert-warning:nth-of-type(1) > strong",
+      "status": "fail",
+      "changedPixels": 403,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "div.col-sm-8.col-md-9 > section > div.alert.alert-warning:nth-of-type(1) > strong",
+        "summary": "colour rgb(138, 109, 59) → rgb(214, 0, 112)"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "div.col-sm-8.col-md-9 > section > div.alert.alert-warning:nth-of-type(1) > strong",
+          "summary": "colour rgb(138, 109, 59) → rgb(214, 0, 112)"
+        }
+      ],
+      "captureMs": 5022
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/category/books/travel_2/index.html",
+      "kind": "hide",
+      "selector": "li.col-xs-6.col-sm-4:nth-of-type(11) > article.product_pod > div.product_price:nth-of-type(2) > p.instock.availability:nth-of-type(2)",
+      "status": "fail",
+      "changedPixels": 335,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "li.col-xs-6.col-sm-4:nth-of-type(11) > article.product_pod > div.product_price:nth-of-type(2) > p.instock.availability:nth-of-type(2)",
+        "summary": "removed (“In stock”)"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "removed",
+          "selector": "li.col-xs-6.col-sm-4:nth-of-type(11) > article.product_pod > div.product_price:nth-of-type(2) > p.instock.availability:nth-of-type(2)",
+          "summary": "removed (“In stock”)"
+        }
+      ],
+      "captureMs": 5050
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/category/books/travel_2/index.html",
+      "kind": "remove",
+      "selector": "li.col-xs-6.col-sm-4:nth-of-type(7) > article.product_pod > div.product_price:nth-of-type(2) > p.instock.availability:nth-of-type(2)",
+      "status": "fail",
+      "changedPixels": 781,
+      "regions": 2,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "li.col-xs-6.col-sm-4:nth-of-type(7) > article.product_pod > div.product_price:nth-of-type(2) > p.price_color:nth-of-type(1)",
+        "summary": "moved 40 px down"
+      },
+      "wordingOk": false,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "li.col-xs-6.col-sm-4:nth-of-type(7) > article.product_pod > div.product_price:nth-of-type(2) > p.price_color:nth-of-type(1)",
+          "summary": "moved 40 px down"
+        },
+        {
+          "kind": "removed",
+          "selector": "li.col-xs-6.col-sm-4:nth-of-type(7) > article.product_pod > div.product_price:nth-of-type(2) > p.price_color:nth-of-type(1)",
+          "summary": "removed (“£30.54”)"
+        }
+      ],
+      "captureMs": 5174
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/category/books/travel_2/index.html",
+      "kind": "insert",
+      "selector": "li.col-xs-6.col-sm-4:nth-of-type(8) > article.product_pod > h3 > a",
+      "detail": {
+        "insertedBefore": "li.col-xs-6.col-sm-4:nth-of-type(8) > article.product_pod > h3 > a"
+      },
+      "status": "fail",
+      "changedPixels": 14812,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "li.col-xs-6.col-sm-4:nth-of-type(8) > article.product_pod > h3 > div.ql-injected-notice",
+        "summary": "new element “Injected notice for validation”"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "appeared",
+          "selector": "li.col-xs-6.col-sm-4:nth-of-type(8) > article.product_pod > h3 > div.ql-injected-notice",
+          "summary": "new element “Injected notice for validation”"
+        }
+      ],
+      "captureMs": 4729
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/category/books/travel_2/index.html",
+      "kind": "shift1",
+      "selector": "li.col-xs-6.col-sm-4:nth-of-type(3) > article.product_pod > h3 > a",
+      "status": "fail",
+      "changedPixels": 936,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "li.col-xs-6.col-sm-4:nth-of-type(3) > article.product_pod > h3 > a",
+        "summary": "looks different (style or rendering)"
+      },
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "li.col-xs-6.col-sm-4:nth-of-type(3) > article.product_pod > h3 > a",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 4713
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/category/books/travel_2/index.html",
+      "kind": "image",
+      "selector": "article.product_pod > div.image_container:nth-of-type(1) > a > img.thumbnail",
+      "detail": {
+        "src": "https://books.toscrape.com/media/cache/57/77/57770cac1628f4407636635f4b85e88c.jpg"
+      },
+      "status": "fail",
+      "changedPixels": 14965,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "article.product_pod > div.image_container:nth-of-type(1) > a > img.thumbnail",
+        "summary": "image 27a53d0bb95bdd88288eaf66c9230d7… → 57770cac1628f4407636635f4b85e88…; size 109×155 → 107×155"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "article.product_pod > div.image_container:nth-of-type(1) > a > img.thumbnail",
+          "summary": "image 27a53d0bb95bdd88288eaf66c9230d7… → 57770cac1628f4407636635f4b85e88…; size 109×155 → 107×155"
+        }
+      ],
+      "captureMs": 5275
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/category/books/travel_2/index.html",
+      "kind": "font",
+      "selector": "article.product_pod > div.product_price:nth-of-type(2) > form > button.btn.btn-primary",
+      "status": "fail",
+      "changedPixels": 2727,
+      "regions": 3,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "article.product_pod > div.product_price:nth-of-type(2) > form > button.btn.btn-primary",
+        "summary": "moved 4 px up; size 195×34 → 195×38"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "article.product_pod > div.product_price:nth-of-type(2) > form > button.btn.btn-primary",
+          "summary": "moved 4 px up; size 195×34 → 195×38"
+        },
+        {
+          "kind": "changed",
+          "selector": "li.col-xs-6.col-sm-4:nth-of-type(1) > article.product_pod > div.product_price:nth-of-type(2) > p.instock.availability:nth-of-type(2)",
+          "summary": "moved 4 px up"
+        },
+        {
+          "kind": "changed",
+          "selector": "li.col-xs-6.col-sm-4:nth-of-type(1) > article.product_pod > div.product_price:nth-of-type(2) > p.price_color:nth-of-type(1)",
+          "summary": "moved 4 px up"
+        }
+      ],
+      "captureMs": 4951
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/category/books/travel_2/index.html",
+      "kind": "attr",
+      "selector": "li > ul > li:nth-of-type(20) > a",
+      "status": "pass",
+      "changedPixels": 0,
+      "regions": 0,
+      "expectedChange": false,
+      "predictedChange": false,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [],
+      "captureMs": 4718
+    },
+    {
+      "url": "https://biharunpacked.com/",
+      "kind": "none",
+      "control": "second-clean-capture",
+      "status": "fail",
+      "changedPixels": 17688,
+      "regions": 50,
+      "expectedChange": false,
+      "predictedChange": true,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 10716
+    },
+    {
+      "url": "https://biharunpacked.com/",
+      "kind": "text",
+      "selector": "header.site-header > div.masthead:nth-of-type(1) > nav > a:nth-of-type(3)",
+      "detail": {
+        "from": "Places",
+        "to": "secalP"
+      },
+      "status": "fail",
+      "changedPixels": 5574,
+      "regions": 50,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "header.site-header > div.masthead:nth-of-type(1) > nav > a:nth-of-type(3)",
+        "summary": "text “Places” → “secalP”"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "header.site-header > div.masthead:nth-of-type(1) > nav > a:nth-of-type(3)",
+          "summary": "text “Places” → “secalP”"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 11053
+    },
+    {
+      "url": "https://biharunpacked.com/",
+      "kind": "colour",
+      "selector": "header.site-header > div.header-margin:nth-of-type(2) > nav.project-links > a:nth-of-type(1)",
+      "status": "fail",
+      "changedPixels": 5230,
+      "regions": 50,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "header.site-header > div.header-margin:nth-of-type(2) > nav.project-links > a:nth-of-type(1)",
+        "summary": "colour rgb(229, 245, 239) → rgb(214, 0, 112)"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "header.site-header > div.header-margin:nth-of-type(2) > nav.project-links > a:nth-of-type(1)",
+          "summary": "colour rgb(229, 245, 239) → rgb(214, 0, 112)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 11234
+    },
+    {
+      "url": "https://biharunpacked.com/",
+      "kind": "hide",
+      "selector": "#archive-index",
+      "status": "fail",
+      "changedPixels": 17686,
+      "regions": 50,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 11005
+    },
+    {
+      "url": "https://biharunpacked.com/",
+      "kind": "remove",
+      "selector": "div.physical-map:nth-of-type(2) > div.map-frame.plate > div.map-caption:nth-of-type(2) > span",
+      "status": "fail",
+      "changedPixels": 17687,
+      "regions": 50,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 11230
+    },
+    {
+      "url": "https://biharunpacked.com/",
+      "kind": "insert",
+      "selector": "details.topics-menu > div.topics-menu-panel > div:nth-of-type(3) > a:nth-of-type(1)",
+      "detail": {
+        "insertedBefore": "details.topics-menu > div.topics-menu-panel > div:nth-of-type(3) > a:nth-of-type(1)"
+      },
+      "status": "fail",
+      "changedPixels": 17690,
+      "regions": 50,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 11590
+    },
+    {
+      "url": "https://biharunpacked.com/",
+      "kind": "shift1",
+      "selector": "section.collection-cinema.home-cinema:nth-of-type(1) > div.living-cover-bottom:nth-of-type(5) > div.living-cover-caption:nth-of-type(1) > span",
+      "status": "fail",
+      "changedPixels": 5430,
+      "regions": 50,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "section.collection-cinema.home-cinema:nth-of-type(1) > div.living-cover-bottom:nth-of-type(5) > div.living-cover-caption:nth-of-type(1) > span",
+        "summary": "looks different (style or rendering)"
+      },
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "section.collection-cinema.home-cinema:nth-of-type(1) > div.living-cover-bottom:nth-of-type(5) > div.living-cover-caption:nth-of-type(1) > span",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 11274
+    },
+    {
+      "url": "https://biharunpacked.com/",
+      "kind": "image",
+      "selector": "div.compass-body:nth-of-type(2) > div.compass-window:nth-of-type(1) > div.compass-pictures:nth-of-type(1) > img:nth-of-type(1)",
+      "detail": {
+        "src": "https://biharunpacked.com/bihar-emblem-animated.svg"
+      },
+      "status": "fail",
+      "changedPixels": 530869,
+      "regions": 50,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "div.compass-body:nth-of-type(2) > div.compass-window:nth-of-type(1) > div.compass-pictures:nth-of-type(1) > img:nth-of-type(1)",
+        "summary": "image 1000059137.onYftBFq_1JJgVc.webp → bihar-emblem-animated.svg"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "div.compass-body:nth-of-type(2) > div.compass-window:nth-of-type(1) > div.compass-pictures:nth-of-type(1) > img:nth-of-type(1)",
+          "summary": "image 1000059137.onYftBFq_1JJgVc.webp → bihar-emblem-animated.svg"
+        },
+        {
+          "kind": "appeared",
+          "selector": "#top > div.site-shell:nth-of-type(1) > footer.landscape-footer.photographic-footer > img.footer-landscape",
+          "summary": "replaced #footer-video"
+        },
+        {
+          "kind": "appeared",
+          "selector": "#top > div.site-shell:nth-of-type(1) > footer.landscape-footer.photographic-footer > img.footer-landscape",
+          "summary": "replaced #footer-video"
+        },
+        {
+          "kind": "appeared",
+          "selector": "#top > div.site-shell:nth-of-type(1) > footer.landscape-footer.photographic-footer > img.footer-landscape",
+          "summary": "replaced #footer-video"
+        },
+        {
+          "kind": "appeared",
+          "selector": "#top > div.site-shell:nth-of-type(1) > footer.landscape-footer.photographic-footer > img.footer-landscape",
+          "summary": "replaced #footer-video"
+        },
+        {
+          "kind": "appeared",
+          "selector": "#top > div.site-shell:nth-of-type(1) > footer.landscape-footer.photographic-footer > img.footer-landscape",
+          "summary": "replaced #footer-video"
+        }
+      ],
+      "captureMs": 11935
+    },
+    {
+      "url": "https://biharunpacked.com/",
+      "kind": "font",
+      "selector": "div.masthead:nth-of-type(1) > a.brand > span > span.brand-second",
+      "status": "fail",
+      "changedPixels": 23279,
+      "regions": 50,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "header.site-header > div.masthead:nth-of-type(1) > a.brand > span",
+        "summary": "moved 3 px up; size 65×47 → 87×52"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "header.site-header > div.masthead:nth-of-type(1) > a.brand > span",
+          "summary": "moved 3 px up; size 65×47 → 87×52"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 11512
+    },
+    {
+      "url": "https://biharunpacked.com/",
+      "kind": "attr",
+      "selector": "details.topics-menu > div.topics-menu-panel > div:nth-of-type(2) > a:nth-of-type(2)",
+      "status": "fail",
+      "changedPixels": 4999,
+      "regions": 50,
+      "expectedChange": false,
+      "predictedChange": true,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 11137
+    },
+    {
+      "url": "https://biharunpacked.com/districts/",
+      "kind": "none",
+      "control": "second-clean-capture",
+      "status": "fail",
+      "changedPixels": 5014,
+      "regions": 50,
+      "expectedChange": false,
+      "predictedChange": true,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 7073
+    },
+    {
+      "url": "https://biharunpacked.com/districts/",
+      "kind": "text",
+      "selector": "ul.directory-list > li:nth-of-type(5) > a > span.name:nth-of-type(2)",
+      "detail": {
+        "from": "Begusarai",
+        "to": "iarasugeB"
+      },
+      "status": "fail",
+      "changedPixels": 999,
+      "regions": 4,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "ul.directory-list > li:nth-of-type(5) > a > span.name:nth-of-type(2)",
+        "summary": "text “Begusarai” → “iarasugeB”"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "ul.directory-list > li:nth-of-type(5) > a > span.name:nth-of-type(2)",
+          "summary": "text “Begusarai” → “iarasugeB”"
+        },
+        {
+          "kind": "changed",
+          "selector": "header.site-header > div.masthead:nth-of-type(1) > a.brand > img.bihar-seal",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "header.site-header > div.masthead:nth-of-type(1) > a.brand > img.bihar-seal",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.footer-navigation:nth-of-type(1) > div.footer-identity:nth-of-type(1) > a.footer-wordmark:nth-of-type(1) > img.bihar-seal",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 7161
+    },
+    {
+      "url": "https://biharunpacked.com/districts/",
+      "kind": "colour",
+      "selector": "li:nth-of-type(4) > a > span.name:nth-of-type(2) > small:nth-of-type(2)",
+      "status": "fail",
+      "changedPixels": 5635,
+      "regions": 50,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "li:nth-of-type(4) > a > span.name:nth-of-type(2) > small:nth-of-type(2)",
+        "summary": "colour rgb(68, 94, 107) → rgb(214, 0, 112)"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "li:nth-of-type(4) > a > span.name:nth-of-type(2) > small:nth-of-type(2)",
+          "summary": "colour rgb(68, 94, 107) → rgb(214, 0, 112)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 7042
+    },
+    {
+      "url": "https://biharunpacked.com/districts/",
+      "kind": "hide",
+      "selector": "ul.directory-list > li:nth-of-type(15) > a > span.name:nth-of-type(2)",
+      "status": "fail",
+      "changedPixels": 7040,
+      "regions": 50,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#main",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#main",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#main",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 7314
+    },
+    {
+      "url": "https://biharunpacked.com/districts/",
+      "kind": "remove",
+      "selector": "li:nth-of-type(33) > a > span.name:nth-of-type(2) > small:nth-of-type(1)",
+      "status": "fail",
+      "changedPixels": 19318,
+      "regions": 50,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "li:nth-of-type(33) > a > span.name:nth-of-type(2) > small:nth-of-type(2)",
+        "summary": "moved 22 px up"
+      },
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "li:nth-of-type(33) > a > span.name:nth-of-type(2) > small:nth-of-type(2)",
+          "summary": "moved 22 px up"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 7101
+    },
+    {
+      "url": "https://biharunpacked.com/districts/",
+      "kind": "insert",
+      "selector": "ul.directory-list > li:nth-of-type(29) > a > span.name:nth-of-type(2)",
+      "detail": {
+        "insertedBefore": "ul.directory-list > li:nth-of-type(29) > a > span.name:nth-of-type(2)"
+      },
+      "status": "fail",
+      "changedPixels": 568445,
+      "regions": 50,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "shift",
+          "selector": "li:nth-of-type(30) > a > span.name:nth-of-type(2) > small:nth-of-type(2)",
+          "summary": "everything below it moved 39 px down (75 elements)"
+        },
+        {
+          "kind": "shifted",
+          "selector": "#footer-video",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "changed",
+          "selector": "#main",
+          "summary": "size 1440×2056 → 1440×2095"
+        },
+        {
+          "kind": "changed",
+          "selector": "ul.directory-list > li:nth-of-type(29) > a > span.name:nth-of-type(2)",
+          "summary": "moved 219 px right; size 162×83 → 134×122"
+        },
+        {
+          "kind": "changed",
+          "selector": "#main",
+          "summary": "size 1440×2056 → 1440×2095"
+        },
+        {
+          "kind": "shifted",
+          "selector": "ul.directory-list > li:nth-of-type(34) > a > span.name:nth-of-type(2)",
+          "summary": "moved with the layout shift"
+        }
+      ],
+      "captureMs": 7685
+    },
+    {
+      "url": "https://biharunpacked.com/districts/",
+      "kind": "shift1",
+      "selector": "details.topics-menu > div.topics-menu-panel > div:nth-of-type(2) > a:nth-of-type(1)",
+      "status": "fail",
+      "changedPixels": 5002,
+      "regions": 50,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 7264
+    },
+    {
+      "url": "https://biharunpacked.com/districts/",
+      "kind": "image",
+      "selector": "header.site-header > div.masthead:nth-of-type(1) > a.brand > img.bihar-seal",
+      "detail": {
+        "src": "https://biharunpacked.com/_astro/village-lane-footer.DrExMHXG_1du0zy.webp"
+      },
+      "status": "fail",
+      "changedPixels": 7500,
+      "regions": 50,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "header.site-header > div.masthead:nth-of-type(1) > a.brand > img.bihar-seal",
+        "summary": "image bihar-emblem-animated.svg → village-lane-footer.DrExMHXG_1d…"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "header.site-header > div.masthead:nth-of-type(1) > a.brand > img.bihar-seal",
+          "summary": "image bihar-emblem-animated.svg → village-lane-footer.DrExMHXG_1d…"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 7488
+    },
+    {
+      "url": "https://biharunpacked.com/districts/",
+      "kind": "font",
+      "selector": "li:nth-of-type(31) > a > span.name:nth-of-type(2) > small:nth-of-type(1)",
+      "status": "fail",
+      "changedPixels": 197356,
+      "regions": 50,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "ul.directory-list > li:nth-of-type(31) > a > span.name:nth-of-type(2)",
+        "summary": "size 162×83 → 163×88"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "shift",
+          "selector": "li:nth-of-type(33) > a > span.name:nth-of-type(2) > small:nth-of-type(1)",
+          "summary": "everything below it moved 5 px down (61 elements)"
+        },
+        {
+          "kind": "shifted",
+          "selector": "#footer-video",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "shifted",
+          "selector": "#footer-video",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "shifted",
+          "selector": "#main > section.directory > p.source-note:nth-of-type(2)",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "shifted",
+          "selector": "#footer-video",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "shifted",
+          "selector": "#footer-video",
+          "summary": "moved with the layout shift"
+        }
+      ],
+      "captureMs": 7168
+    },
+    {
+      "url": "https://biharunpacked.com/districts/",
+      "kind": "attr",
+      "selector": "ul.directory-list > li:nth-of-type(27) > a > span.mono:nth-of-type(1)",
+      "status": "fail",
+      "changedPixels": 5001,
+      "regions": 50,
+      "expectedChange": false,
+      "predictedChange": true,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 7691
+    },
+    {
+      "url": "https://biharunpacked.com/districts/gaya/",
+      "kind": "none",
+      "control": "second-clean-capture",
+      "status": "fail",
+      "changedPixels": 5014,
+      "regions": 50,
+      "expectedChange": false,
+      "predictedChange": true,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "table > tbody > tr:nth-of-type(4) > td:nth-of-type(2)",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 8166
+    },
+    {
+      "url": "https://biharunpacked.com/districts/gaya/",
+      "kind": "text",
+      "selector": "div:nth-of-type(2) > dl > div.measure:nth-of-type(1) > dd",
+      "detail": {
+        "from": "5,010",
+        "to": "5Q,010"
+      },
+      "status": "fail",
+      "changedPixels": 296,
+      "regions": 5,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "div:nth-of-type(2) > dl > div.measure:nth-of-type(1) > dd",
+        "summary": "text “5,010” → “5Q,010”; moved 20 px left; size 97×44 → 117×44"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "div:nth-of-type(2) > dl > div.measure:nth-of-type(1) > dd",
+          "summary": "text “5,010” → “5Q,010”; moved 20 px left; size 97×44 → 117×44"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.footer-navigation:nth-of-type(1) > div.footer-identity:nth-of-type(1) > a.footer-wordmark:nth-of-type(1) > img.bihar-seal",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "header.site-header > div.masthead:nth-of-type(1) > a.brand > img.bihar-seal",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "header.site-header > div.masthead:nth-of-type(1) > a.brand > img.bihar-seal",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.footer-navigation:nth-of-type(1) > div.footer-identity:nth-of-type(1) > a.footer-wordmark:nth-of-type(1) > img.bihar-seal",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 9203
+    },
+    {
+      "url": "https://biharunpacked.com/districts/gaya/",
+      "kind": "colour",
+      "selector": "details.fact-details > ul.monument-list > li:nth-of-type(7) > span",
+      "status": "fail",
+      "changedPixels": 17352,
+      "regions": 50,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 9191
+    },
+    {
+      "url": "https://biharunpacked.com/districts/gaya/",
+      "kind": "hide",
+      "selector": "div:nth-of-type(2) > div.odop-entry > a.evidence-ref > span.ref-year:nth-of-type(2)",
+      "status": "pass",
+      "changedPixels": 49,
+      "regions": 2,
+      "expectedChange": true,
+      "predictedChange": false,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "header.site-header > div.masthead:nth-of-type(1) > a.brand > img.bihar-seal",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.footer-navigation:nth-of-type(1) > div.footer-identity:nth-of-type(1) > a.footer-wordmark:nth-of-type(1) > img.bihar-seal",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 14771
+    },
+    {
+      "url": "https://biharunpacked.com/districts/gaya/",
+      "kind": "remove",
+      "selector": "#main > header.factbook-header > div.district-factbook-entry:nth-of-type(4) > a.button",
+      "status": "fail",
+      "changedPixels": 264223,
+      "regions": 50,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "appeared",
+          "selector": "#top > div.site-shell:nth-of-type(1) > footer.landscape-footer.photographic-footer > img.footer-landscape",
+          "summary": "replaced #footer-video"
+        },
+        {
+          "kind": "appeared",
+          "selector": "#top > div.site-shell:nth-of-type(1) > footer.landscape-footer.photographic-footer > img.footer-landscape",
+          "summary": "replaced #footer-video"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.district-factbook-entry:nth-of-type(4) > aside > div > p",
+          "summary": "moved 975 px left"
+        },
+        {
+          "kind": "appeared",
+          "selector": "#top > div.site-shell:nth-of-type(1) > footer.landscape-footer.photographic-footer > img.footer-landscape",
+          "summary": "replaced #footer-video"
+        },
+        {
+          "kind": "appeared",
+          "selector": "#top > div.site-shell:nth-of-type(1) > footer.landscape-footer.photographic-footer > img.footer-landscape",
+          "summary": "replaced #footer-video"
+        },
+        {
+          "kind": "changed",
+          "selector": "#main",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 9983
+    },
+    {
+      "url": "https://biharunpacked.com/districts/gaya/",
+      "kind": "insert",
+      "selector": "#fields > div:nth-of-type(2) > p.source-note",
+      "detail": {
+        "insertedBefore": "#fields > div:nth-of-type(2) > p.source-note"
+      },
+      "status": "pass",
+      "changedPixels": 2,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": false,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "header.site-header > div.masthead:nth-of-type(1) > a.brand > img.bihar-seal",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 9378
+    },
+    {
+      "url": "https://biharunpacked.com/districts/gaya/",
+      "kind": "shift1",
+      "selector": "footer.landscape-footer.photographic-footer > div.footer-navigation:nth-of-type(1) > div.footer-identity:nth-of-type(1) > a.footer-contact:nth-of-type(2)",
+      "status": "fail",
+      "changedPixels": 752,
+      "regions": 3,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "footer.landscape-footer.photographic-footer > div.footer-navigation:nth-of-type(1) > div.footer-identity:nth-of-type(1) > a.footer-contact:nth-of-type(2)",
+        "summary": "looks different (style or rendering)"
+      },
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "footer.landscape-footer.photographic-footer > div.footer-navigation:nth-of-type(1) > div.footer-identity:nth-of-type(1) > a.footer-contact:nth-of-type(2)",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.footer-navigation:nth-of-type(1) > div.footer-identity:nth-of-type(1) > a.footer-wordmark:nth-of-type(1) > img.bihar-seal",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.footer-navigation:nth-of-type(1) > div.footer-identity:nth-of-type(1) > a.footer-wordmark:nth-of-type(1) > img.bihar-seal",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 9923
+    },
+    {
+      "url": "https://biharunpacked.com/districts/gaya/",
+      "kind": "image",
+      "selector": "header.site-header > div.masthead:nth-of-type(1) > a.brand > img.bihar-seal",
+      "detail": {
+        "src": "https://biharunpacked.com/_astro/village-lane-footer.DrExMHXG_1du0zy.webp"
+      },
+      "status": "fail",
+      "changedPixels": 19847,
+      "regions": 50,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "header.site-header > div.masthead:nth-of-type(1) > a.brand > img.bihar-seal",
+        "summary": "image bihar-emblem-animated.svg → village-lane-footer.DrExMHXG_1d…"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "header.site-header > div.masthead:nth-of-type(1) > a.brand > img.bihar-seal",
+          "summary": "image bihar-emblem-animated.svg → village-lane-footer.DrExMHXG_1d…"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 11982
+    },
+    {
+      "url": "https://biharunpacked.com/districts/gaya/",
+      "kind": "font",
+      "selector": "#fields > div:nth-of-type(2) > div.odop-entry > h3",
+      "status": "fail",
+      "changedPixels": 4999,
+      "regions": 50,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "table > tbody > tr:nth-of-type(4) > td:nth-of-type(2)",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 9353
+    },
+    {
+      "url": "https://biharunpacked.com/districts/gaya/",
+      "kind": "attr",
+      "selector": "div.climate-block:nth-of-type(1) > div.month-chart.rainfall-chart:nth-of-type(2) > div.month-column:nth-of-type(3) > span.month-value:nth-of-type(1)",
+      "status": "fail",
+      "changedPixels": 17689,
+      "regions": 50,
+      "expectedChange": false,
+      "predictedChange": true,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 10885
+    },
+    {
+      "url": "https://biharunpacked.com/economy/",
+      "kind": "none",
+      "control": "second-clean-capture",
+      "status": "pass",
+      "changedPixels": 2,
+      "regions": 1,
+      "expectedChange": false,
+      "predictedChange": false,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "div.footer-navigation:nth-of-type(1) > div.footer-identity:nth-of-type(1) > a.footer-wordmark:nth-of-type(1) > img.bihar-seal",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 10710
+    },
+    {
+      "url": "https://biharunpacked.com/economy/",
+      "kind": "text",
+      "selector": "table > tbody > tr:nth-of-type(12) > td:nth-of-type(3)",
+      "detail": {
+        "from": "2,41,209",
+        "to": "2Q,41,209"
+      },
+      "status": "fail",
+      "changedPixels": 29068,
+      "regions": 50,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "table > tbody > tr:nth-of-type(12) > td:nth-of-type(3)",
+        "summary": "text “2,41,209” → “2Q,41,209”"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 10208
+    },
+    {
+      "url": "https://biharunpacked.com/economy/",
+      "kind": "colour",
+      "selector": "details.topics-menu > div.topics-menu-panel > div:nth-of-type(3) > p.topics-group-label",
+      "status": "pass",
+      "changedPixels": 8,
+      "regions": 2,
+      "expectedChange": true,
+      "predictedChange": false,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "header.site-header > div.masthead:nth-of-type(1) > a.brand > img.bihar-seal",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.footer-navigation:nth-of-type(1) > div.footer-identity:nth-of-type(1) > a.footer-wordmark:nth-of-type(1) > img.bihar-seal",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 8364
+    },
+    {
+      "url": "https://biharunpacked.com/economy/",
+      "kind": "hide",
+      "selector": "table > tbody > tr:nth-of-type(10) > td:nth-of-type(4)",
+      "status": "fail",
+      "changedPixels": 845,
+      "regions": 3,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#main",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "header.site-header > div.masthead:nth-of-type(1) > a.brand > img.bihar-seal",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.footer-navigation:nth-of-type(1) > div.footer-identity:nth-of-type(1) > a.footer-wordmark:nth-of-type(1) > img.bihar-seal",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 8752
+    },
+    {
+      "url": "https://biharunpacked.com/economy/",
+      "kind": "remove",
+      "selector": "table > tbody > tr:nth-of-type(8) > td:nth-of-type(4)",
+      "status": "fail",
+      "changedPixels": 2059,
+      "regions": 4,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#main",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#main",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "header.site-header > div.masthead:nth-of-type(1) > a.brand > img.bihar-seal",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.footer-navigation:nth-of-type(1) > div.footer-identity:nth-of-type(1) > a.footer-wordmark:nth-of-type(1) > img.bihar-seal",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 8290
+    },
+    {
+      "url": "https://biharunpacked.com/economy/",
+      "kind": "insert",
+      "selector": "#main > header.page-header > h1",
+      "detail": {
+        "insertedBefore": "#main > header.page-header > h1"
+      },
+      "status": "fail",
+      "changedPixels": 1419090,
+      "regions": 50,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "nav > details.topics-menu > div.topics-menu-panel > a:nth-of-type(3)",
+        "summary": "everything below it moved 55 px down (255 elements)"
+      },
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "shift",
+          "selector": "nav > details.topics-menu > div.topics-menu-panel > a:nth-of-type(3)",
+          "summary": "everything below it moved 55 px down (255 elements)"
+        },
+        {
+          "kind": "shifted",
+          "selector": "#footer-video",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "shifted",
+          "selector": "#main > p.notice",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "shifted",
+          "selector": "#main > header.page-header > h1",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "changed",
+          "selector": "#main",
+          "summary": "size 1440×3538 → 1440×3594"
+        },
+        {
+          "kind": "changed",
+          "selector": "#main",
+          "summary": "size 1440×3538 → 1440×3594"
+        }
+      ],
+      "captureMs": 8833
+    },
+    {
+      "url": "https://biharunpacked.com/economy/",
+      "kind": "shift1",
+      "selector": "table > tbody > tr:nth-of-type(8) > td:nth-of-type(4)",
+      "status": "fail",
+      "changedPixels": 1447,
+      "regions": 3,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "table > tbody > tr:nth-of-type(8) > td:nth-of-type(4)",
+        "summary": "looks different (style or rendering)"
+      },
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "table > tbody > tr:nth-of-type(8) > td:nth-of-type(4)",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "header.site-header > div.masthead:nth-of-type(1) > a.brand > img.bihar-seal",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.footer-navigation:nth-of-type(1) > div.footer-identity:nth-of-type(1) > a.footer-wordmark:nth-of-type(1) > img.bihar-seal",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 8626
+    },
+    {
+      "url": "https://biharunpacked.com/economy/",
+      "kind": "image",
+      "selector": "header.site-header > div.masthead:nth-of-type(1) > a.brand > img.bihar-seal",
+      "detail": {
+        "src": "https://biharunpacked.com/_astro/village-lane-footer.DrExMHXG_1du0zy.webp"
+      },
+      "status": "fail",
+      "changedPixels": 2507,
+      "regions": 2,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "header.site-header > div.masthead:nth-of-type(1) > a.brand > img.bihar-seal",
+        "summary": "image bihar-emblem-animated.svg → village-lane-footer.DrExMHXG_1d…"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "header.site-header > div.masthead:nth-of-type(1) > a.brand > img.bihar-seal",
+          "summary": "image bihar-emblem-animated.svg → village-lane-footer.DrExMHXG_1d…"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.footer-navigation:nth-of-type(1) > div.footer-identity:nth-of-type(1) > a.footer-wordmark:nth-of-type(1) > img.bihar-seal",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 10152
+    },
+    {
+      "url": "https://biharunpacked.com/economy/",
+      "kind": "font",
+      "selector": "header.site-header > div.masthead:nth-of-type(1) > nav > a:nth-of-type(3)",
+      "status": "fail",
+      "changedPixels": 2452,
+      "regions": 7,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "header.site-header > div.masthead:nth-of-type(1) > nav > a:nth-of-type(3)",
+        "summary": "moved 3 px up, 5 px left; size 38×51 → 48×56"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "header.site-header > div.masthead:nth-of-type(1) > nav > a:nth-of-type(4)",
+          "summary": "moved 3 px up, 5 px right; size 87×51 → 87×56"
+        },
+        {
+          "kind": "changed",
+          "selector": "header.site-header > div.masthead:nth-of-type(1) > nav > a:nth-of-type(2)",
+          "summary": "moved 3 px up, 5 px left; size 48×51 → 48×56"
+        },
+        {
+          "kind": "changed",
+          "selector": "header.site-header > div.masthead:nth-of-type(1) > nav > a:nth-of-type(3)",
+          "summary": "moved 3 px up, 5 px left; size 38×51 → 48×56"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.masthead:nth-of-type(1) > nav > details.topics-menu > summary",
+          "summary": "moved 5 px right"
+        },
+        {
+          "kind": "changed",
+          "selector": "header.site-header > div.masthead:nth-of-type(1) > nav > a:nth-of-type(1)",
+          "summary": "moved 3 px up, 5 px left; size 44×51 → 44×56"
+        },
+        {
+          "kind": "changed",
+          "selector": "header.site-header > div.masthead:nth-of-type(1) > nav > a:nth-of-type(5)",
+          "summary": "moved 3 px up, 5 px right; size 41×51 → 41×56"
+        }
+      ],
+      "captureMs": 10962
+    },
+    {
+      "url": "https://biharunpacked.com/economy/",
+      "kind": "attr",
+      "selector": "table > tbody > tr:nth-of-type(36) > td:nth-of-type(4)",
+      "status": "fail",
+      "changedPixels": 28612,
+      "regions": 50,
+      "expectedChange": false,
+      "predictedChange": true,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 11896
+    },
+    {
+      "url": "https://biharunpacked.com/questions/",
+      "kind": "none",
+      "control": "second-clean-capture",
+      "status": "fail",
+      "changedPixels": 6327,
+      "regions": 50,
+      "expectedChange": false,
+      "predictedChange": true,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 12961
+    },
+    {
+      "url": "https://biharunpacked.com/questions/",
+      "kind": "text",
+      "selector": "header.site-header > div.masthead:nth-of-type(1) > nav > a:nth-of-type(1)",
+      "detail": {
+        "from": "Explore",
+        "to": "erolpxE"
+      },
+      "status": "fail",
+      "changedPixels": 32293,
+      "regions": 50,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "header.site-header > div.masthead:nth-of-type(1) > nav > a:nth-of-type(1)",
+        "summary": "text “Explore” → “erolpxE”"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 13551
+    },
+    {
+      "url": "https://biharunpacked.com/questions/",
+      "kind": "colour",
+      "selector": "#language > div > p.question-lead:nth-of-type(1)",
+      "status": "fail",
+      "changedPixels": 17771,
+      "regions": 50,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "#language > div > p.question-lead:nth-of-type(1)",
+        "summary": "colour rgb(25, 52, 69) → rgb(214, 0, 112)"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 13174
+    },
+    {
+      "url": "https://biharunpacked.com/questions/",
+      "kind": "hide",
+      "selector": "#rivers > div > details > p",
+      "status": "fail",
+      "changedPixels": 17340,
+      "regions": 50,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 12617
+    },
+    {
+      "url": "https://biharunpacked.com/questions/",
+      "kind": "remove",
+      "selector": "details.topics-menu > div.topics-menu-panel > div:nth-of-type(1) > a:nth-of-type(1)",
+      "status": "fail",
+      "changedPixels": 17341,
+      "regions": 50,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 12914
+    },
+    {
+      "url": "https://biharunpacked.com/questions/",
+      "kind": "insert",
+      "selector": "div > details > p > a:nth-of-type(2)",
+      "detail": {
+        "insertedBefore": "div > details > p > a:nth-of-type(2)"
+      },
+      "status": "fail",
+      "changedPixels": 6330,
+      "regions": 50,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 13292
+    },
+    {
+      "url": "https://biharunpacked.com/questions/",
+      "kind": "shift1",
+      "selector": "#analytics-consent > div:nth-of-type(1) > p",
+      "status": "fail",
+      "changedPixels": 249884,
+      "regions": 50,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "#analytics-consent > div:nth-of-type(1) > p",
+        "summary": "looks different (style or rendering)"
+      },
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "appeared",
+          "selector": "#top > div.site-shell:nth-of-type(1) > footer.landscape-footer.photographic-footer > img.footer-landscape",
+          "summary": "replaced #footer-video"
+        },
+        {
+          "kind": "appeared",
+          "selector": "#top > div.site-shell:nth-of-type(1) > footer.landscape-footer.photographic-footer > img.footer-landscape",
+          "summary": "replaced #footer-video"
+        },
+        {
+          "kind": "changed",
+          "selector": "#analytics-consent > div:nth-of-type(1) > p",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "appeared",
+          "selector": "#top > div.site-shell:nth-of-type(1) > footer.landscape-footer.photographic-footer > img.footer-landscape",
+          "summary": "replaced #footer-video"
+        },
+        {
+          "kind": "appeared",
+          "selector": "#top > div.site-shell:nth-of-type(1) > footer.landscape-footer.photographic-footer > img.footer-landscape",
+          "summary": "replaced #footer-video"
+        },
+        {
+          "kind": "appeared",
+          "selector": "#top > div.site-shell:nth-of-type(1) > footer.landscape-footer.photographic-footer > img.footer-landscape",
+          "summary": "replaced #footer-video"
+        }
+      ],
+      "captureMs": 12980
+    },
+    {
+      "url": "https://biharunpacked.com/questions/",
+      "kind": "image",
+      "selector": "header.site-header > div.masthead:nth-of-type(1) > a.brand > img.bihar-seal",
+      "detail": {
+        "src": "https://biharunpacked.com/_astro/village-lane-footer.DrExMHXG_1du0zy.webp"
+      },
+      "status": "fail",
+      "changedPixels": 2501,
+      "regions": 2,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "header.site-header > div.masthead:nth-of-type(1) > a.brand > img.bihar-seal",
+        "summary": "image bihar-emblem-animated.svg → village-lane-footer.DrExMHXG_1d…"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "header.site-header > div.masthead:nth-of-type(1) > a.brand > img.bihar-seal",
+          "summary": "image bihar-emblem-animated.svg → village-lane-footer.DrExMHXG_1d…"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.footer-navigation:nth-of-type(1) > div.footer-identity:nth-of-type(1) > a.footer-wordmark:nth-of-type(1) > img.bihar-seal",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 13941
+    },
+    {
+      "url": "https://biharunpacked.com/questions/",
+      "kind": "font",
+      "selector": "header.site-header > div.masthead:nth-of-type(1) > a.brand > span",
+      "status": "fail",
+      "changedPixels": 9908,
+      "regions": 50,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "header.site-header > div.masthead:nth-of-type(1) > a.brand > span",
+        "summary": "size 65×47 → 72×50"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "header.site-header > div.masthead:nth-of-type(1) > a.brand > span",
+          "summary": "size 65×47 → 72×50"
+        },
+        {
+          "kind": "changed",
+          "selector": "header.site-header > div.masthead:nth-of-type(1) > nav > a:nth-of-type(4)",
+          "summary": "moved 3 px right"
+        },
+        {
+          "kind": "changed",
+          "selector": "header.site-header > div.masthead:nth-of-type(1) > nav > a:nth-of-type(2)",
+          "summary": "moved 3 px right"
+        }
+      ],
+      "captureMs": 13692
+    },
+    {
+      "url": "https://biharunpacked.com/questions/",
+      "kind": "attr",
+      "selector": "#literacy > div > a",
+      "status": "fail",
+      "changedPixels": 17348,
+      "regions": 50,
+      "expectedChange": false,
+      "predictedChange": true,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer-video",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 14009
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "kind": "none",
+      "control": "second-clean-capture",
+      "status": "pass",
+      "changedPixels": 0,
+      "regions": 0,
+      "expectedChange": false,
+      "predictedChange": false,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [],
+      "captureMs": 17837
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "kind": "text",
+      "selector": "#table2 > tbody > tr:nth-of-type(4) > td.email:nth-of-type(3)",
+      "detail": {
+        "from": "tconway@earthlink.net",
+        "to": "yawnoct@earthlink.net"
+      },
+      "status": "fail",
+      "changedPixels": 9307,
+      "regions": 13,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "#table2 > tbody > tr:nth-of-type(4) > td.email:nth-of-type(3)",
+        "summary": "text “tconway@earthlink.net” → “yawnoct@earthlink.net”"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "thead > tr > th.header:nth-of-type(6) > span.action",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#table2 > tbody > tr:nth-of-type(4) > td.web-site:nth-of-type(5)",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#table2 > tbody > tr:nth-of-type(4) > td.email:nth-of-type(3)",
+          "summary": "text “tconway@earthlink.net” → “yawnoct@earthlink.net”"
+        },
+        {
+          "kind": "changed",
+          "selector": "#table2 > tbody > tr:nth-of-type(1) > td.web-site:nth-of-type(5)",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#table2 > tbody > tr:nth-of-type(2) > td.web-site:nth-of-type(5)",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#table2 > tbody > tr:nth-of-type(3) > td.web-site:nth-of-type(5)",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 4978
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "kind": "colour",
+      "selector": "#table1 > tbody > tr:nth-of-type(4) > td:nth-of-type(4)",
+      "status": "fail",
+      "changedPixels": 323,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "#table1 > tbody > tr:nth-of-type(4) > td:nth-of-type(4)",
+        "summary": "colour rgb(25, 35, 25) → rgb(214, 0, 112)"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#table1 > tbody > tr:nth-of-type(4) > td:nth-of-type(4)",
+          "summary": "colour rgb(25, 35, 25) → rgb(214, 0, 112)"
+        }
+      ],
+      "captureMs": 5233
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "kind": "hide",
+      "selector": "#table2 > tbody > tr:nth-of-type(4) > td.email:nth-of-type(3)",
+      "status": "fail",
+      "changedPixels": 796,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "#table2 > tbody > tr:nth-of-type(4) > td.email:nth-of-type(3)",
+        "summary": "removed (“tconway@earthlink.net”)"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "removed",
+          "selector": "#table2 > tbody > tr:nth-of-type(4) > td.email:nth-of-type(3)",
+          "summary": "removed (“tconway@earthlink.net”)"
+        }
+      ],
+      "captureMs": 5245
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "kind": "remove",
+      "selector": "tbody > tr:nth-of-type(2) > td:nth-of-type(6) > a:nth-of-type(2)",
+      "status": "fail",
+      "changedPixels": 267,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "tbody > tr:nth-of-type(2) > td:nth-of-type(6) > a:nth-of-type(1)",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 5341
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "kind": "insert",
+      "selector": "#table2 > tbody > tr:nth-of-type(1) > td.last-name:nth-of-type(1)",
+      "detail": {
+        "insertedBefore": "#table2 > tbody > tr:nth-of-type(1) > td.last-name:nth-of-type(1)"
+      },
+      "status": "fail",
+      "changedPixels": 199728,
+      "regions": 13,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "#table2 > tbody > tr:nth-of-type(1) > div.ql-injected-notice",
+        "summary": "div.ql-injected-notice inserted — everything below moved 59 px down"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "shift",
+          "selector": "#table2 > tbody > tr:nth-of-type(1) > div.ql-injected-notice",
+          "summary": "div.ql-injected-notice inserted — everything below moved 59 px down"
+        },
+        {
+          "kind": "appeared",
+          "selector": "#table2 > tbody > tr:nth-of-type(1) > div.ql-injected-notice",
+          "summary": "new element “Injected notice for validation”"
+        },
+        {
+          "kind": "shifted",
+          "selector": "#page-footer > div.large-6.large-centered > div",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "changed",
+          "selector": "#table2 > tbody > tr:nth-of-type(1) > td.email:nth-of-type(3)",
+          "summary": "moved 16 px down, 216 px right; size 155×32 → 129×74"
+        },
+        {
+          "kind": "changed",
+          "selector": "#table2 > tbody > tr:nth-of-type(1) > td.web-site:nth-of-type(5)",
+          "summary": "moved 16 px down, 299 px right; size 179×32 → 153×74"
+        },
+        {
+          "kind": "changed",
+          "selector": "#table2 > tbody > tr:nth-of-type(1) > td.email:nth-of-type(3)",
+          "summary": "moved 16 px down, 216 px right; size 155×32 → 129×74"
+        }
+      ],
+      "captureMs": 5843
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "kind": "shift1",
+      "selector": "#table2 > tbody > tr:nth-of-type(4) > td.email:nth-of-type(3)",
+      "status": "fail",
+      "changedPixels": 781,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "#table2 > tbody > tr:nth-of-type(4) > td.email:nth-of-type(3)",
+        "summary": "looks different (style or rendering)"
+      },
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#table2 > tbody > tr:nth-of-type(4) > td.email:nth-of-type(3)",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 5202
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "kind": "image",
+      "skipped": "no suitable element",
+      "regions": 0,
+      "located": null,
+      "causes": [],
+      "captureMs": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "kind": "font",
+      "selector": "thead > tr > th.header:nth-of-type(3) > span.email",
+      "status": "fail",
+      "changedPixels": 20600,
+      "regions": 27,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "thead > tr > th.header:nth-of-type(3) > span.email",
+        "summary": "moved 2 px up; size 57×18 → 65×22"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#table2 > tbody > tr:nth-of-type(1) > td.web-site:nth-of-type(5)",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#table2 > tbody > tr:nth-of-type(4) > td.web-site:nth-of-type(5)",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#page-footer > div.large-6.large-centered > div",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#table2 > tbody > tr:nth-of-type(4) > td.web-site:nth-of-type(5)",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#table2 > tbody > tr:nth-of-type(4) > td.email:nth-of-type(3)",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#table2 > tbody > tr:nth-of-type(3) > td.web-site:nth-of-type(5)",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 5015
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "kind": "attr",
+      "selector": "#table2 > tbody > tr:nth-of-type(4) > td.email:nth-of-type(3)",
+      "status": "pass",
+      "changedPixels": 0,
+      "regions": 0,
+      "expectedChange": false,
+      "predictedChange": false,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [],
+      "captureMs": 5042
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/checkboxes",
+      "kind": "none",
+      "control": "second-clean-capture",
+      "status": "pass",
+      "changedPixels": 0,
+      "regions": 0,
+      "expectedChange": false,
+      "predictedChange": false,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [],
+      "captureMs": 5727
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/checkboxes",
+      "kind": "text",
+      "selector": "#page-footer > div.large-6.large-centered > div > a:nth-of-type(1)",
+      "detail": {
+        "from": "Elemental Selenium",
+        "to": "latnemelE Selenium"
+      },
+      "status": "fail",
+      "changedPixels": 1444,
+      "regions": 2,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "#page-footer > div.large-6.large-centered > div > a:nth-of-type(1)",
+        "summary": "text “Elemental Selenium” → “latnemelE Selenium”"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#page-footer > div.large-6.large-centered > div > a:nth-of-type(1)",
+          "summary": "text “Elemental Selenium” → “latnemelE Selenium”"
+        },
+        {
+          "kind": "changed",
+          "selector": "#page-footer > div.large-6.large-centered > div > a:nth-of-type(2)",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 5044
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/checkboxes",
+      "kind": "colour",
+      "selector": "#page-footer > div.large-6.large-centered > div > a:nth-of-type(2)",
+      "status": "fail",
+      "changedPixels": 345,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "#page-footer > div.large-6.large-centered > div > a:nth-of-type(2)",
+        "summary": "colour rgb(51, 75, 195) → rgb(214, 0, 112)"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#page-footer > div.large-6.large-centered > div > a:nth-of-type(2)",
+          "summary": "colour rgb(51, 75, 195) → rgb(214, 0, 112)"
+        }
+      ],
+      "captureMs": 5079
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/checkboxes",
+      "kind": "hide",
+      "selector": "#page-footer > div.large-6.large-centered > div",
+      "status": "fail",
+      "changedPixels": 1772,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "#page-footer > div.large-6.large-centered > div",
+        "summary": "removed (“Powered by and”)"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "removed",
+          "selector": "#page-footer > div.large-6.large-centered > div",
+          "summary": "removed (“Powered by and”)"
+        }
+      ],
+      "captureMs": 4822
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/checkboxes",
+      "kind": "remove",
+      "selector": "#page-footer > div.large-6.large-centered > div > a:nth-of-type(1)",
+      "status": "fail",
+      "changedPixels": 2123,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "#page-footer > div.large-6.large-centered > div",
+        "summary": "looks different (style or rendering)"
+      },
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#page-footer > div.large-6.large-centered > div",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 5029
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/checkboxes",
+      "kind": "insert",
+      "selector": "#page-footer > div.large-6.large-centered > div",
+      "detail": {
+        "insertedBefore": "#page-footer > div.large-6.large-centered > div"
+      },
+      "status": "fail",
+      "changedPixels": 24432,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "#page-footer > div.large-6.large-centered > div.ql-injected-notice:nth-of-type(1)",
+        "summary": "replaced #page-footer > div.large-6.large-centered > div — now “Injected notice for validation”"
+      },
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "appeared",
+          "selector": "#page-footer > div.large-6.large-centered > div.ql-injected-notice:nth-of-type(1)",
+          "summary": "replaced #page-footer > div.large-6.large-centered > div — now “Injected notice for validation”"
+        }
+      ],
+      "captureMs": 5096
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/checkboxes",
+      "kind": "shift1",
+      "selector": "#content > div.example > h3",
+      "status": "fail",
+      "changedPixels": 1228,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "#content > div.example > h3",
+        "summary": "looks different (style or rendering)"
+      },
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#content > div.example > h3",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 5121
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/checkboxes",
+      "kind": "image",
+      "skipped": "no suitable element",
+      "regions": 0,
+      "located": null,
+      "causes": [],
+      "captureMs": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/checkboxes",
+      "kind": "font",
+      "selector": "#content > div.example > h3",
+      "status": "fail",
+      "changedPixels": 14188,
+      "regions": 5,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "#content > div.example > h3",
+        "summary": "everything below it moved 6 px down (6 elements)"
+      },
+      "wordingOk": false,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "shift",
+          "selector": "#content > div.example > h3",
+          "summary": "everything below it moved 6 px down (6 elements)"
+        },
+        {
+          "kind": "shifted",
+          "selector": "",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "shifted",
+          "selector": "#page-footer > div.large-6.large-centered > div > a:nth-of-type(1)",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "changed",
+          "selector": "#content > div.example > h3",
+          "summary": "size 968×38 → 968×42"
+        },
+        {
+          "kind": "shifted",
+          "selector": "#checkboxes",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "shifted",
+          "selector": "#checkboxes > input:nth-of-type(1)",
+          "summary": "moved with the layout shift"
+        }
+      ],
+      "captureMs": 5184
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/checkboxes",
+      "kind": "attr",
+      "selector": "#page-footer > div.large-6.large-centered > div > a:nth-of-type(1)",
+      "status": "pass",
+      "changedPixels": 0,
+      "regions": 0,
+      "expectedChange": false,
+      "predictedChange": false,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [],
+      "captureMs": 4810
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/status_codes",
+      "kind": "none",
+      "control": "second-clean-capture",
+      "status": "pass",
+      "changedPixels": 0,
+      "regions": 0,
+      "expectedChange": false,
+      "predictedChange": false,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [],
+      "captureMs": 6232
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/status_codes",
+      "kind": "text",
+      "selector": "#page-footer > div.large-6.large-centered > div > a:nth-of-type(2)",
+      "detail": {
+        "from": "Sauce Labs",
+        "to": "ecuaS Labs"
+      },
+      "status": "fail",
+      "changedPixels": 901,
+      "regions": 5,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "#page-footer > div.large-6.large-centered > div > a:nth-of-type(2)",
+        "summary": "text “Sauce Labs” → “ecuaS Labs”"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#page-footer > div.large-6.large-centered > div > a:nth-of-type(2)",
+          "summary": "text “Sauce Labs” → “ecuaS Labs”"
+        },
+        {
+          "kind": "changed",
+          "selector": "#page-footer > div.large-6.large-centered > div",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#page-footer > div.large-6.large-centered > div > a:nth-of-type(1)",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#page-footer > div.large-6.large-centered > div > a:nth-of-type(1)",
+          "summary": "looks different (style or rendering)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#page-footer > div.large-6.large-centered > div > a:nth-of-type(1)",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 7119
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/status_codes",
+      "kind": "colour",
+      "selector": "#page-footer > div.large-6.large-centered > div > a:nth-of-type(1)",
+      "status": "fail",
+      "changedPixels": 649,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "#page-footer > div.large-6.large-centered > div > a:nth-of-type(1)",
+        "summary": "colour rgb(51, 75, 195) → rgb(214, 0, 112)"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#page-footer > div.large-6.large-centered > div > a:nth-of-type(1)",
+          "summary": "colour rgb(51, 75, 195) → rgb(214, 0, 112)"
+        }
+      ],
+      "captureMs": 5164
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/status_codes",
+      "kind": "hide",
+      "selector": "#content > div.example > h3",
+      "status": "fail",
+      "changedPixels": 1596,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "#content > div.example > h3",
+        "summary": "removed (“Status Codes”)"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "removed",
+          "selector": "#content > div.example > h3",
+          "summary": "removed (“Status Codes”)"
+        }
+      ],
+      "captureMs": 4867
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/status_codes",
+      "kind": "remove",
+      "selector": "div.example > ul > li:nth-of-type(2) > a",
+      "status": "fail",
+      "changedPixels": 214,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "div.example > ul > li:nth-of-type(2) > a",
+        "summary": "removed (“301”)"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "removed",
+          "selector": "div.example > ul > li:nth-of-type(2) > a",
+          "summary": "removed (“301”)"
+        }
+      ],
+      "captureMs": 5049
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/status_codes",
+      "kind": "insert",
+      "selector": "div.example > ul > li:nth-of-type(2) > a",
+      "detail": {
+        "insertedBefore": "div.example > ul > li:nth-of-type(2) > a"
+      },
+      "status": "fail",
+      "changedPixels": 111837,
+      "regions": 7,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "div.example > ul > li:nth-of-type(2) > div.ql-injected-notice",
+        "summary": "div.ql-injected-notice inserted — everything below moved 55 px down"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "shift",
+          "selector": "div.example > ul > li:nth-of-type(2) > div.ql-injected-notice",
+          "summary": "div.ql-injected-notice inserted — everything below moved 55 px down"
+        },
+        {
+          "kind": "shifted",
+          "selector": "div.example > ul > li:nth-of-type(4) > a",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "appeared",
+          "selector": "div.example > ul > li:nth-of-type(2) > div.ql-injected-notice",
+          "summary": "new element “Injected notice for validation”"
+        },
+        {
+          "kind": "shifted",
+          "selector": "#page-footer > div.large-6.large-centered > div",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "shifted",
+          "selector": "div.example > ul > li:nth-of-type(3) > a",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "shifted",
+          "selector": "",
+          "summary": "moved with the layout shift"
+        }
+      ],
+      "captureMs": 5008
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/status_codes",
+      "kind": "shift1",
+      "selector": "#page-footer > div.large-6.large-centered > div > a:nth-of-type(1)",
+      "status": "fail",
+      "changedPixels": 868,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "#page-footer > div.large-6.large-centered > div > a:nth-of-type(1)",
+        "summary": "looks different (style or rendering)"
+      },
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#page-footer > div.large-6.large-centered > div > a:nth-of-type(1)",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 5070
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/status_codes",
+      "kind": "image",
+      "skipped": "no suitable element",
+      "regions": 0,
+      "located": null,
+      "causes": [],
+      "captureMs": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/status_codes",
+      "kind": "font",
+      "selector": "div.example > ul > li:nth-of-type(1) > a",
+      "status": "fail",
+      "changedPixels": 10546,
+      "regions": 7,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "div.example > ul > li:nth-of-type(1) > a",
+        "summary": "everything below it moved 5 px down (6 elements)"
+      },
+      "wordingOk": false,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "shift",
+          "selector": "div.example > ul > li:nth-of-type(1) > a",
+          "summary": "everything below it moved 5 px down (6 elements)"
+        },
+        {
+          "kind": "shifted",
+          "selector": "",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "shifted",
+          "selector": "#page-footer > div.large-6.large-centered > div",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "changed",
+          "selector": "div.example > ul > li:nth-of-type(1) > a",
+          "summary": "size 30×21 → 35×25"
+        },
+        {
+          "kind": "shifted",
+          "selector": "",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "shifted",
+          "selector": "",
+          "summary": "moved with the layout shift"
+        }
+      ],
+      "captureMs": 4802
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/status_codes",
+      "kind": "attr",
+      "selector": "div.example > ul > li:nth-of-type(1) > a",
+      "status": "pass",
+      "changedPixels": 0,
+      "regions": 0,
+      "expectedChange": false,
+      "predictedChange": false,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [],
+      "captureMs": 5179
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/before/home.html",
+      "kind": "none",
+      "control": "second-clean-capture",
+      "status": "pass",
+      "changedPixels": 0,
+      "regions": 0,
+      "expectedChange": false,
+      "predictedChange": false,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [],
+      "captureMs": 3382
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/before/home.html",
+      "kind": "text",
+      "selector": "ul > li.current.first:nth-of-type(2) > div.subnav > a.annotoggle",
+      "detail": {
+        "from": "Show",
+        "to": "wohS"
+      },
+      "status": "fail",
+      "changedPixels": 281,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "ul > li.current.first:nth-of-type(2) > div.subnav > a.annotoggle",
+        "summary": "text “Show Annotations” → “wohS Annotations”"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "ul > li.current.first:nth-of-type(2) > div.subnav > a.annotoggle",
+          "summary": "text “Show Annotations” → “wohS Annotations”"
+        }
+      ],
+      "captureMs": 3336
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/before/home.html",
+      "kind": "colour",
+      "selector": "tbody > tr > td:nth-of-type(1) > font",
+      "status": "fail",
+      "changedPixels": 1306,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "tbody > tr > td:nth-of-type(1) > font",
+        "summary": "colour rgb(0, 0, 0) → rgb(214, 0, 112)"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "tbody > tr > td:nth-of-type(1) > font",
+          "summary": "colour rgb(0, 0, 0) → rgb(214, 0, 112)"
+        }
+      ],
+      "captureMs": 3293
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/before/home.html",
+      "kind": "hide",
+      "selector": "#mnav > ul > li:nth-of-type(3) > a",
+      "status": "fail",
+      "changedPixels": 2802,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "#mnav",
+        "summary": "looks different (style or rendering)"
+      },
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#mnav",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 3299
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/before/home.html",
+      "kind": "remove",
+      "selector": "td > font > a:nth-of-type(3) > acronym",
+      "status": "fail",
+      "changedPixels": 1005,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "tr > td > font > a:nth-of-type(1)",
+          "summary": "moved 18 px right"
+        }
+      ],
+      "captureMs": 3346
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/before/home.html",
+      "kind": "insert",
+      "selector": "#mnav > ul > li.first:nth-of-type(1) > a",
+      "detail": {
+        "insertedBefore": "#mnav > ul > li.first:nth-of-type(1) > a"
+      },
+      "status": "fail",
+      "changedPixels": 693615,
+      "regions": 4,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "#mnav",
+        "summary": "size 1440×31 → 1440×86"
+      },
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "shift",
+          "selector": "#mnav > ul > li.current.first:nth-of-type(2)",
+          "summary": "everything below it moved 55 px down (107 elements)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#mnav",
+          "summary": "size 1440×31 → 1440×86"
+        },
+        {
+          "kind": "shifted",
+          "selector": "#meta-footer > div.copyright > p",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "shifted",
+          "selector": "#meta-footer > p:nth-of-type(2)",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "shifted",
+          "selector": "#content > p:nth-of-type(2)",
+          "summary": "moved with the layout shift"
+        }
+      ],
+      "captureMs": 3238
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/before/home.html",
+      "kind": "shift1",
+      "selector": "#content > div.newsbar:nth-of-type(2) > div.newsheadline:nth-of-type(2) > a",
+      "status": "fail",
+      "changedPixels": 1260,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "#content > div.newsbar:nth-of-type(2) > div.newsheadline:nth-of-type(2) > a",
+        "summary": "looks different (style or rendering)"
+      },
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#content > div.newsbar:nth-of-type(2) > div.newsheadline:nth-of-type(2) > a",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 3461
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/before/home.html",
+      "kind": "image",
+      "selector": "#survey > a > img",
+      "detail": {
+        "src": "https://www.w3.org/WAI/demos/bad/img/w3c.png"
+      },
+      "status": "fail",
+      "changedPixels": 3334,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "#survey > a > img",
+        "summary": "image nav_survey.gif → w3c.png"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#survey > a > img",
+          "summary": "image nav_survey.gif → w3c.png"
+        }
+      ],
+      "captureMs": 3688
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/before/home.html",
+      "kind": "font",
+      "selector": "#meta-footer > div.copyright > p > a:nth-of-type(1)",
+      "status": "fail",
+      "changedPixels": 12766,
+      "regions": 2,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#meta-footer > div.copyright > p",
+          "summary": "size 1411×43 → 1411×45"
+        }
+      ],
+      "captureMs": 3403
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/before/home.html",
+      "kind": "attr",
+      "selector": "#meta-footer > div.copyright > p > a:nth-of-type(9)",
+      "status": "pass",
+      "changedPixels": 0,
+      "regions": 0,
+      "expectedChange": false,
+      "predictedChange": false,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [],
+      "captureMs": 3204
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/after/home.html",
+      "kind": "none",
+      "control": "second-clean-capture",
+      "status": "pass",
+      "changedPixels": 0,
+      "regions": 0,
+      "expectedChange": false,
+      "predictedChange": false,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [],
+      "captureMs": 2941
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/after/home.html",
+      "kind": "text",
+      "selector": "div.copyright > p > a:nth-of-type(2) > acronym",
+      "detail": {
+        "from": "W3C",
+        "to": "C3W"
+      },
+      "status": "fail",
+      "changedPixels": 239,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "div.copyright > p > a:nth-of-type(2) > acronym",
+        "summary": "text “W3C” → “C3W”"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "div.copyright > p > a:nth-of-type(2) > acronym",
+          "summary": "text “W3C” → “C3W”"
+        }
+      ],
+      "captureMs": 3207
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/after/home.html",
+      "kind": "colour",
+      "selector": "div.subnav > ul > li.inaccessible:nth-of-type(1) > a.page:nth-of-type(1)",
+      "status": "fail",
+      "changedPixels": 486,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "div.subnav > ul > li.inaccessible:nth-of-type(1) > a.page:nth-of-type(1)",
+        "summary": "colour rgb(255, 255, 255) → rgb(214, 0, 112)"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "div.subnav > ul > li.inaccessible:nth-of-type(1) > a.page:nth-of-type(1)",
+          "summary": "colour rgb(255, 255, 255) → rgb(214, 0, 112)"
+        }
+      ],
+      "captureMs": 3430
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/after/home.html",
+      "kind": "hide",
+      "selector": "#meta-footer > p:nth-of-type(1) > a:nth-of-type(3)",
+      "status": "fail",
+      "changedPixels": 1836,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "#meta-footer > p:nth-of-type(1)",
+        "summary": "looks different (style or rendering)"
+      },
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#meta-footer > p:nth-of-type(1)",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 3282
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/after/home.html",
+      "kind": "remove",
+      "selector": "#meta-footer > p:nth-of-type(1) > a:nth-of-type(6)",
+      "status": "fail",
+      "changedPixels": 850,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#meta-footer > p:nth-of-type(1)",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 3435
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/after/home.html",
+      "kind": "insert",
+      "selector": "#meta-footer > div.copyright > p > a:nth-of-type(1)",
+      "detail": {
+        "insertedBefore": "#meta-footer > div.copyright > p > a:nth-of-type(1)"
+      },
+      "status": "fail",
+      "changedPixels": 164906,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "#meta-footer > div.copyright > p",
+        "summary": "everything below it moved 56 px down (12 elements)"
+      },
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "shift",
+          "selector": "#meta-footer > div.copyright > p",
+          "summary": "everything below it moved 56 px down (12 elements)"
+        },
+        {
+          "kind": "changed",
+          "selector": "#meta-footer > div.copyright > p",
+          "summary": "size 1411×43 → 1411×98"
+        }
+      ],
+      "captureMs": 3417
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/after/home.html",
+      "kind": "shift1",
+      "selector": "#meta-footer > p:nth-of-type(2) > a:nth-of-type(3)",
+      "status": "fail",
+      "changedPixels": 335,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "#meta-footer > p:nth-of-type(2) > a:nth-of-type(3)",
+        "summary": "looks different (style or rendering)"
+      },
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#meta-footer > p:nth-of-type(2) > a:nth-of-type(3)",
+          "summary": "looks different (style or rendering)"
+        }
+      ],
+      "captureMs": 3300
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/after/home.html",
+      "kind": "image",
+      "selector": "#logos > a:nth-of-type(2) > img",
+      "detail": {
+        "src": "https://www.w3.org/WAI/demos/bad/img/w3c.png"
+      },
+      "status": "fail",
+      "changedPixels": 9559,
+      "regions": 1,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "#logos > a:nth-of-type(1) > img",
+        "summary": "moved 122 px right"
+      },
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [
+        {
+          "kind": "changed",
+          "selector": "#logos > a:nth-of-type(1) > img",
+          "summary": "moved 122 px right"
+        }
+      ],
+      "captureMs": 3478
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/after/home.html",
+      "kind": "font",
+      "selector": "#footer > p",
+      "status": "fail",
+      "changedPixels": 68546,
+      "regions": 5,
+      "expectedChange": true,
+      "predictedChange": true,
+      "located": {
+        "selector": "#footer > p",
+        "summary": "size 748×17 → 748×22"
+      },
+      "wordingOk": true,
+      "anyWording": true,
+      "causes": [
+        {
+          "kind": "shift",
+          "selector": "#footer > p > a:nth-of-type(5)",
+          "summary": "everything below it moved 6 px down (31 elements)"
+        },
+        {
+          "kind": "shifted",
+          "selector": "#meta-footer > div.copyright > p",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "shifted",
+          "selector": "#meta-footer > p:nth-of-type(1)",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "changed",
+          "selector": "#footer > p",
+          "summary": "size 748×17 → 748×22"
+        },
+        {
+          "kind": "shifted",
+          "selector": "",
+          "summary": "moved with the layout shift"
+        },
+        {
+          "kind": "shifted",
+          "selector": "",
+          "summary": "moved with the layout shift"
+        }
+      ],
+      "captureMs": 3276
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/after/home.html",
+      "kind": "attr",
+      "selector": "#meta-footer > div.copyright > p > a:nth-of-type(1)",
+      "status": "pass",
+      "changedPixels": 0,
+      "regions": 0,
+      "expectedChange": false,
+      "predictedChange": false,
+      "located": null,
+      "wordingOk": false,
+      "anyWording": false,
+      "causes": [],
+      "captureMs": 3244
+    }
+  ],
+  "grouping": [
+    {
+      "url": "https://books.toscrape.com/",
+      "truth": "books:shared",
+      "target": "div.page_inner > div.row > div.col-sm-8.h1 > a",
+      "group": "7c28e9d2a86b",
+      "groupCause": {
+        "selector": "div.page_inner > div.row > div.col-sm-8.h1 > a",
+        "summary": "text “Books to Scrape” → “skooB to Scrape”"
+      },
+      "status": "fail",
+      "changedPixels": 1195
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "truth": "books:unique:0",
+      "target": "li.col-xs-6.col-sm-4:nth-of-type(9) > article.product_pod > h3 > a",
+      "group": null,
+      "groupCause": null,
+      "status": "fail",
+      "changedPixels": 483
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/page-2.html",
+      "truth": "books:shared",
+      "target": "div.page_inner > div.row > div.col-sm-8.h1 > a",
+      "group": "7c28e9d2a86b",
+      "groupCause": {
+        "selector": "div.page_inner > div.row > div.col-sm-8.h1 > a",
+        "summary": "text “Books to Scrape” → “skooB to Scrape”"
+      },
+      "status": "fail",
+      "changedPixels": 1195
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/page-2.html",
+      "truth": "books:unique:1",
+      "target": "li.col-xs-6.col-sm-4:nth-of-type(16) > article.product_pod > div.product_price:nth-of-type(2) > p.instock.availability:nth-of-type(2)",
+      "group": null,
+      "groupCause": null,
+      "status": "pass",
+      "changedPixels": 310
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/category/books/travel_2/index.html",
+      "truth": "books:shared",
+      "target": "div.page_inner > div.row > div.col-sm-8.h1 > a",
+      "group": "7c28e9d2a86b",
+      "groupCause": {
+        "selector": "div.page_inner > div.row > div.col-sm-8.h1 > a",
+        "summary": "text “Books to Scrape” → “skooB to Scrape”"
+      },
+      "status": "fail",
+      "changedPixels": 1195
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/category/books/travel_2/index.html",
+      "truth": "books:unique:2",
+      "target": "li.col-xs-6.col-sm-4:nth-of-type(2) > article.product_pod > h3 > a",
+      "group": null,
+      "groupCause": null,
+      "status": "fail",
+      "changedPixels": 739
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html",
+      "truth": "books:shared",
+      "target": "div.page_inner > div.row > div.col-sm-8.h1 > a",
+      "group": "7c28e9d2a86b",
+      "groupCause": {
+        "selector": "div.page_inner > div.row > div.col-sm-8.h1 > a",
+        "summary": "text “Books to Scrape” → “skooB to Scrape”"
+      },
+      "status": "fail",
+      "changedPixels": 1195
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html",
+      "truth": "books:unique:3",
+      "target": "article.product_page > div.row:nth-of-type(1) > div.col-sm-6.product_main:nth-of-type(2) > p.price_color:nth-of-type(1)",
+      "group": null,
+      "groupCause": null,
+      "status": "fail",
+      "changedPixels": 697
+    },
+    {
+      "url": "https://biharunpacked.com/districts/gaya/",
+      "truth": "bihar:shared",
+      "target": "header.site-header > div.masthead:nth-of-type(1) > a.brand > span",
+      "group": "8d2c54b29cec",
+      "groupCause": {
+        "selector": "#footer-video",
+        "summary": "looks different (style or rendering)"
+      },
+      "status": "fail",
+      "changedPixels": 6987
+    },
+    {
+      "url": "https://biharunpacked.com/districts/gaya/",
+      "truth": "bihar:unique:0",
+      "target": "#analytics-consent > div:nth-of-type(1) > strong",
+      "group": "8d2c54b29cec",
+      "groupCause": {
+        "selector": "#footer-video",
+        "summary": "looks different (style or rendering)"
+      },
+      "status": "fail",
+      "changedPixels": 18687
+    },
+    {
+      "url": "https://biharunpacked.com/districts/patna/",
+      "truth": "bihar:shared",
+      "target": "header.site-header > div.masthead:nth-of-type(1) > a.brand > span",
+      "group": "8d2c54b29cec",
+      "groupCause": {
+        "selector": "#footer-video",
+        "summary": "looks different (style or rendering)"
+      },
+      "status": "fail",
+      "changedPixels": 6993
+    },
+    {
+      "url": "https://biharunpacked.com/districts/patna/",
+      "truth": "bihar:unique:1",
+      "target": "#geography > div:nth-of-type(2) > h3",
+      "group": null,
+      "groupCause": null,
+      "status": "fail",
+      "changedPixels": 2069
+    },
+    {
+      "url": "https://biharunpacked.com/districts/bhagalpur/",
+      "truth": "bihar:shared",
+      "target": "header.site-header > div.masthead:nth-of-type(1) > a.brand > span",
+      "group": "8d2c54b29cec",
+      "groupCause": {
+        "selector": "#footer-video",
+        "summary": "looks different (style or rendering)"
+      },
+      "status": "fail",
+      "changedPixels": 31653
+    },
+    {
+      "url": "https://biharunpacked.com/districts/bhagalpur/",
+      "truth": "bihar:unique:2",
+      "target": "div.factbook-orientation:nth-of-type(2) > div.map-frame.plate:nth-of-type(1) > div.map-caption:nth-of-type(2) > a:nth-of-type(1)",
+      "group": "8d2c54b29cec",
+      "groupCause": {
+        "selector": "#footer-video",
+        "summary": "looks different (style or rendering)"
+      },
+      "status": "fail",
+      "changedPixels": 5148
+    }
+  ]
+}

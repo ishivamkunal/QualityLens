@@ -154,9 +154,12 @@ async function resolveUrl(urlStr, opts = {}) {
     let method = opts.method || 'HEAD';
     let res = await requestOnce(currentUrl, { method, headers, rejectUnauthorized: !tlsRelaxed, timeoutMs });
 
-    // Self-signed / mismatched certificates on preview origins.
-    if (res.error && (TLS_ERROR_CODES.has(res.code) || /certificate|altname|self.signed/i.test(res.error || ''))) {
+    // Self-signed / mismatched certificates on preview origins: retry without
+    // verification, unless the run asked for strict certificates. Credentials
+    // are never sent over an unverified connection.
+    if (!opts.strictTls && res.error && (TLS_ERROR_CODES.has(res.code) || /certificate|altname|self.signed/i.test(res.error || ''))) {
       tlsRelaxed = true;
+      delete headers.Authorization;
       res = await requestOnce(currentUrl, { method, headers, rejectUnauthorized: false, timeoutMs });
     }
 
@@ -373,7 +376,7 @@ async function validateLinks(linkDataDir, opts = {}) {
       try { host = new URL(href).hostname.toLowerCase(); } catch (_) { /* ignore */ }
       try {
         // Credentials go only to the hosts they belong to.
-        results.set(href, await resolveUrl(href, { authorization: authHosts.has(host) ? authorization : '' }));
+        results.set(href, await resolveUrl(href, { authorization: authHosts.has(host) ? authorization : '', strictTls: opts.strictTls === true }));
       } catch (e) {
         results.set(href, { error: e.message, finalUrl: href, redirects: 0, tlsRelaxed: false });
       }

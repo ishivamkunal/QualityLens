@@ -1,0 +1,741 @@
+{
+  "measuredAt": "2026-11-27T11:25:20.918Z",
+  "machine": "Intel(R) Core(TM) i7-10750H CPU @ 2.60GHz, 12 threads",
+  "repeats": 20,
+  "pages": [
+    {
+      "url": "https://books.toscrape.com/",
+      "captures": 21,
+      "strictFalseAlarms": 0,
+      "tolerantFalseAlarms": 0,
+      "changedPixels": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sizeChanged": 0
+    },
+    {
+      "url": "https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html",
+      "captures": 21,
+      "strictFalseAlarms": 0,
+      "tolerantFalseAlarms": 0,
+      "changedPixels": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sizeChanged": 0
+    },
+    {
+      "url": "https://biharunpacked.com/",
+      "captures": 21,
+      "strictFalseAlarms": 0,
+      "tolerantFalseAlarms": 0,
+      "changedPixels": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sizeChanged": 0
+    },
+    {
+      "url": "https://biharunpacked.com/districts/gaya/",
+      "captures": 21,
+      "strictFalseAlarms": 0,
+      "tolerantFalseAlarms": 0,
+      "changedPixels": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sizeChanged": 0
+    },
+    {
+      "url": "https://biharunpacked.com/economy/",
+      "captures": 21,
+      "strictFalseAlarms": 0,
+      "tolerantFalseAlarms": 0,
+      "changedPixels": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sizeChanged": 0
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "captures": 21,
+      "strictFalseAlarms": 0,
+      "tolerantFalseAlarms": 0,
+      "changedPixels": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sizeChanged": 0
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/before/home.html",
+      "captures": 21,
+      "strictFalseAlarms": 0,
+      "tolerantFalseAlarms": 0,
+      "changedPixels": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sizeChanged": 0
+    },
+    {
+      "url": "https://www.w3.org/WAI/",
+      "captures": 21,
+      "strictFalseAlarms": 0,
+      "tolerantFalseAlarms": 0,
+      "changedPixels": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sizeChanged": 0
+    },
+    {
+      "url": "https://www.python.org/",
+      "captures": 21,
+      "strictFalseAlarms": 0,
+      "tolerantFalseAlarms": 0,
+      "changedPixels": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sizeChanged": 0
+    },
+    {
+      "url": "https://www.gov.uk/",
+      "captures": 21,
+      "strictFalseAlarms": 0,
+      "tolerantFalseAlarms": 0,
+      "changedPixels": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sizeChanged": 0
+    }
+  ],
+  "flake": [
+    {
+      "url": "https://the-internet.herokuapp.com/dynamic_content",
+      "how": "randomised by design",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 37613,
+      "named": [
+        "#content > div.row:nth-of-type(1) > div.large-10.columns:nth-of-type(2)",
+        "#content > div.row:nth-of-type(3) > div.large-10.columns:nth-of-type(2)",
+        "#content > div.row:nth-of-type(2) > div.large-10.columns:nth-of-type(2)",
+        "#content > div.row:nth-of-type(2) > div.large-2.columns:nth-of-type(1) > img"
+      ],
+      "namesClock": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/dynamic_content",
+      "how": "randomised by design",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 37873,
+      "named": [
+        "#content > div.row:nth-of-type(3) > div.large-10.columns:nth-of-type(2)",
+        "#content > div.row:nth-of-type(2) > div.large-10.columns:nth-of-type(2)",
+        "#content > div.row:nth-of-type(1) > div.large-10.columns:nth-of-type(2)"
+      ],
+      "namesClock": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/dynamic_content",
+      "how": "randomised by design",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 40870,
+      "named": [
+        "#content > div.row:nth-of-type(2) > div.large-10.columns:nth-of-type(2)",
+        "#content > div.row:nth-of-type(3) > div.large-10.columns:nth-of-type(2)",
+        "#content > div.row:nth-of-type(1) > div.large-10.columns:nth-of-type(2)",
+        "#content > div.row:nth-of-type(2) > div.large-2.columns:nth-of-type(1) > img",
+        "#content > div.row:nth-of-type(3) > div.large-2.columns:nth-of-type(1) > img",
+        "#content > div.row:nth-of-type(1) > div.large-2.columns:nth-of-type(1) > img"
+      ],
+      "namesClock": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/dynamic_content",
+      "how": "randomised by design",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 42888,
+      "named": [
+        "#content > div.row:nth-of-type(2) > div.large-10.columns:nth-of-type(2)",
+        "#content > div.row:nth-of-type(1) > div.large-10.columns:nth-of-type(2)",
+        "#content > div.row:nth-of-type(3) > div.large-10.columns:nth-of-type(2)",
+        "#content > div.row:nth-of-type(3) > div.large-2.columns:nth-of-type(1) > img",
+        "#content > div.row:nth-of-type(1) > div.large-2.columns:nth-of-type(1) > img",
+        "#content > div.row:nth-of-type(2) > div.large-2.columns:nth-of-type(1) > img"
+      ],
+      "namesClock": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/dynamic_content",
+      "how": "randomised by design",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 42853,
+      "named": [
+        "#content > div.row:nth-of-type(1) > div.large-10.columns:nth-of-type(2)",
+        "#content > div.row:nth-of-type(2) > div.large-10.columns:nth-of-type(2)",
+        "#content > div.row:nth-of-type(3) > div.large-10.columns:nth-of-type(2)",
+        "#content > div.row:nth-of-type(2) > div.large-2.columns:nth-of-type(1) > img",
+        "#content > div.row:nth-of-type(1) > div.large-2.columns:nth-of-type(1) > img",
+        "#content > div.row:nth-of-type(3) > div.large-2.columns:nth-of-type(1) > img"
+      ],
+      "namesClock": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/challenging_dom",
+      "how": "randomised by design",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 5188,
+      "named": [
+        "#canvas",
+        "div.row > div.large-12.columns > div.large-2.columns:nth-of-type(1) > a.button.alert:nth-of-type(2)",
+        "div.row > div.large-12.columns > div.large-2.columns:nth-of-type(1) > a.button.success:nth-of-type(3)",
+        "div.row > div.large-12.columns > div.large-2.columns:nth-of-type(1) > a.button:nth-of-type(1)"
+      ],
+      "namesClock": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/challenging_dom",
+      "how": "randomised by design",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 3964,
+      "named": [
+        "#canvas",
+        "div.row > div.large-12.columns > div.large-2.columns:nth-of-type(1) > a.button.success:nth-of-type(3)"
+      ],
+      "namesClock": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/challenging_dom",
+      "how": "randomised by design",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 3056,
+      "named": [
+        "#canvas",
+        "div.row > div.large-12.columns > div.large-2.columns:nth-of-type(1) > a.button.alert:nth-of-type(2)",
+        "div.row > div.large-12.columns > div.large-2.columns:nth-of-type(1) > a.button:nth-of-type(1)",
+        "div.row > div.large-12.columns > div.large-2.columns:nth-of-type(1) > a.button.success:nth-of-type(3)"
+      ],
+      "namesClock": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/challenging_dom",
+      "how": "randomised by design",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 4619,
+      "named": [
+        "#canvas",
+        "div.row > div.large-12.columns > div.large-2.columns:nth-of-type(1) > a.button.alert:nth-of-type(2)",
+        "div.row > div.large-12.columns > div.large-2.columns:nth-of-type(1) > a.button:nth-of-type(1)",
+        "div.row > div.large-12.columns > div.large-2.columns:nth-of-type(1) > a.button.success:nth-of-type(3)"
+      ],
+      "namesClock": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/challenging_dom",
+      "how": "randomised by design",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 3174,
+      "named": [
+        "#canvas",
+        "div.row > div.large-12.columns > div.large-2.columns:nth-of-type(1) > a.button.success:nth-of-type(3)",
+        "div.row > div.large-12.columns > div.large-2.columns:nth-of-type(1) > a.button.alert:nth-of-type(2)"
+      ],
+      "namesClock": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "how": "static page",
+      "truth": "stable",
+      "predicted": "stable",
+      "changedPixels": 0,
+      "named": [],
+      "namesClock": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "how": "static page",
+      "truth": "stable",
+      "predicted": "stable",
+      "changedPixels": 0,
+      "named": [],
+      "namesClock": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "how": "static page",
+      "truth": "stable",
+      "predicted": "stable",
+      "changedPixels": 0,
+      "named": [],
+      "namesClock": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "how": "static page",
+      "truth": "stable",
+      "predicted": "stable",
+      "changedPixels": 0,
+      "named": [],
+      "namesClock": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "how": "static page",
+      "truth": "stable",
+      "predicted": "stable",
+      "changedPixels": 0,
+      "named": [],
+      "namesClock": null
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "how": "injected clock",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 1450,
+      "named": [
+        "#ql-clock"
+      ],
+      "namesClock": true
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "how": "injected clock",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 1129,
+      "named": [
+        "#ql-clock"
+      ],
+      "namesClock": true
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "how": "injected clock",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 1314,
+      "named": [
+        "#ql-clock"
+      ],
+      "namesClock": true
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "how": "injected clock",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 1181,
+      "named": [
+        "#ql-clock"
+      ],
+      "namesClock": true
+    },
+    {
+      "url": "https://the-internet.herokuapp.com/tables",
+      "how": "injected clock",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 1303,
+      "named": [
+        "#ql-clock"
+      ],
+      "namesClock": true
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "how": "static page",
+      "truth": "stable",
+      "predicted": "stable",
+      "changedPixels": 0,
+      "named": [],
+      "namesClock": null
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "how": "static page",
+      "truth": "stable",
+      "predicted": "stable",
+      "changedPixels": 0,
+      "named": [],
+      "namesClock": null
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "how": "static page",
+      "truth": "stable",
+      "predicted": "stable",
+      "changedPixels": 0,
+      "named": [],
+      "namesClock": null
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "how": "static page",
+      "truth": "stable",
+      "predicted": "stable",
+      "changedPixels": 0,
+      "named": [],
+      "namesClock": null
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "how": "static page",
+      "truth": "stable",
+      "predicted": "stable",
+      "changedPixels": 0,
+      "named": [],
+      "namesClock": null
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "how": "injected clock",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 1189,
+      "named": [
+        "#ql-clock"
+      ],
+      "namesClock": true
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "how": "injected clock",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 1386,
+      "named": [
+        "#ql-clock"
+      ],
+      "namesClock": true
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "how": "injected clock",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 1241,
+      "named": [
+        "#ql-clock"
+      ],
+      "namesClock": true
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "how": "injected clock",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 1383,
+      "named": [
+        "#ql-clock"
+      ],
+      "namesClock": true
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "how": "injected clock",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 1116,
+      "named": [
+        "#ql-clock"
+      ],
+      "namesClock": true
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/after/home.html",
+      "how": "static page",
+      "truth": "stable",
+      "predicted": "stable",
+      "changedPixels": 0,
+      "named": [],
+      "namesClock": null
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/after/home.html",
+      "how": "static page",
+      "truth": "stable",
+      "predicted": "stable",
+      "changedPixels": 0,
+      "named": [],
+      "namesClock": null
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/after/home.html",
+      "how": "static page",
+      "truth": "stable",
+      "predicted": "stable",
+      "changedPixels": 0,
+      "named": [],
+      "namesClock": null
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/after/home.html",
+      "how": "static page",
+      "truth": "stable",
+      "predicted": "stable",
+      "changedPixels": 0,
+      "named": [],
+      "namesClock": null
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/after/home.html",
+      "how": "static page",
+      "truth": "stable",
+      "predicted": "stable",
+      "changedPixels": 0,
+      "named": [],
+      "namesClock": null
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/after/home.html",
+      "how": "injected clock",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 1281,
+      "named": [
+        "#ql-clock"
+      ],
+      "namesClock": true
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/after/home.html",
+      "how": "injected clock",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 1268,
+      "named": [
+        "#ql-clock"
+      ],
+      "namesClock": true
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/after/home.html",
+      "how": "injected clock",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 1133,
+      "named": [
+        "#ql-clock"
+      ],
+      "namesClock": true
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/after/home.html",
+      "how": "injected clock",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 891,
+      "named": [
+        "#ql-clock"
+      ],
+      "namesClock": true
+    },
+    {
+      "url": "https://www.w3.org/WAI/demos/bad/after/home.html",
+      "how": "injected clock",
+      "truth": "unstable",
+      "predicted": "unstable",
+      "changedPixels": 1101,
+      "named": [
+        "#ql-clock"
+      ],
+      "namesClock": true
+    }
+  ]
+}

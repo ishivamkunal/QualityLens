@@ -24,3 +24,8 @@ native/target/
 # Installed native engine (npm run native:install)
 /bin/
 /desktop-build.log
+/validation/.tools/
+# Validation results (JSON) are committed as evidence; screenshots and logs are not.
+/validation/out/shots/
+/validation/out/*.log
+/validation/out/*.png

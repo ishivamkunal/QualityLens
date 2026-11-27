@@ -83,6 +83,9 @@ enum Command {
         /// Hosts the Authorization header may be sent to (repeatable).
         #[arg(long = "auth-host")]
         auth_hosts: Vec<String>,
+        /// Treat certificate errors as failures instead of retrying unverified.
+        #[arg(long)]
+        strict_tls: bool,
     },
     /// Discover the pages of a website.
     Crawl {
@@ -289,7 +292,7 @@ async fn run(cli: Cli) -> Result<()> {
             let cancelled = cancel.is_cancelled();
             write_output(out.as_deref(), json!({ "results": results, "partial": cancelled, "engine": { "name": "qlens", "version": env!("CARGO_PKG_VERSION") } }))?;
         }
-        Command::Links { data, out, leak_hosts, concurrency, per_host, host_spacing_ms, timeout_sec, deadline_sec, auth_env, auth_hosts } => {
+        Command::Links { data, out, leak_hosts, concurrency, per_host, host_spacing_ms, timeout_sec, deadline_sec, auth_env, auth_hosts, strict_tls } => {
             let files = links::read_link_files(&data)?;
             if files.is_empty() {
                 anyhow::bail!("no link data found in {}", data.display());
@@ -310,6 +313,7 @@ async fn run(cli: Cli) -> Result<()> {
                         timeout: Duration::from_secs(timeout_sec),
                         authorization,
                         auth_hosts: auth_hosts.into_iter().map(|h| h.to_lowercase()).collect(),
+                        strict_tls,
                         ..Default::default()
                     },
                     deadline: deadline_sec.map(Duration::from_secs),

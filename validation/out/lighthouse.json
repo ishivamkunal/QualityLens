@@ -1,0 +1,163 @@
+{
+  "measuredAt": "2026-11-27T09:49:06.616Z",
+  "urls": [
+    "https://www.python.org/",
+    "https://www.gov.uk/",
+    "https://www.w3.org/WAI/",
+    "https://biharunpacked.com/",
+    "https://books.toscrape.com/"
+  ],
+  "rows": [
+    {
+      "url": "https://www.python.org/",
+      "product": {
+        "score": 88,
+        "accessibility": 75,
+        "lcpMs": 3507,
+        "cls": 0.004,
+        "tbtMs": 73,
+        "runs": 3,
+        "range": {
+          "performance": [
+            88,
+            88
+          ],
+          "accessibility": [
+            75,
+            75
+          ]
+        }
+      },
+      "lhci": {
+        "score": 79,
+        "lcpMs": 4576.510500000001,
+        "cls": 0.0001194012630594528,
+        "tbtMs": 46,
+        "accessibility": 75,
+        "lighthouseVersion": "12.1.0"
+      },
+      "psi": {
+        "error": "PSI did not answer after 3 attempts (quota without an API key)"
+      }
+    },
+    {
+      "url": "https://www.gov.uk/",
+      "product": {
+        "score": 97,
+        "accessibility": 100,
+        "lcpMs": 1661,
+        "cls": 0,
+        "tbtMs": 183,
+        "runs": 3,
+        "range": {
+          "performance": [
+            76,
+            98
+          ],
+          "accessibility": [
+            100,
+            100
+          ]
+        }
+      },
+      "lhci": {
+        "score": 78,
+        "lcpMs": 1786.738,
+        "cls": 0.5650060753341434,
+        "tbtMs": 19.500000000000114,
+        "accessibility": 100,
+        "lighthouseVersion": "12.1.0"
+      },
+      "psi": {
+        "error": "PSI did not answer after 3 attempts (quota without an API key)"
+      }
+    },
+    {
+      "url": "https://www.w3.org/WAI/",
+      "product": {
+        "error": "Website access/capture failed (HTTP 403): Just a moment.... Check site access, credentials or the site's WAF allowlist; this page cannot be used as visual evidence."
+      },
+      "lhci": {
+        "score": 26,
+        "lcpMs": 15097.067,
+        "cls": 0.002967366663978112,
+        "tbtMs": 5464.500000000001,
+        "accessibility": 93,
+        "lighthouseVersion": "12.1.0"
+      },
+      "psi": {
+        "error": "PSI did not answer after 3 attempts (quota without an API key)"
+      }
+    },
+    {
+      "url": "https://biharunpacked.com/",
+      "product": {
+        "score": 62,
+        "accessibility": 100,
+        "lcpMs": 4634,
+        "cls": 0,
+        "tbtMs": 418,
+        "runs": 3,
+        "range": {
+          "performance": [
+            55,
+            63
+          ],
+          "accessibility": [
+            100,
+            100
+          ]
+        }
+      },
+      "lhci": {
+        "score": 63,
+        "lcpMs": 6477.732,
+        "cls": 0.003733654725191485,
+        "tbtMs": 0,
+        "accessibility": 100,
+        "lighthouseVersion": "12.1.0"
+      },
+      "psi": {
+        "error": "PSI did not answer after 3 attempts (quota without an API key)"
+      }
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "product": {
+        "score": 99,
+        "accessibility": 85,
+        "lcpMs": 1610,
+        "cls": 0,
+        "tbtMs": 0,
+        "runs": 3,
+        "range": {
+          "performance": [
+            99,
+            99
+          ],
+          "accessibility": [
+            85,
+            85
+          ]
+        }
+      },
+      "lhci": {
+        "score": 99,
+        "lcpMs": 1743.528,
+        "cls": 0,
+        "tbtMs": 0,
+        "accessibility": 87,
+        "lighthouseVersion": "12.1.0"
+      },
+      "psi": {
+        "error": "PSI did not answer after 3 attempts (quota without an API key)"
+      }
+    }
+  ],
+  "productMs": 167336,
+  "agreement": {
+    "scoreProductVsLhci": 0.8,
+    "scoreProductVsPsi": null,
+    "lcpProductVsField": null
+  }
+}

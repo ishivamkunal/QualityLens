@@ -603,4 +603,4 @@ async function runScan(options = {}) {
   return { total: targets.length, scanned: results.length, failed, results, checks };
 }
 
-module.exports = { runScan, gradeHealth, safeName, classifyNavigationError, GUARDED_STATUS };
+module.exports = { runScan, gradeHealth, safeName, classifyNavigationError, GUARDED_STATUS, auditAccessibility };

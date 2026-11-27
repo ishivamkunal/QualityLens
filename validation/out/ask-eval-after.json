@@ -1,0 +1,252 @@
+{
+  "measuredAt": "2026-11-27T10:36:26.797Z",
+  "questions": 18,
+  "answeredByModel": 18,
+  "correct": 18,
+  "accuracy": 1,
+  "medianMs": 13289,
+  "byKind": {
+    "which site": {
+      "n": 1,
+      "correct": 1
+    },
+    "count": {
+      "n": 5,
+      "correct": 5
+    },
+    "score": {
+      "n": 3,
+      "correct": 3
+    },
+    "which check": {
+      "n": 4,
+      "correct": 4
+    },
+    "status": {
+      "n": 5,
+      "correct": 5
+    }
+  },
+  "rows": [
+    {
+      "q": "Which site has the most open critical issues?",
+      "truth": [
+        "Random9128"
+      ],
+      "kind": "which site",
+      "answer": "- Books demo has 5 major and 0 critical issues.\n- Example QA has 1 major and 0 critical issues.\n- Lab has 5 major and 0 critical issues.\n- my-project has 1 major and 0 critical issues.\n- Random9128 has 2 critical issues along with 14 major issues.\n- Validation links bihar has 0 open issues.\n- Validation links books has 0 open issues.\n- Validation links internet has 0 critical issues.\n- Validation links statuscodes has 2 critical issues.\n- Random9128 has the most open critical issues with a total of 2.",
+      "source": "Answered by qwen3.5:4b on this computer from 9 sites' latest runs. Check the linked issues before acting.",
+      "model": true,
+      "correct": true,
+      "ms": 24484
+    },
+    {
+      "q": "How many open issues does Books demo have in its latest run?",
+      "truth": [
+        "9"
+      ],
+      "kind": "count",
+      "answer": "- Books demo has 9 open issues in total.\n- The latest run (20261111-132704) shows 8 issues.\n- Issues “Elements must meet minimum color contrast ratio thresholds”, “All touch targets must be 24px large, or leave sufficient space”, “Insecure resource on a secure page”, “Insecure resource on a secure page” are from this run.\n- Issues “Document should have one main landmark”, “All page content should be contained by landmarks”, “Check by hand: Links must be distinguishable without relying on color”, “Heading levels should only increase by one” are also from this run.\n- The data shows 9 open issues overall, but only 8 were present in the latest specific run.",
+      "source": "Answered by qwen3.5:4b on this computer from 9 sites' latest runs. Check the linked issues before acting.",
+      "model": true,
+      "correct": true,
+      "ms": 13289
+    },
+    {
+      "q": "What is the latest quality score of Books demo?",
+      "truth": [
+        "96"
+      ],
+      "kind": "score",
+      "answer": "- The latest quality score for Books demo is 96.\n- This score was recorded in run run 20261111-132704.\n- The site had 8 issues at this time, compared to 3 in previous runs.\n- There are currently 9 open issues across major and minor severity levels.\n- Accessibility checks account for the majority of these issues.\n- Browser errors remain ongoing from an earlier run.\n- No issues have been fixed since the latest run.",
+      "source": "Answered by qwen3.5:4b on this computer from 9 sites' latest runs. Check the linked issues before acting.",
+      "model": true,
+      "correct": true,
+      "ms": 8310
+    },
+    {
+      "q": "Which check found the most issues on Books demo?",
+      "truth": [
+        "accessibility"
+      ],
+      "kind": "which check",
+      "answer": "- The \"accessibility\" check found the most issues on Books demo.\n- It has 6 open issues compared to 3 for \"browser errors\".\n- All accessibility issues are marked as new or ongoing.\n- Browser error issues are all marked as ongoing.\n- No other checks have issues listed for this site.",
+      "source": "Answered by qwen3.5:4b on this computer from 9 sites' latest runs. Check the linked issues before acting.",
+      "model": true,
+      "correct": true,
+      "ms": 4947
+    },
+    {
+      "q": "On Books demo, is the issue \"Elements must meet minimum color contrast ratio thresholds\" new or still open from before?",
+      "truth": [
+        "new"
+      ],
+      "kind": "status",
+      "answer": "- The issue \"Elements must meet minimum color contrast ratio thresholds\" on Books demo is marked as \"new\".\n- It first appeared in the latest run [run:20261111-132704].\n- This indicates it was not present or fixed in previous runs.\n- The issue ID is “Elements must meet minimum color contrast ratio thresholds”.\n- It affects 3 pages and has a major severity rating.\n- No other instances of this specific issue are listed as ongoing from prior runs.\n- The site currently has 9 open issues total, all untriaged.",
+      "source": "Answered by qwen3.5:4b on this computer from 9 sites' latest runs. Check the linked issues before acting.",
+      "model": true,
+      "correct": true,
+      "ms": 13961
+    },
+    {
+      "q": "How many open issues does Example QA have in its latest run?",
+      "truth": [
+        "1"
+      ],
+      "kind": "count",
+      "answer": "- Example QA has 1 open issue.\n- The issue is a major severity problem.\n- It was found in the health check.\n- The title is \"Page needs review\".\n- This issue affects 1 page.\n- The issue status is new.\n- No issues were fixed since the last run.\n- The latest run score is null.",
+      "source": "Answered by qwen3.5:4b on this computer from 9 sites' latest runs. Check the linked issues before acting.",
+      "model": true,
+      "correct": true,
+      "ms": 9133
+    },
+    {
+      "q": "Which check found the most issues on Example QA?",
+      "truth": [
+        "health"
+      ],
+      "kind": "which check",
+      "answer": "- The \"health\" check found 1 issue on Example QA.\n- No other checks have any issues for this site.\n- This is the only check with open issues listed.\n- The issue ID is “Page needs review”.\n- It was first seen in run run 20261111-045235.\n- The issue is classified as major severity.\n- The status of the issue is new.\n- No other checks are represented in the counts or issues list for Example QA.",
+      "source": "Answered by qwen3.5:4b on this computer from 9 sites' latest runs. Check the linked issues before acting.",
+      "model": true,
+      "correct": true,
+      "ms": 15769
+    },
+    {
+      "q": "On Example QA, is the issue \"Page needs review\" new or still open from before?",
+      "truth": [
+        "new"
+      ],
+      "kind": "status",
+      "answer": "- The site \"Example QA\" has one open issue titled \"Page needs review\".\n- This issue “Page needs review” was first seen in the latest run on 20261111-045235.\n- The data shows no previous runs with this specific issue ID.\n- Therefore, the issue is new and not carried over from before.\n- It has a status of \"new\" and severity \"major\".\n- No other instances of this issue exist in the history.",
+      "source": "Answered by qwen3.5:4b on this computer from 9 sites' latest runs. Check the linked issues before acting.",
+      "model": true,
+      "correct": true,
+      "ms": 14793
+    },
+    {
+      "q": "How many open issues does Lab have in its latest run?",
+      "truth": [
+        "6"
+      ],
+      "kind": "count",
+      "answer": "- The site \"Lab\" has 6 open issues.\n- All 6 issues are marked as \"ongoing\".\n- There are 5 major severity issues and 1 minor severity issue.\n- Issues involve accessibility and visual checks.\n- The latest run score is 76.",
+      "source": "Answered by qwen3.5:4b on this computer from 9 sites' latest runs. Check the linked issues before acting.",
+      "model": true,
+      "correct": true,
+      "ms": 8274
+    },
+    {
+      "q": "What is the latest quality score of Lab?",
+      "truth": [
+        "76"
+      ],
+      "kind": "score",
+      "answer": "The latest quality score for Lab is 76. This score was recorded in the run run 20261127-091604. The site has had a consistent score of 76 since that latest run. Previous runs also showed scores of 76, with earlier runs reaching 98.",
+      "source": "Answered by qwen3.5:4b on this computer from 9 sites' latest runs. Check the linked issues before acting.",
+      "model": true,
+      "correct": true,
+      "ms": 11002
+    },
+    {
+      "q": "On Lab, is the issue \"<html> element must have a lang attribute\" new or still open from before?",
+      "truth": [
+        "still open",
+        "ongoing",
+        "previous",
+        "before",
+        "earlier"
+      ],
+      "kind": "status",
+      "answer": "- The issue “<html> element must have a lang attribute” on Lab has status \"ongoing\".\n- It was first seen in run 20261127-083032.\n- It is not marked as \"new\" in the current counts.\n- The issue remains open from before the latest run.\n- No fixes have been applied since the last run.",
+      "source": "Answered by qwen3.5:4b on this computer from 9 sites' latest runs. Check the linked issues before acting.",
+      "model": true,
+      "correct": true,
+      "ms": 11903
+    },
+    {
+      "q": "How many open issues does my-project have in its latest run?",
+      "truth": [
+        "1"
+      ],
+      "kind": "count",
+      "answer": "- my-project has 1 open issue.\n- The issue is a major severity problem.\n- It was found in the health check.\n- The title is \"Page needs review\".\n- This issue is marked as new.\n- No issues were fixed since the last run.",
+      "source": "Answered by qwen3.5:4b on this computer from 9 sites' latest runs. Check the linked issues before acting.",
+      "model": true,
+      "correct": true,
+      "ms": 8530
+    },
+    {
+      "q": "Which check found the most issues on my-project?",
+      "truth": [
+        "health"
+      ],
+      "kind": "which check",
+      "answer": "- The \"health\" check found 1 issue on my-project.\n- No other checks have any open issues for this site.\n- The single issue is a major severity problem.\n- It was first seen in the latest run run 20261111-045005.\n- The issue title is \"Page needs review\".\n- This check accounts for all open issues on my-project.",
+      "source": "Answered by qwen3.5:4b on this computer from 9 sites' latest runs. Check the linked issues before acting.",
+      "model": true,
+      "correct": true,
+      "ms": 13557
+    },
+    {
+      "q": "On my-project, is the issue \"Page needs review\" new or still open from before?",
+      "truth": [
+        "new"
+      ],
+      "kind": "status",
+      "answer": "- The issue \"Page needs review\" on my-project has status \"new\".\n- It was first seen in run [run:20261111-045005].\n- There are no issues fixed since the last run.\n- The issue is currently open and not triaged.\n- No historical data shows this issue as resolved previously.",
+      "source": "Answered by qwen3.5:4b on this computer from 9 sites' latest runs. Check the linked issues before acting.",
+      "model": true,
+      "correct": true,
+      "ms": 10746
+    },
+    {
+      "q": "How many open issues does Random9128 have in its latest run?",
+      "truth": [
+        "28"
+      ],
+      "kind": "count",
+      "answer": "- Random9128 has 28 open issues.\n- All issues are marked as \"new\" status.\n- The latest run score is 91.\n- Issues include critical, major, and minor severities.\n- Accessibility and layout checks have the most issues.\n- Two broken links are flagged as critical.\n- Data shows no fixed issues since the last run.",
+      "source": "Answered by qwen3.5:4b on this computer from 9 sites' latest runs. Check the linked issues before acting.",
+      "model": true,
+      "correct": true,
+      "ms": 11351
+    },
+    {
+      "q": "What is the latest quality score of Random9128?",
+      "truth": [
+        "91"
+      ],
+      "kind": "score",
+      "answer": "- The latest quality score for Random9128 is 91.\n- This score was recorded in run [run:20261111-133853/1].\n- The site had 26 issues found during this run.\n- All 28 open issues are marked as new status.\n- There are 2 critical and 14 major severity issues.\n- Accessibility and layout checks account for most of the problems.\n- No issues were fixed since the last run.",
+      "source": "Answered by qwen3.5:4b on this computer from 9 sites' latest runs. Check the linked issues before acting.",
+      "model": true,
+      "correct": true,
+      "ms": 15368
+    },
+    {
+      "q": "Which check found the most issues on Random9128?",
+      "truth": [
+        "layout"
+      ],
+      "kind": "which check",
+      "answer": "- The \"layout\" check found the most issues on Random9128.\n- It has 13 open issues related to layout problems.\n- The \"accessibility\" check is second with 12 issues.\n- Other checks like \"links\", \"browser errors\", and \"health\" have fewer issues.\n- Specific layout issues include zero size elements and text clipping.\n- All identified issues are currently in a new status.\n- No issues from this site have been fixed since the last run.",
+      "source": "Answered by qwen3.5:4b on this computer from 9 sites' latest runs. Check the linked issues before acting.",
+      "model": true,
+      "correct": true,
+      "ms": 15368
+    },
+    {
+      "q": "On Random9128, is the issue \"Broken link (HTTP 520)\" new or still open from before?",
+      "truth": [
+        "new"
+      ],
+      "kind": "status",
+      "answer": "- The issue \"Broken link (HTTP 520)\" on site Random9128 has status \"new\".\n- It was first seen in the latest run run 20261111-133853.\n- The data shows no history of this issue from previous runs.\n- Therefore, it is a new issue and has not been open before.",
+      "source": "Answered by qwen3.5:4b on this computer from 9 sites' latest runs. Check the linked issues before acting.",
+      "model": true,
+      "correct": true,
+      "ms": 14268
+    }
+  ]
+}

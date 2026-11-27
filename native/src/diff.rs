@@ -93,6 +93,9 @@ pub struct Options {
     pub ignore_antialiasing: bool,
     /// Extension: skip the heatmap when only numbers are needed.
     pub heatmap: bool,
+    /// Extension: fail when more than this many pixels changed, whatever the
+    /// page size (a percentage alone misses small changes on long pages).
+    pub max_changed_pixels: Option<u64>,
 }
 
 impl Default for Options {
@@ -107,6 +110,7 @@ impl Default for Options {
             ignore_regions: vec![],
             ignore_antialiasing: false,
             heatmap: true,
+            max_changed_pixels: None,
         }
     }
 }
@@ -201,6 +205,8 @@ pub struct Thresholds {
     pub min_ssim: f64,
     #[serde(rename = "minTileSSIM")]
     pub min_tile_ssim: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_changed_pixels: Option<u64>,
 }
 
 pub struct Outcome {
@@ -476,7 +482,8 @@ pub fn compare(a: &Image, b: &Image, opts: &Options) -> Result<Outcome> {
         "ssim" => ssim >= opts.min_ssim,
         _ => perceptual_for_pass <= opts.max_mismatch && ssim >= opts.min_ssim,
     };
-    let status = if same_dimensions && passes && worst >= opts.min_tile_ssim { "pass" } else { "fail" };
+    let floor_ok = opts.max_changed_pixels.map_or(true, |m| changed.saturating_sub(discount) <= m);
+    let status = if same_dimensions && passes && floor_ok && worst >= opts.min_tile_ssim { "pass" } else { "fail" };
 
     Ok(Outcome {
         status,
@@ -503,6 +510,7 @@ pub fn compare(a: &Image, b: &Image, opts: &Options) -> Result<Outcome> {
                 max_mismatch: opts.max_mismatch,
                 min_ssim: opts.min_ssim,
                 min_tile_ssim: opts.min_tile_ssim,
+                max_changed_pixels: opts.max_changed_pixels,
             },
             antialiased_pixels: aa,
             regions: regions(&rows, tiles_x, width, height),
@@ -569,6 +577,19 @@ fn regions(rows: &[Vec<TileStat>], tiles_x: usize, width: usize, height: usize) 
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn absolute_pixel_floor_catches_small_changes_on_long_pages() {
+        let w = 200usize;
+        let h = 2000usize;
+        let a = Image { width: w, height: h, data: vec![255u8; w * h * 4] };
+        let mut b = Image { width: w, height: h, data: a.data.clone() };
+        for x in 10..30 { for y in 10..12 { let i = (y * w + x) * 4; b.data[i] = 0; b.data[i + 1] = 0; b.data[i + 2] = 0; } }
+        let mut o = Options { heatmap: false, max_mismatch: 0.01, ..Default::default() };
+        assert_eq!(compare(&a, &b, &o).unwrap().status, "pass", "40 px is 0.01 % of 400k px");
+        o.max_changed_pixels = Some(7);
+        assert_eq!(compare(&a, &b, &o).unwrap().status, "fail");
+    }
+
     use super::*;
 
     fn solid(w: usize, h: usize, rgba: [u8; 4]) -> Image {

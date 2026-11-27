@@ -60,15 +60,85 @@ function normalizeSelector(sel) {
  * All functions are defensive — they must never throw in a way that blocks capture.
  */
 
+/**
+ * Stop every video on its first frame, and keep it there: videos that start
+ * later (lazy-loaded, or autoplaying once scrolled into view) are paused and
+ * rewound as they start. Validation found a footer background video caught on
+ * a different frame in every capture, failing every comparison of the page.
+ */
 async function freezeMedia(page) {
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
+    if (!window.__qlMediaFrozen) {
+      window.__qlMediaFrozen = true;
+      document.addEventListener('play', (e) => {
+        const v = e.target;
+        if (!(v instanceof HTMLMediaElement)) return;
+        try { v.pause(); v.currentTime = 0; } catch (_) { /* ignore */ }
+      }, true);
+    }
+    const seeks = [];
     document.querySelectorAll('video').forEach((video) => {
       try {
         video.autoplay = false;
         video.removeAttribute('autoplay');
         video.pause();
+        if (video.currentTime > 0) {
+          seeks.push(new Promise((resolve) => { video.addEventListener('seeked', resolve, { once: true }); setTimeout(resolve, 1500); }));
+          video.currentTime = 0;
+        }
       } catch (_) { /* ignore */ }
     });
+    await Promise.all(seeks);
+  });
+}
+
+// An animated SVG shown through <img> runs its own CSS or SMIL animation in a
+// separate document the page's freeze style cannot reach. Validation found
+// it was the remaining source of false alarms on a real site (a 2–12 px
+// flicker every capture). Replace each such image with a still copy: the same
+// SVG with animations settled (as freezeAnimations does) and SMIL removed.
+// Images whose source cannot be read (cross-origin without CORS) are left.
+async function freezeSvgImages(page) {
+  return page.evaluate(async () => {
+    const imgs = [...document.images].filter((i) => !i.dataset.qlSvgFrozen && /\.svg(\?|#|$)|^data:image\/svg/i.test(i.currentSrc || i.src || ''));
+    let frozen = 0;
+    await Promise.all(imgs.map(async (img) => {
+      img.dataset.qlSvgFrozen = '1';
+      try {
+        const res = await fetch(img.currentSrc || img.src, { credentials: 'same-origin' });
+        if (!res.ok) return;
+        const text = await res.text();
+        if (!/@keyframes|animation|<animate|<set[\s>]/i.test(text)) return;
+        const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+        const svg = doc.documentElement;
+        if (!svg || svg.nodeName.toLowerCase() !== 'svg' || doc.querySelector('parsererror')) return;
+        doc.querySelectorAll('animate, animateTransform, animateMotion, animateColor, set').forEach((n) => n.remove());
+        const style = doc.createElementNS('http://www.w3.org/2000/svg', 'style');
+        style.textContent = '*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:0s!important;transition-delay:0s!important}';
+        svg.appendChild(style);
+        const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(doc)], { type: 'image/svg+xml' }));
+        img.removeAttribute('srcset');
+        img.src = url;
+        await img.decode().catch(() => {});
+        frozen += 1;
+      } catch (_) { /* unreadable source: leave it */ }
+    }));
+    return { frozen };
+  });
+}
+
+// Sections with `content-visibility: auto` are skipped by the renderer while
+// off screen, and a full-page screenshot captured them blank: validation on a
+// real site found a whole section empty, so changes in it went unseen. Render
+// everything. (Closed <details> stay closed: their content is a pseudo-element
+// this rule does not match.)
+async function renderSkippedContent(page) {
+  await page.evaluate(() => {
+    if (document.querySelector('style[data-vqa="render-skipped"]')) return;
+    const style = document.createElement('style');
+    style.setAttribute('data-vqa', 'render-skipped');
+    style.textContent = '*, *::before, *::after { content-visibility: visible !important; }';
+    (document.head || document.documentElement).appendChild(style);
   });
 }
 
@@ -581,6 +651,8 @@ module.exports = {
   normalizeSelector,
   sleep,
   freezeMedia,
+  freezeSvgImages,
+  renderSkippedContent,
   freezeAnimations,
   handleCookieConsent,
   handleCookieConsentCustom,

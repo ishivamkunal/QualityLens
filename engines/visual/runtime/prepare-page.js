@@ -34,6 +34,9 @@ const { DEFAULTS } = require('../stabilizer/defaults');
 
 const {
   freezeAnimations,
+  freezeMedia,
+  freezeSvgImages,
+  renderSkippedContent,
   handleCookieConsent,
   handleCookieConsentCustom,
   handleGateConfirm,
@@ -211,6 +214,7 @@ async function preparePage(page, target, viewport, cfg, state, options = {}) {
 
   // 1. Freeze animation, AOS reveal and video.
   await safeRun('freezeAnimations', () => freezeAnimations(page));
+  await safeRun('renderSkippedContent', () => renderSkippedContent(page));
 
   // 2. Host-scoped entry gate.
   const gate = host ? matchEntryGate(cfg.entryGates || [], url) : null;
@@ -249,6 +253,9 @@ async function preparePage(page, target, viewport, cfg, state, options = {}) {
   // 7. Wake lazy content; carousels that initialise on intersection are paused after.
   evidence.lazy = await safeRun('triggerLazyLoads', () => triggerLazyLoads(page));
   if (!isFAQ) await safeRun('pauseCarousels-postScroll', () => pauseCarousels(page));
+  // Videos found or started by the scroll: back to their first frame.
+  await safeRun('freezeMedia-postScroll', () => freezeMedia(page));
+  evidence.svgFrozen = await safeRun('freezeSvgImages', () => freezeSvgImages(page));
 
   // 8. Lazy content can re-inject trays.
   if (stickySelectors.length) await safeRun('hideStickyElements-reapply', () => hideStickyElements(page, stickySelectors));

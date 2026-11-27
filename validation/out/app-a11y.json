@@ -1,0 +1,213 @@
+{
+  "measuredAt": "2026-11-27T13:10:40.288Z",
+  "screens": [
+    {
+      "route": "#/",
+      "axeViolations": [],
+      "interactive": 31,
+      "reachedByKeyboard": 31,
+      "noVisibleFocus": [],
+      "focusTrap": false
+    },
+    {
+      "route": "#/launch",
+      "axeViolations": [],
+      "interactive": 33,
+      "reachedByKeyboard": 36,
+      "noVisibleFocus": [],
+      "focusTrap": false
+    },
+    {
+      "route": "#/live",
+      "axeViolations": [],
+      "interactive": 15,
+      "reachedByKeyboard": 15,
+      "noVisibleFocus": [],
+      "focusTrap": false
+    },
+    {
+      "route": "#/runs",
+      "axeViolations": [],
+      "interactive": 38,
+      "reachedByKeyboard": 38,
+      "noVisibleFocus": [],
+      "focusTrap": false
+    },
+    {
+      "route": "#/run/lab/20261127-091604",
+      "axeViolations": [],
+      "interactive": 37,
+      "reachedByKeyboard": 37,
+      "noVisibleFocus": [],
+      "focusTrap": false
+    },
+    {
+      "route": "#/findings/lab/20261127-091604",
+      "axeViolations": [],
+      "interactive": 52,
+      "reachedByKeyboard": 52,
+      "noVisibleFocus": [],
+      "focusTrap": false
+    },
+    {
+      "route": "#/changes/lab/20261127-091604",
+      "axeViolations": [],
+      "interactive": 32,
+      "reachedByKeyboard": 32,
+      "noVisibleFocus": [],
+      "focusTrap": false
+    },
+    {
+      "route": "#/accessibility/lab/20261127-091604",
+      "axeViolations": [],
+      "interactive": 36,
+      "reachedByKeyboard": 39,
+      "noVisibleFocus": [],
+      "focusTrap": false
+    },
+    {
+      "route": "#/map/lab/20261127-091604",
+      "axeViolations": [],
+      "interactive": 26,
+      "reachedByKeyboard": 26,
+      "noVisibleFocus": [],
+      "focusTrap": false
+    },
+    {
+      "route": "#/site/lab",
+      "axeViolations": [],
+      "interactive": 32,
+      "reachedByKeyboard": 32,
+      "noVisibleFocus": [],
+      "focusTrap": false
+    },
+    {
+      "route": "#/monitors",
+      "axeViolations": [],
+      "interactive": 29,
+      "reachedByKeyboard": 29,
+      "noVisibleFocus": [],
+      "focusTrap": false
+    },
+    {
+      "route": "#/journeys",
+      "axeViolations": [],
+      "interactive": 23,
+      "reachedByKeyboard": 23,
+      "noVisibleFocus": [],
+      "focusTrap": false
+    },
+    {
+      "route": "#/api",
+      "axeViolations": [],
+      "interactive": 21,
+      "reachedByKeyboard": 21,
+      "noVisibleFocus": [],
+      "focusTrap": false
+    },
+    {
+      "route": "#/help",
+      "axeViolations": [],
+      "interactive": 21,
+      "reachedByKeyboard": 21,
+      "noVisibleFocus": [],
+      "focusTrap": false
+    },
+    {
+      "route": "#/settings",
+      "axeViolations": [],
+      "interactive": 22,
+      "reachedByKeyboard": 22,
+      "noVisibleFocus": [],
+      "focusTrap": false
+    }
+  ],
+  "redirects": [
+    {
+      "from": "#/city/lab/20261127-091604",
+      "landed": "#/map/lab/20261127-091604",
+      "ok": true
+    },
+    {
+      "from": "#/findings",
+      "landed": "#/findings/validation_links_internet/20261127-143049",
+      "ok": true
+    },
+    {
+      "from": "#/accessibility",
+      "landed": "#/accessibility/validation_links_internet/20261127-143049",
+      "ok": true
+    },
+    {
+      "from": "#/map",
+      "landed": "#/map/validation_links_internet/20261127-143049",
+      "ok": true
+    }
+  ],
+  "dark": [
+    {
+      "route": "#/",
+      "axeViolations": []
+    },
+    {
+      "route": "#/launch",
+      "axeViolations": []
+    },
+    {
+      "route": "#/live",
+      "axeViolations": []
+    },
+    {
+      "route": "#/runs",
+      "axeViolations": []
+    },
+    {
+      "route": "#/run/lab/20261127-091604",
+      "axeViolations": []
+    },
+    {
+      "route": "#/findings/lab/20261127-091604",
+      "axeViolations": []
+    },
+    {
+      "route": "#/changes/lab/20261127-091604",
+      "axeViolations": []
+    },
+    {
+      "route": "#/accessibility/lab/20261127-091604",
+      "axeViolations": []
+    },
+    {
+      "route": "#/map/lab/20261127-091604",
+      "axeViolations": []
+    },
+    {
+      "route": "#/site/lab",
+      "axeViolations": []
+    },
+    {
+      "route": "#/monitors",
+      "axeViolations": []
+    },
+    {
+      "route": "#/journeys",
+      "axeViolations": []
+    },
+    {
+      "route": "#/api",
+      "axeViolations": []
+    },
+    {
+      "route": "#/help",
+      "axeViolations": []
+    },
+    {
+      "route": "#/settings",
+      "axeViolations": []
+    }
+  ],
+  "palette": {
+    "opensWithKeyboardAndFocusesInput": true,
+    "closesWithEscape": true
+  }
+}

@@ -1,0 +1,216 @@
+{
+  "measuredAt": "2026-11-27T13:20:06.281Z",
+  "machine": "Intel(R) Core(TM) i7-10750H CPU @ 2.60GHz, 12 threads, 16 GB",
+  "auth": {
+    "withCredentials": {
+      "verdict": "needs-review",
+      "status": 200,
+      "reasons": [
+        "Almost no visible text (28 characters) — the page may be blank."
+      ]
+    },
+    "withoutCredentials": {
+      "verdict": "down",
+      "status": null,
+      "reasons": [
+        "page.goto: net::ERR_INVALID_AUTH_CREDENTIALS at http://127.0.0.1:18441/"
+      ]
+    },
+    "realBasicAuthWithoutCredentials": {
+      "verdict": "down",
+      "status": null,
+      "reasons": [
+        "page.goto: net::ERR_INVALID_AUTH_CREDENTIALS at https://the-internet.herokuapp.com/basic_auth"
+      ]
+    },
+    "passwordOnDisk": []
+  },
+  "spa": {
+    "first": {
+      "outcome": "issues-found",
+      "findings": {
+        "visual": 0,
+        "links": 0,
+        "images": 0,
+        "console": 0,
+        "layout": 0,
+        "health": 0,
+        "a11y": 3,
+        "audit": 0
+      },
+      "flake": null,
+      "ms": 25630,
+      "peakMb": 6632
+    },
+    "second": {
+      "outcome": "issues-found",
+      "findings": {
+        "visual": 0,
+        "links": 0,
+        "images": 0,
+        "console": 0,
+        "layout": 0,
+        "health": 0,
+        "a11y": 3,
+        "audit": 0
+      },
+      "flake": null,
+      "ms": 25924,
+      "peakMb": 6668
+    },
+    "runDir": ".\\backstop_data\\projects\\validation_spa\\runs\\20261127-185101"
+  },
+  "cookieWall": {
+    "first": {
+      "outcome": "issues-found",
+      "findings": {
+        "visual": 0,
+        "links": 0,
+        "images": 0,
+        "console": 0,
+        "layout": 0,
+        "health": 0,
+        "a11y": 1,
+        "audit": 0
+      },
+      "flake": null,
+      "ms": 55614,
+      "peakMb": 7012
+    },
+    "second": {
+      "outcome": "issues-found",
+      "findings": {
+        "visual": 0,
+        "links": 0,
+        "images": 0,
+        "console": 0,
+        "layout": 0,
+        "health": 0,
+        "a11y": 1,
+        "audit": 0
+      },
+      "flake": null,
+      "ms": 35062,
+      "peakMb": 7233
+    },
+    "runDir": ".\\backstop_data\\projects\\validation_cookiewall\\runs\\20261127-185223",
+    "bannerInCapture": true
+  },
+  "abTest": [
+    {
+      "outcome": "completed",
+      "visualFindings": 0,
+      "flake": null
+    },
+    {
+      "outcome": "issues-found",
+      "visualFindings": 1,
+      "flake": [
+        "stable"
+      ]
+    },
+    {
+      "outcome": "completed",
+      "visualFindings": 0,
+      "flake": null
+    },
+    {
+      "outcome": "completed",
+      "visualFindings": 0,
+      "flake": null
+    },
+    {
+      "outcome": "issues-found",
+      "visualFindings": 1,
+      "flake": [
+        "unstable"
+      ]
+    }
+  ],
+  "crawl": {
+    "found": 1044,
+    "ok": 1044,
+    "ms": 66216,
+    "peakMbAllEngines": 7023,
+    "baselineMb": 7001,
+    "partial": true
+  },
+  "crawlScan": {
+    "pages": 500,
+    "outcome": "issues-found",
+    "ms": 655300,
+    "perPageMs": 1311,
+    "peakMb": 7670,
+    "meanMb": 7343,
+    "scanned": 500,
+    "failed": 0,
+    "stages": [
+      {
+        "what": "500 page(s) × 1 screen size(s). Checks: links, health.",
+        "seconds": 0
+      },
+      {
+        "what": "Scanning 500 page × screen combination(s) in a real browser…",
+        "seconds": 75
+      },
+      {
+        "what": "✅ [47/500] validation-crawl-scan-catalogue-category-books-health-47-index-html (desktop) 4",
+        "seconds": 485
+      },
+      {
+        "what": "✅ [441/500] validation-crawl-scan-catalogue-8-keys-to-mental-health-through-exercise-114-i",
+        "seconds": 56
+      },
+      {
+        "what": "✅ [487/500] validation-crawl-scan-catalogue-brilliant-beacons-a-history-of-the-american-li",
+        "seconds": 18
+      },
+      {
+        "what": "─── Health Check ───",
+        "seconds": 1
+      },
+      {
+        "what": "✅ Health report: .\\backstop_data\\projects\\vali",
+        "seconds": 0
+      },
+      {
+        "what": "ℹ️  Summary: {\"pages\":500,\"checks\":500,\"healthy\":498,\"needs-review\":2,\"down\":0,\"slowest\":{",
+        "seconds": 0
+      },
+      {
+        "what": "Health check complete — every page loaded.",
+        "seconds": 0
+      },
+      {
+        "what": "─── Link Checker ───",
+        "seconds": 1
+      },
+      {
+        "what": "ℹ️  Validating links from: .\\backstop_data\\pro",
+        "seconds": 7
+      },
+      {
+        "what": "ℹ️  Native engine checked 0 link(s) in 0.2 s.",
+        "seconds": 0
+      },
+      {
+        "what": "✅ Link report: .\\backstop_data\\projects\\valida",
+        "seconds": 0
+      },
+      {
+        "what": "Link check complete — no broken links or environment leaks.",
+        "seconds": 0
+      }
+    ],
+    "findings": {
+      "visual": 0,
+      "links": 0,
+      "images": 0,
+      "console": 0,
+      "layout": 0,
+      "health": 2,
+      "a11y": 0,
+      "audit": 0
+    }
+  }
+}

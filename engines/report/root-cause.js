@@ -67,8 +67,8 @@ function describe(ref, now) {
   if ((ref.src || '') !== (now.src || '')) parts.push(`image ${fileOf(ref.src)} → ${fileOf(now.src)}`);
   const dx = now.x - ref.x;
   const dy = now.y - ref.y;
-  if (Math.abs(dy) >= 2 || Math.abs(dx) >= 2) parts.push(`moved ${[Math.abs(dy) >= 2 ? `${Math.abs(dy)} px ${dy > 0 ? 'down' : 'up'}` : '', Math.abs(dx) >= 2 ? `${Math.abs(dx)} px ${dx > 0 ? 'right' : 'left'}` : ''].filter(Boolean).join(', ')}`);
-  if (Math.abs(now.w - ref.w) >= 2 || Math.abs(now.h - ref.h) >= 2) parts.push(`size ${ref.w}×${ref.h} → ${now.w}×${now.h}`);
+  if (Math.abs(dy) >= 1 || Math.abs(dx) >= 1) parts.push(`moved ${[Math.abs(dy) >= 1 ? `${Math.abs(dy)} px ${dy > 0 ? 'down' : 'up'}` : '', Math.abs(dx) >= 1 ? `${Math.abs(dx)} px ${dx > 0 ? 'right' : 'left'}` : ''].filter(Boolean).join(', ')}`);
+  if (Math.abs(now.w - ref.w) >= 1 || Math.abs(now.h - ref.h) >= 1) parts.push(`size ${ref.w}×${ref.h} → ${now.w}×${now.h}`);
   if (ref.c && now.c && ref.c !== now.c) parts.push(`colour ${ref.c} → ${now.c}`);
   if (ref.b && now.b && ref.b !== now.b) parts.push(`background ${ref.b} → ${now.b}`);
   return parts.length ? parts.join('; ') : 'looks different (style or rendering)';
@@ -88,11 +88,17 @@ function layoutShift(reference, test) {
   pairs.sort((a, b) => a.r.y - b.r.y);
   for (let i = 0; i < pairs.length; i++) {
     const dy = pairs[i].dy;
-    if (Math.abs(dy) < 2) continue;
+    if (Math.abs(dy) < 1) continue;
     const after = pairs.slice(i);
     const same = after.filter((p) => Math.abs(p.dy - dy) <= 1).length;
     if (after.length >= 5 && same / after.length >= 0.7) {
-      const above = pairs.slice(Math.max(0, i - 8), i).reverse().find((p) => Math.abs(p.dy) < 2);
+      // One element and its contents moving (relative positioning, a
+      // transform) is that element moving, not the page reflowing below it.
+      const moved = after.filter((p) => Math.abs(p.dy - dy) <= 1);
+      const outer = moved.reduce((a, b) => (area(b.n) > area(a.n) ? b : a));
+      const inside = (e) => e.x >= outer.n.x - 1 && e.y >= outer.n.y - 1 && e.x + e.w <= outer.n.x + outer.n.w + 1 && e.y + e.h <= outer.n.y + outer.n.h + 1;
+      if (moved.every((p) => inside(p.n))) return null;
+      const above = pairs.slice(Math.max(0, i - 8), i).reverse().find((p) => Math.abs(p.dy) < 1);
       return { dy, y: pairs[i].r.y, anchor: above ? above.n : null, first: pairs[i].n, moved: same };
     }
   }
@@ -106,6 +112,14 @@ function explain(regions, reference, test) {
   if (!test || !Array.isArray(test.elements) || !(regions || []).length) return { causes: [], signature: null };
   const causes = [];
   const shift = reference ? layoutShift(reference, test) : null;
+  const testSelectors = new Set(test.elements.map((e) => e.s));
+  const refSelectors = new Set(reference ? reference.elements.map((e) => e.s) : []);
+  // Elements present before and not now (hidden or removed), and elements
+  // that are new: found by selector, not by where a changed region falls.
+  const gone = reference ? reference.elements.filter((e) => !testSelectors.has(e.s)) : [];
+  const fresh = reference ? test.elements.filter((e) => !refSelectors.has(e.s)) : [];
+  const mostOf = (el, region) => overlap(el, region) >= 0.5 * (area(el) || 1);
+  const reported = new Set();
   if (shift) {
     causes.push({
       region: -1,
@@ -116,6 +130,19 @@ function explain(regions, reference, test) {
   }
   regions.slice(0, 30).forEach((reg, i) => {
     const region = { x: reg.x, y: reg.y, w: reg.width, h: reg.height };
+    // A removed or hidden element under this region explains it best.
+    const vanished = gone.filter((e) => mostOf(e, region) && !reported.has(`gone:${e.s}`)).sort((a, b) => area(a) - area(b))[0];
+    if (vanished) {
+      reported.add(`gone:${vanished.s}`);
+      causes.push({ region: i, kind: 'removed', selector: vanished.s, summary: `removed${vanished.text ? ` (“${short(vanished.text)}”)` : vanished.t === 'img' ? ' (image)' : ''}` });
+      return;
+    }
+    const added = fresh.filter((e) => mostOf(e, region) && !reported.has(`new:${e.s}`)).sort((a, b) => area(a) - area(b))[0];
+    if (added) {
+      reported.add(`new:${added.s}`);
+      causes.push({ region: i, kind: 'appeared', selector: added.s, summary: `new element${added.text ? ` “${short(added.text)}”` : added.t === 'img' ? ' (image)' : ''}` });
+      return;
+    }
     const now = bestElement(test.elements, region);
     const before = reference ? bestElement(reference.elements, region) : null;
     if (now) {
@@ -139,16 +166,29 @@ function explain(regions, reference, test) {
       causes.push({ region: i, kind: 'removed', selector: before.s, summary: `removed${before.text ? ` (“${short(before.text)}”)` : ''}` });
     }
   });
-  // Name the shift after what was inserted above it, when something was.
+  // Name the shift after its cause: an element inserted above it, one that
+  // was removed, or one that grew or shrank.
   if (shift) {
-    // Inserted: a new element between the last unmoved element and the first moved one.
-    const between = (e) => e.y + e.h <= shift.first.y + 2 && (!shift.anchor || e.y >= shift.anchor.y);
-    const inserted = causes.filter((c) => c.kind === 'appeared')
-      .map((c) => ({ c, e: test.elements.find((e) => e.s === c.selector && between(e)) }))
-      .filter((x) => x.e).sort((a, b) => b.e.y - a.e.y).map((x) => x.c)[0];
     const head = causes[0];
-    if (inserted) head.summary = `${short(inserted.selector.split(' > ').pop(), 40)} inserted — everything below moved ${Math.abs(shift.dy)} px ${shift.dy > 0 ? 'down' : 'up'}`;
-    if (inserted) head.selector = inserted.selector;
+    const dir = `${Math.abs(shift.dy)} px ${shift.dy > 0 ? 'down' : 'up'}`;
+    const top = shift.anchor ? shift.anchor.y : -Infinity;
+    const between = (e) => e.y >= top - 2 && e.y < shift.first.y + 2;
+    const inserted = fresh.filter((e) => between(e) && e.h > 0).sort((a, b) => area(b) - area(a))[0];
+    const removed = gone.filter((e) => between(e) && e.h > 0).sort((a, b) => area(b) - area(a))[0];
+    // An element that kept its position but changed height by about the shift.
+    let resized = null;
+    if (!inserted && !removed) {
+      for (const r of reference.elements) {
+        if (!(r.y < shift.y + 1 && r.y >= top - 2)) continue;
+        const n = nearestSameSelector(test.elements, r);
+        if (n && Math.abs(n.y - r.y) <= 1 && Math.abs((n.h - r.h) - shift.dy) <= 2 && n.h !== r.h) {
+          if (!resized || area(n) < area(resized.n)) resized = { r, n };
+        }
+      }
+    }
+    if (inserted && shift.dy > 0) { head.selector = inserted.s; head.summary = `${short(inserted.s.split(' > ').pop(), 40)} inserted — everything below moved ${dir}`; }
+    else if (removed && shift.dy < 0) { head.selector = removed.s; head.summary = `${short(removed.s.split(' > ').pop(), 40)} removed — everything below moved ${dir}`; }
+    else if (resized) { head.selector = resized.n.s; head.summary = `${short(resized.n.s.split(' > ').pop(), 40)} size ${resized.r.w}×${resized.r.h} → ${resized.n.w}×${resized.n.h} — everything below moved ${dir}`; }
   }
   for (const c of causes) c.sig = crypto.createHash('sha1').update(`${c.kind}|${c.selector}|${c.summary}`).digest('hex').slice(0, 12);
   // The same change on several pages has the same first cause.

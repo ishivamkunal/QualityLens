@@ -198,6 +198,8 @@ pub struct ResolverConfig {
     pub max_redirects: u32,
     pub authorization: Option<String>,
     pub auth_hosts: HashSet<String>,
+    /// Never retry with certificate checks off (the run asked for strict TLS).
+    pub strict_tls: bool,
 }
 
 impl Default for ResolverConfig {
@@ -210,6 +212,7 @@ impl Default for ResolverConfig {
             max_redirects: 10,
             authorization: None,
             auth_hosts: HashSet::new(),
+            strict_tls: false,
         }
     }
 }
@@ -247,6 +250,16 @@ impl Resolver {
         map.entry(host.to_string())
             .or_insert_with(|| (Arc::new(Semaphore::new(self.cfg.per_host.max(1))), Arc::new(Mutex::new(Instant::now() - Duration::from_secs(60)))))
             .clone()
+    }
+
+    /// Request headers. Credentials go only to their own hosts, and never over
+    /// a connection whose certificate was not verified.
+    fn request_headers(&self, ua: &str, url: &Url, relaxed: bool) -> reqwest::header::HeaderMap {
+        let mut h = self.headers(ua, url);
+        if relaxed {
+            h.remove(reqwest::header::AUTHORIZATION);
+        }
+        h
     }
 
     fn headers(&self, ua: &str, url: &Url) -> reqwest::header::HeaderMap {
@@ -293,7 +306,7 @@ impl Resolver {
             *last = Instant::now();
         }
         let client = if relaxed { &self.relaxed } else { &self.strict };
-        client.request(method, url.clone()).headers(self.headers(ua, url)).send().await.map_err(describe_error)
+        client.request(method, url.clone()).headers(self.request_headers(ua, url, relaxed)).send().await.map_err(describe_error)
     }
 
     /// Follow redirects with HEAD→GET fallback, TLS-relaxed retry, one
@@ -310,7 +323,7 @@ impl Resolver {
             let mut method = Method::HEAD;
             let mut res = self.once(&current, method.clone(), DEFAULT_UA, relaxed).await;
             if let Err(e) = &res {
-                if is_tls_error(e) && !relaxed {
+                if is_tls_error(e) && !relaxed && !self.cfg.strict_tls {
                     relaxed = true;
                     res = self.once(&current, method.clone(), DEFAULT_UA, true).await;
                 }
@@ -627,6 +640,17 @@ pub fn now_iso() -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn credentials_never_ride_an_unverified_connection() {
+        let cfg = ResolverConfig { authorization: Some("Basic c2VjcmV0".into()), auth_hosts: ["site.test".to_string()].into_iter().collect(), ..Default::default() };
+        let r = Resolver::new(cfg).unwrap();
+        let own = Url::parse("https://site.test/a").unwrap();
+        let other = Url::parse("https://cdn.test/a").unwrap();
+        assert!(r.request_headers("ua", &own, false).contains_key(reqwest::header::AUTHORIZATION));
+        assert!(!r.request_headers("ua", &own, true).contains_key(reqwest::header::AUTHORIZATION), "relaxed TLS drops credentials");
+        assert!(!r.request_headers("ua", &other, false).contains_key(reqwest::header::AUTHORIZATION), "other hosts never get them");
+    }
+
     use super::*;
 
     fn ok(final_url: &str) -> Resolved {

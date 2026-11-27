@@ -104,6 +104,32 @@ function runContext(runDir, serveBase) {
 
 const SEVERITY_RANK = { critical: 0, major: 1, minor: 2 };
 
+/**
+ * Sitewide changes: a visual finding joins the group of its cause that is
+ * shared by the most other screenshots ("the header changed on 30 pages").
+ * Causes in areas the flake check saw moving are instability, not change.
+ * Mutates the findings (kind, changeGroup, groupCause). Exported so the
+ * validation harness measures this exact code.
+ */
+function groupVisualChanges(visualFindings) {
+  for (const f of visualFindings) {
+    if (!f.flake || f.flake.stable) continue;
+    const moving = new Set(f.flake.selectors || []);
+    for (const c of f.causes) if (moving.has(c.selector) && c.kind !== 'shift') { c.kind = 'flaky'; c.summary = `unstable — ${c.summary}`; }
+  }
+  const shared = new Map();
+  // A generic "looks different" says nothing specific, so it never makes two
+  // pages "the same change" (validation: noise grouped unrelated pages).
+  const groupable = (c) => c.kind !== 'masked' && c.kind !== 'shifted' && c.kind !== 'flaky' && !/^looks different/.test(c.summary);
+  for (const f of visualFindings) for (const sig of new Set(f.causes.filter(groupable).map((c) => c.sig))) shared.set(sig, (shared.get(sig) || 0) + 1);
+  for (const f of visualFindings) {
+    let best = null;
+    for (const c of f.causes) if (groupable(c) && (shared.get(c.sig) || 0) > (best ? shared.get(best.sig) : 1)) best = c;
+    if (best) { f.changeGroup = best.sig; f.groupCause = { selector: best.selector, summary: best.summary }; }
+  }
+  return visualFindings;
+}
+
 function buildFindings(runDir, serveBase) {
   const ctx = runContext(runDir, serveBase);
   const findings = [];
@@ -263,6 +289,30 @@ function buildFindings(runDir, serveBase) {
       });
     }
   }
+  // axe could not decide these automatically ("needs review"). Validation on
+  // the W3C ACT test cases: surfacing them lifts recall from 70 % to 82 % at
+  // the cost of more items to check, so they are shown as minor issues a
+  // person must confirm, and never count towards the score or budgets.
+  for (const rule of (a11y && a11y.needsReview) || []) {
+    for (const page of rule.pages || []) {
+      add({
+        engine: 'a11y',
+        severity: 'minor',
+        review: true,
+        title: `Check by hand: ${rule.help}`,
+        detail: `${rule.description} Automated testing could not decide; a person needs to look.`,
+        page: page.pageUrl,
+        pageLabel: page.pageLabel,
+        devices: page.devices || [],
+        where: `${page.nodeCount} element${page.nodeCount === 1 ? '' : 's'} · ${(page.nodes || []).slice(0, 3).map((n) => n.target).join(' · ')}`,
+        wcag: rule.wcag,
+        helpUrl: rule.helpUrl,
+        ruleId: `review:${rule.id}`,
+        screenshot: ctx.thumb(page.pageLabel, (page.devices || [])[0]),
+        report: report('a11y-report.html'),
+      });
+    }
+  }
 
   // Lighthouse
   const audit = readJson(path.join(runDir, 'audit-results.json'));
@@ -370,23 +420,7 @@ function buildFindings(runDir, serveBase) {
     counts[f.severity] += 1;
     counts.byEngine[f.engine] = (counts.byEngine[f.engine] || 0) + 1;
   }
-  // Sitewide changes: a visual finding joins the group of its cause that is
-  // shared by the most other screenshots ("the header changed on 30 pages").
-  const visualFindings = findings.filter((f) => f.engine === 'visual' && Array.isArray(f.causes));
-  // Causes in areas the flake check saw moving are instability, not change.
-  for (const f of visualFindings) {
-    if (!f.flake || f.flake.stable) continue;
-    const moving = new Set(f.flake.selectors || []);
-    for (const c of f.causes) if (moving.has(c.selector) && c.kind !== 'shift') { c.kind = 'flaky'; c.summary = `unstable — ${c.summary}`; }
-  }
-  const shared = new Map();
-  const groupable = (c) => c.kind !== 'masked' && c.kind !== 'shifted' && c.kind !== 'flaky';
-  for (const f of visualFindings) for (const sig of new Set(f.causes.filter(groupable).map((c) => c.sig))) shared.set(sig, (shared.get(sig) || 0) + 1);
-  for (const f of visualFindings) {
-    let best = null;
-    for (const c of f.causes) if (groupable(c) && (shared.get(c.sig) || 0) > (best ? shared.get(best.sig) : 1)) best = c;
-    if (best) { f.changeGroup = best.sig; f.groupCause = { selector: best.selector, summary: best.summary }; }
-  }
+  groupVisualChanges(findings.filter((f) => f.engine === 'visual' && Array.isArray(f.causes)));
 
   return { findings, counts };
 
@@ -555,4 +589,4 @@ function buildGraph(runDir, serveBase) {
   };
 }
 
-module.exports = { buildFindings, scoreRun, buildGraph, grade, thumbName, readPlan, registrableDomain, WEIGHTS };
+module.exports = { groupVisualChanges, buildFindings, scoreRun, buildGraph, grade, thumbName, readPlan, registrableDomain, WEIGHTS };

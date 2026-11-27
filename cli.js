@@ -165,6 +165,7 @@ async function main() {
         try {
           const args = ["links", linkDataDir];
           for (const host of cfg.linkLeakHosts || []) args.push("--leak-host", host);
+          if (cfg.strictTls === true) args.push("--strict-tls");
           const env = {};
           if (auth.authorization) {
             env.QL_LINK_AUTH = auth.authorization;
@@ -182,7 +183,7 @@ async function main() {
             },
           });
           results = result;
-          log.info(`Native engine checked ${result.checkedServerSide} link(s) in ${(result.durationMs / 1000).toFixed(1)} s.`);
+          log.info(`Native engine checked ${result.checkedServerSide} address(es) the browser had not already verified during the scan, in ${(result.durationMs / 1000).toFixed(1)} s.`);
         } catch (e) {
           log.warn(`Native link engine failed (${e.message}); using the JavaScript engine.`);
         }
@@ -190,6 +191,7 @@ async function main() {
       if (!results) {
         results = await validateLinks(linkDataDir, {
           leakHosts: cfg.linkLeakHosts || [],
+          strictTls: cfg.strictTls === true,
           ...auth,
         });
       }

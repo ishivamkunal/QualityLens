@@ -1,0 +1,146 @@
+{
+  "0": {
+    "all": {
+      "tp": 108,
+      "fp": 10,
+      "fn": 0,
+      "tn": 18,
+      "n": 136,
+      "precision": 0.9152542372881356,
+      "recall": 1,
+      "f1": 0.9557522123893806,
+      "falseAlarmRate": 0.35714285714285715
+    },
+    "withoutBihar": {
+      "tp": 68,
+      "fp": 0,
+      "fn": 0,
+      "tn": 18,
+      "n": 86,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "falseAlarmRate": 0
+    }
+  },
+  "4": {
+    "all": {
+      "tp": 107,
+      "fp": 9,
+      "fn": 1,
+      "tn": 19,
+      "n": 136,
+      "precision": 0.9224137931034483,
+      "recall": 0.9907407407407407,
+      "f1": 0.9553571428571429,
+      "falseAlarmRate": 0.32142857142857145
+    },
+    "withoutBihar": {
+      "tp": 68,
+      "fp": 0,
+      "fn": 0,
+      "tn": 18,
+      "n": 86,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "falseAlarmRate": 0
+    }
+  },
+  "8": {
+    "all": {
+      "tp": 106,
+      "fp": 9,
+      "fn": 2,
+      "tn": 19,
+      "n": 136,
+      "precision": 0.9217391304347826,
+      "recall": 0.9814814814814815,
+      "f1": 0.9506726457399104,
+      "falseAlarmRate": 0.32142857142857145
+    },
+    "withoutBihar": {
+      "tp": 68,
+      "fp": 0,
+      "fn": 0,
+      "tn": 18,
+      "n": 86,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "falseAlarmRate": 0
+    }
+  },
+  "16": {
+    "all": {
+      "tp": 106,
+      "fp": 9,
+      "fn": 2,
+      "tn": 19,
+      "n": 136,
+      "precision": 0.9217391304347826,
+      "recall": 0.9814814814814815,
+      "f1": 0.9506726457399104,
+      "falseAlarmRate": 0.32142857142857145
+    },
+    "withoutBihar": {
+      "tp": 68,
+      "fp": 0,
+      "fn": 0,
+      "tn": 18,
+      "n": 86,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "falseAlarmRate": 0
+    }
+  },
+  "32": {
+    "all": {
+      "tp": 106,
+      "fp": 9,
+      "fn": 2,
+      "tn": 19,
+      "n": 136,
+      "precision": 0.9217391304347826,
+      "recall": 0.9814814814814815,
+      "f1": 0.9506726457399104,
+      "falseAlarmRate": 0.32142857142857145
+    },
+    "withoutBihar": {
+      "tp": 68,
+      "fp": 0,
+      "fn": 0,
+      "tn": 18,
+      "n": 86,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "falseAlarmRate": 0
+    }
+  },
+  "none": {
+    "all": {
+      "tp": 105,
+      "fp": 9,
+      "fn": 3,
+      "tn": 19,
+      "n": 136,
+      "precision": 0.9210526315789473,
+      "recall": 0.9722222222222222,
+      "f1": 0.9459459459459458,
+      "falseAlarmRate": 0.32142857142857145
+    },
+    "withoutBihar": {
+      "tp": 68,
+      "fp": 0,
+      "fn": 0,
+      "tn": 18,
+      "n": 86,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "falseAlarmRate": 0
+    }
+  }
+}

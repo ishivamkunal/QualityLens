@@ -18,7 +18,18 @@ each under its own licence. Nothing here is relicensed.
 | Node.js (bundled runtime in the desktop installer) | JavaScript runtime | MIT and others, see https://github.com/nodejs/node/blob/main/LICENSE |
 
 The full licence text of each npm package ships in its folder under
-`node_modules/`.
+`node_modules/`. `sbom/installer-npm.cdx.json` lists all 401 npm packages
+the Windows installer ships, with their declared licences.
+
+Licences in the installer that are not MIT, ISC, BSD or Apache-2.0:
+
+| Package | Licence | Note |
+|---|---|---|
+| `sentry` 0.50.0 (Sentry CLI) | FSL-1.1-Apache-2.0 | Source-available; each release becomes Apache-2.0 after two years and forbids competing use until then. Pulled in by Lighthouse through `@sentry/node` → `@sentry/bundler-plugins`; QualityLens never runs it. **Needs a legal review before distribution.** |
+| `glob`, `minimatch`, `minipass`, `lru-cache`, `path-scurry`, `@isaacs/nonrecursive-glob-match` | BlueOak-1.0.0 | Permissive (OSI-approved) |
+| `tslib` | 0BSD | Permissive |
+| `axe-core` | MPL-2.0 | File-level copyleft; shipped unmodified |
+| `buffers` 0.1.1 | none declared | No licence in its package, README or files (reached through `exceljs` → `unzipper` → `binary` → `buffers`). Unlicensed code is "all rights reserved" by default: **needs review or replacement** |
 
 ## Native engine (`native/`) and desktop app (`desktop/`)
 
