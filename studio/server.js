@@ -650,6 +650,11 @@ function resolveBackstopBin() {
   );
   if (fs.existsSync(forkCli))
     return { cmd: process.execPath, prefixArgs: [forkCli] };
+  // Installed copies (the desktop app) carry the fork as node_modules/backstopjs
+  // and have no npm/npx, so run its CLI with this same Node.
+  try {
+    return { cmd: process.execPath, prefixArgs: [require.resolve("backstopjs/cli/index.js")] };
+  } catch (_) { /* not installed as a package */ }
   const binName = process.platform === "win32" ? "backstop.cmd" : "backstop";
   const localBin = path.join(PROJECT_ROOT, "node_modules", ".bin", binName);
   if (fs.existsSync(localBin)) return { cmd: localBin, prefixArgs: [] };

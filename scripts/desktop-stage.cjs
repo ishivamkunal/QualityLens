@@ -24,8 +24,6 @@ const EXE = process.platform === 'win32' ? 'qlens.exe' : 'qlens';
 
 const FILES = ['package.json', 'package-lock.json', 'cli.js', 'stealth-patch.js', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'README.md', '.env.example'];
 const DIRS = ['studio', 'engines', 'src', 'utils', 'platform'];
-// Development-only packages and caches.
-const SKIP_MODULES = new Set(['@tauri-apps', '.cache', 'backstopjs']);
 // Parts of the fork that are not needed to run it.
 const SKIP_FORK = new Set(['test', 'test-results', 'docker', 'examples', 'old_splash_page_v2.0', '.git', '.github']);
 
@@ -42,6 +40,40 @@ function copy(from, to, filter = () => true) {
       return true;
     },
   });
+}
+
+/** Directory of package `name` as required from `fromDir` (Node resolution). */
+function resolvePackage(name, fromDir) {
+  for (let dir = fromDir; ; dir = path.dirname(dir)) {
+    const candidate = path.join(dir, 'node_modules', name);
+    if (fs.existsSync(path.join(candidate, 'package.json'))) return fs.realpathSync(candidate);
+    if (path.dirname(dir) === dir) return null;
+  }
+}
+
+/** Every package reachable through dependencies (never devDependencies). */
+function productionClosure() {
+  const seen = new Set();
+  const queue = [ROOT];
+  while (queue.length) {
+    const dir = queue.shift();
+    const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+    const peers = Object.keys(pkg.peerDependencies || {}).filter((n) => !(pkg.peerDependenciesMeta && pkg.peerDependenciesMeta[n] && pkg.peerDependenciesMeta[n].optional));
+    const names = [...Object.keys(pkg.dependencies || {}), ...Object.keys(pkg.optionalDependencies || {}), ...peers];
+    for (const name of names) {
+      const found = resolvePackage(name, dir);
+      if (!found) {
+        if (!(pkg.optionalDependencies && name in pkg.optionalDependencies)) console.warn(`missing ${name} (needed by ${pkg.name})`);
+        continue;
+      }
+      if (seen.has(found)) continue;
+      seen.add(found);
+      queue.push(found);
+    }
+  }
+  // The fork itself is copied separately, without its node_modules.
+  seen.delete(fs.realpathSync(path.join(ROOT, 'forks', 'backstopjs')));
+  return seen;
 }
 
 function main() {
@@ -70,14 +102,22 @@ function main() {
   if (fs.existsSync(path.join(ROOT, 'bin', EXE))) copy(path.join(ROOT, 'bin'), path.join(APP, 'bin'));
   else console.warn('No native engine: the installed app will use the JavaScript engines.');
 
-  // Runtime dependencies.
-  const modules = path.join(ROOT, 'node_modules');
-  for (const name of fs.readdirSync(modules)) {
-    if (SKIP_MODULES.has(name)) continue;
-    copy(path.join(modules, name), path.join(APP, 'node_modules', name));
-  }
+  // Runtime dependencies only: the production closure, placed where Node's
+  // resolution finds them (a package nested in the fork stays nested).
   const fork = path.join(ROOT, 'forks', 'backstopjs');
-  copy(fork, path.join(APP, 'node_modules', 'backstopjs'), (src) => !SKIP_FORK.has(path.relative(fork, src).split(path.sep)[0]));
+  const forkTarget = path.join(APP, 'node_modules', 'backstopjs');
+  const packages = productionClosure();
+  for (const dir of packages) {
+    const target = dir.startsWith(fork + path.sep)
+      ? path.join(forkTarget, path.relative(fork, dir))
+      : path.join(APP, path.relative(ROOT, dir));
+    copy(dir, target, (src) => src === dir || !path.relative(dir, src).split(path.sep).includes('node_modules'));
+  }
+  copy(fork, forkTarget, (src) => {
+    const top = path.relative(fork, src).split(path.sep)[0];
+    return !SKIP_FORK.has(top) && top !== 'node_modules';
+  });
+  console.log(`${packages.size} production packages`);
 
   // Node.js itself.
   copy(process.execPath, path.join(RUNTIME, path.basename(process.execPath)));
