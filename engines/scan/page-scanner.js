@@ -61,11 +61,17 @@ async function auditAccessibility(page) {
     runOnly: { type: 'tag', values: tags },
     resultTypes: ['violations', 'incomplete'],
   }), AXE_TAGS);
-  const node = (n) => ({
-    target: (n.target || []).map((t) => (Array.isArray(t) ? t.join(' ') : String(t))).join(' ').slice(0, 300),
-    html: String(n.html || '').slice(0, 300),
-    summary: String(n.failureSummary || '').slice(0, 500),
-  });
+  const node = (n) => {
+    const out = {
+      target: (n.target || []).map((t) => (Array.isArray(t) ? t.join(' ') : String(t))).join(' ').slice(0, 300),
+      html: String(n.html || '').slice(0, 300),
+      summary: String(n.failureSummary || '').slice(0, 500),
+    };
+    // Colour contrast: keep the measured colours so a fix can be suggested.
+    const d = [...(n.any || []), ...(n.all || [])].map((c) => c && c.data).find((x) => x && x.fgColor && x.bgColor);
+    if (d) out.contrast = { fg: d.fgColor, bg: d.bgColor, ratio: d.contrastRatio, expected: Number(String(d.expectedContrastRatio || '4.5').replace(/:1$/, '')), fontSize: d.fontSize, fontWeight: d.fontWeight };
+    return out;
+  };
   const rule = (v) => ({
     id: v.id,
     impact: v.impact || 'moderate',
@@ -76,7 +82,25 @@ async function auditAccessibility(page) {
     nodeCount: (v.nodes || []).length,
     nodes: (v.nodes || []).slice(0, 20).map(node),
   });
+  // Where the failing elements are, and the keyboard focus order, for the
+  // accessibility overlay (page coordinates in CSS pixels).
+  const targets = report.violations.flatMap((v) => (v.nodes || []).slice(0, 8).map((n) => ({ rule: v.id, impact: v.impact || 'moderate', help: v.help, target: (n.target || []).map((t) => (Array.isArray(t) ? t[t.length - 1] : String(t))).pop() }))).slice(0, 60);
+  const geometry = await page.evaluate((list) => {
+    const box = (el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.left + scrollX), y: Math.round(r.top + scrollY), w: Math.round(r.width), h: Math.round(r.height) }; };
+    const nodes = [];
+    for (const t of list) {
+      let el = null;
+      try { el = document.querySelector(t.target); } catch (_) { /* unusual selector */ }
+      if (el) { const b = box(el); if (b.w > 0 && b.h > 0) nodes.push({ ...t, ...b }); }
+    }
+    const tabbable = [...document.querySelectorAll('a[href], button, input:not([type=hidden]), select, textarea, [tabindex], summary, [contenteditable="true"]')]
+      .filter((el) => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
+    const ordered = [...tabbable.filter((el) => el.tabIndex > 0).sort((a, b) => a.tabIndex - b.tabIndex), ...tabbable.filter((el) => el.tabIndex === 0)];
+    const focus = ordered.slice(0, 120).map((el, i) => ({ n: i + 1, ...box(el), label: (el.getAttribute('aria-label') || el.textContent || el.getAttribute('title') || el.tagName).trim().replace(/\s+/g, ' ').slice(0, 60) }));
+    return { nodes, focus, width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight };
+  }, targets).catch(() => null);
   return {
+    overlay: geometry,
     engine: { name: 'axe-core', version: report.testEngine && report.testEngine.version },
     violations: report.violations.map(rule),
     // "Needs review": axe could not decide automatically (e.g. contrast over images).
@@ -402,6 +426,15 @@ async function scanTarget(browser, target, viewport, cfg, shared) {
     if (usable && checks.a11y) {
       try {
         const data = await auditAccessibility(page);
+        // A full-page picture for the overlay, only when there is something to show.
+        if (data.violations.length && data.overlay) {
+          try {
+            const shots = path.join(path.dirname(out.a11yDataDir), 'a11y-shots');
+            fs.mkdirSync(shots, { recursive: true });
+            await page.screenshot({ path: path.join(shots, `${name}.jpg`), type: 'jpeg', quality: 55, fullPage: true, animations: 'disabled', timeout: 15000 });
+            data.overlay.shot = `a11y-shots/${name}.jpg`;
+          } catch (_) { /* overlay without a picture */ }
+        }
         writeJson(out.a11yDataDir, name, {
           requestedUrl: target.url, pageUrl: page.url(), pageLabel: target.label, viewport: viewport.label, ...data,
         });

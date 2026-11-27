@@ -45,7 +45,7 @@ export async function render(root, _params, { setCrumbs }) {
       </section>
       <aside class="stack" style="gap:18px">
         <section class="panel pad">
-          <div class="panel-head"><h2 id="form-title">${icon('state')}New monitor</h2></div>
+          <div class="panel-head"><h2 id="form-title">${icon('bell')}New monitor</h2></div>
           ${setupList.length ? `<form id="mform" class="stack" style="gap:10px">
             <input type="hidden" id="m-id">
             <label class="field"><span>Saved setup</span><select class="input" id="m-setup">${setupList.map((c) => `<option value="${esc(c.slug)}">${esc(c.name || c.slug)}</option>`).join('')}</select></label>
@@ -104,7 +104,7 @@ export async function render(root, _params, { setCrumbs }) {
     card.querySelector('[data-edit]').addEventListener('click', () => {
       $('#m-id').value = m.id; $('#m-setup').value = m.setup; $('#m-name').value = m.name; $('#m-every').value = m.every; $('#m-at').value = m.at || '02:00';
       $('#m-day').value = String(m.weekday ?? 1); $('#m-min').value = m.minutes || 60; $('#m-notify').value = m.notify; $('#m-reset').hidden = false;
-      $('#form-title').innerHTML = `${icon('state')}Edit “${esc(m.name)}”`;
+      $('#form-title').innerHTML = `${icon('bell')}Edit “${esc(m.name)}”`;
       syncFields();
     });
   });

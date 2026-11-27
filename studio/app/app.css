@@ -730,3 +730,14 @@ details.disclosure > .body { padding: 0 16px 16px; }
 .flake-box { border: 1px solid rgba(255, 197, 71, .4); background: rgba(255, 197, 71, .07); border-radius: 12px; padding: 10px 12px; }
 .flake-box h4 { margin: 0 0 6px; font-size: 12.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--warn); display: flex; gap: 6px; align-items: center; }
 .flake-box p { margin: 0; font-size: 13px; }
+
+/* ── Accessibility overlay ──────────────────────────────────────────────── */
+.ov-stage { max-height: 75vh; overflow: auto; border-radius: 12px; border: 1px solid var(--line); background: #000; }
+.ov-page { position: relative; width: 100%; }
+.ov-page img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
+.ov-noshot { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); background: repeating-linear-gradient(45deg, rgba(255,255,255,.02) 0 10px, transparent 10px 20px); }
+.ov-box { position: absolute; border: 2px solid var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); border-radius: 3px; box-shadow: 0 0 12px color-mix(in srgb, var(--c) 60%, transparent); }
+.ov-box span { position: absolute; top: -18px; left: -2px; font: 700 10px/16px var(--mono); padding: 0 5px; border-radius: 4px; background: var(--c); color: #08020a; white-space: nowrap; }
+.ov-focus { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ov-focus polyline { fill: none; stroke: #45f0ff; stroke-width: 2; stroke-dasharray: 6 5; opacity: .85; vector-effect: non-scaling-stroke; }
+.ov-dot { position: absolute; transform: translate(-50%, -50%); min-width: 20px; height: 20px; padding: 0 4px; border-radius: 10px; background: #45f0ff; color: #03050a; font: 800 10.5px/20px var(--mono); text-align: center; box-shadow: 0 0 10px #45f0ff; }

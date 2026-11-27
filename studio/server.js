@@ -2521,6 +2521,16 @@ async function handleRequest(req, res) {
       return;
     }
   }
+  // Ask your runs: the local model answers from a digest of your results.
+  if (req.method === "POST" && pathname === "/api/ask") {
+    try {
+      const body = await readBody(req);
+      sendJson(res, 200, await require("../engines/report/ask").ask(body.question, PROJECTS_DIR));
+    } catch (e) {
+      sendJson(res, 400, { error: e.message });
+    }
+    return;
+  }
   // A site's quality over every run.
   {
     const m = pathname.match(/^\/api\/sites\/([a-z0-9_-]{1,120})\/timeline$/i);
@@ -2624,7 +2634,7 @@ async function handleRequest(req, res) {
     }
   }
   {
-    const m = pathname.match(/^\/api\/runs\/([a-z0-9_-]{1,120})\/([0-9]{8}-[0-9]{6})(?:\/(findings|graph|evidence|issues|page))?$/i);
+    const m = pathname.match(/^\/api\/runs\/([a-z0-9_-]{1,120})\/([0-9]{8}-[0-9]{6})(?:\/(findings|graph|evidence|issues|page|overlays))?$/i);
     if (req.method === "GET" && m) {
       const runDir = path.join(PROJECTS_DIR, m[1], "runs", m[2]);
       if (!runDir.startsWith(PROJECTS_DIR + path.sep) || !fs.existsSync(runDir)) {
@@ -2637,6 +2647,11 @@ async function handleRequest(req, res) {
         else if (m[3] === "graph") sendJson(res, 200, buildGraph(runDir, serveBase));
         else if (m[3] === "evidence") sendJson(res, 200, await verifyRun(runDir));
         else if (m[3] === "issues") sendJson(res, 200, buildIssues(runDir, serveBase));
+        else if (m[3] === "overlays") {
+          const dir = path.join(runDir, "a11y-data");
+          const list = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => readJsonSafe(path.join(dir, f))).filter((d) => d && d.overlay) : [];
+          sendJson(res, 200, list.map((d) => ({ pageUrl: d.pageUrl, pageLabel: d.pageLabel, viewport: d.viewport, violations: (d.violations || []).length, overlay: { ...d.overlay, shot: d.overlay.shot ? `${serveBase}/${d.overlay.shot}` : null } })));
+        }
         else if (m[3] === "page") sendJson(res, 200, pageReplay(runDir, serveBase, new URL(req.url, "http://x").searchParams.get("url") || ""));
         else sendJson(res, 200, runDetail(m[1], m[2], runDir, serveBase));
       } catch (e) {

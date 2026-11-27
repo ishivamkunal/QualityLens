@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const { PROJECT_ROOT: PROJECT_ROOT_FOR_APPROVAL } = require('../../src/utils/project-paths');
 const { explain, mapsFor, bestElement } = require('./root-cause');
+const { fixFor } = require('./fixes');
 
 const readJson = (file) => {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; }
@@ -256,6 +257,7 @@ function buildFindings(runDir, serveBase) {
         wcag: rule.wcag,
         helpUrl: rule.helpUrl,
         ruleId: rule.id,
+        fix: fixFor(rule.id, (page.nodes || []).find((n) => n.contrast) || node),
         screenshot: ctx.thumb(page.pageLabel, (page.devices || [])[0]),
         report: report('a11y-report.html'),
       });

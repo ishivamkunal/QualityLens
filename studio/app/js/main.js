@@ -29,7 +29,7 @@ const NAV = [
   { id: 'accessibility', href: '#/accessibility', label: 'Accessibility', icon: 'access' },
   { id: 'map', href: '#/map', label: 'Site map', icon: 'graph' },
   { id: 'runs', href: '#/runs', label: 'Runs', icon: 'clock' },
-  { id: 'monitors', href: '#/monitors', label: 'Monitors', icon: 'state' },
+  { id: 'monitors', href: '#/monitors', label: 'Monitors', icon: 'bell' },
   { group: 'Tools' },
   { id: 'journeys', href: '#/journeys', label: 'Browser journeys', icon: 'journey' },
   { id: 'api', href: '#/api', label: 'API tests', icon: 'api' },

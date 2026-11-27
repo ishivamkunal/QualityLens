@@ -10,7 +10,7 @@ let host;
 
 const NAV = [
   ['Overview', '#/', 'radar'], ['New scan', '#/launch', 'rocket'], ['Live', '#/live', 'pulse'], ['Findings', '#/findings', 'list'],
-  ['Accessibility', '#/accessibility', 'access'], ['Site map', '#/map', 'graph'], ['Runs', '#/runs', 'clock'], ['Monitors', '#/monitors', 'state'],
+  ['Accessibility', '#/accessibility', 'access'], ['Site map', '#/map', 'graph'], ['Runs', '#/runs', 'clock'], ['Monitors', '#/monitors', 'bell'],
   ['Browser journeys', '#/journeys', 'journey'], ['API tests', '#/api', 'api'], ['How it works', '#/help', 'help'], ['Settings', '#/settings', 'settings'],
 ];
 
