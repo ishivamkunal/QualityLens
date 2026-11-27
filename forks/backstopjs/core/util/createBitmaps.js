@@ -3,7 +3,13 @@ const fs = require('./fs');
 const _ = require('lodash');
 const pMap = require('p-map');
 
-const runPuppet = require('./runPuppet');
+// Puppeteer is an optional peer: loaded only when engine "puppeteer" is chosen.
+const runPuppet = (...args) => {
+  try { require.resolve('puppeteer'); } catch (_) {
+    throw new Error('The puppeteer engine needs the puppeteer package: npm install puppeteer. The default playwright engine does not.');
+  }
+  return require('./runPuppet')(...args);
+};
 const { createPlaywrightBrowser, runPlaywright, disposePlaywrightBrowser } = require('./runPlaywright');
 
 const ensureDirectoryPath = require('./ensureDirectoryPath');

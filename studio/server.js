@@ -245,7 +245,7 @@ const runState = {
 };
 
 const { buildFindings, scoreRun, buildGraph, readPlan } = require("../engines/report/insights");
-const { sealRun, verify: verifyEvidence } = require("../engines/report/evidence");
+const { sealRun, verifyRun } = require("../engines/report/evidence");
 
 // Older runs predate the stored score; compute it once and remember it.
 const scoreCache = new Map();
@@ -2337,7 +2337,7 @@ async function handleRequest(req, res) {
       try {
         if (m[3] === "findings") sendJson(res, 200, buildFindings(runDir, serveBase));
         else if (m[3] === "graph") sendJson(res, 200, buildGraph(runDir, serveBase));
-        else if (m[3] === "evidence") sendJson(res, 200, verifyEvidence(runDir));
+        else if (m[3] === "evidence") sendJson(res, 200, await verifyRun(runDir));
         else sendJson(res, 200, runDetail(m[1], m[2], runDir, serveBase));
       } catch (e) {
         sendJson(res, 500, { error: `Could not read this run: ${e.message}` });

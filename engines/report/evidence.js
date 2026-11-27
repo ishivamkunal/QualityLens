@@ -43,6 +43,40 @@ function hashFile(file) {
   return { size, sha256: hash.digest('hex') };
 }
 
+function listFiles(dir) {
+  const files = [];
+  const walk = (current) => {
+    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+      const full = path.join(current, entry.name);
+      if (entry.isSymbolicLink()) continue;
+      if (entry.isDirectory()) {
+        if (!SKIP_DIRS.has(entry.name)) walk(full);
+      } else if (entry.isFile() && !(current === dir && entry.name === MANIFEST)) {
+        files.push({ full, path: path.relative(dir, full).split(path.sep).join('/') });
+      }
+    }
+  };
+  walk(dir);
+  return files;
+}
+
+const byPath = (a, b) => Buffer.compare(Buffer.from(a.path), Buffer.from(b.path));
+
+/** Hash without blocking the event loop (the server stays responsive). */
+async function inventoryAsync(dir) {
+  const out = [];
+  for (const f of listFiles(dir)) {
+    const hash = crypto.createHash('sha256');
+    let size = 0;
+    for await (const chunk of fs.createReadStream(f.full, { highWaterMark: 1 << 20 })) {
+      size += chunk.length;
+      hash.update(chunk);
+    }
+    out.push({ path: f.path, size, sha256: hash.digest('hex') });
+  }
+  return out.sort(byPath);
+}
+
 function inventory(dir) {
   const files = [];
   const walk = (current) => {
@@ -90,10 +124,10 @@ function previousSealed(dir) {
   return null;
 }
 
-function seal(dir, { force = false, sealedAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z') } = {}) {
+function seal(dir, { force = false, sealedAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'), files: given = null } = {}) {
   if (!fs.statSync(dir).isDirectory()) throw new Error(`${dir} is not a run folder`);
   if (!force && fs.existsSync(path.join(dir, MANIFEST))) throw new Error(`${dir} is already sealed; verify it instead`);
-  const files = inventory(dir);
+  const files = given || inventory(dir);
   const root = rootOf(files);
   const previous = previousSealed(dir);
   const chain = chainOf(previous ? previous.chain : GENESIS, root);
@@ -116,13 +150,32 @@ function seal(dir, { force = false, sealedAt = new Date().toISOString().replace(
   return manifest;
 }
 
+const unsealed = (run) => ({ status: 'unsealed', run, sealedAt: null, fileCount: 0, changed: [], missing: [], added: [], rootMatches: false, chainMatches: false, previousMatches: null, signatureValid: null, signed: false });
+
 function verify(dir) {
-  const run = path.basename(dir);
   const m = readManifest(dir);
-  if (!m) {
-    return { status: 'unsealed', run, sealedAt: null, fileCount: 0, changed: [], missing: [], added: [], rootMatches: false, chainMatches: false, previousMatches: null, signatureValid: null, signed: false };
-  }
-  const now = new Map(inventory(dir).map((f) => [f.path, f]));
+  return m ? judge(dir, m, inventory(dir)) : unsealed(path.basename(dir));
+}
+
+/** Async verify for the server: the native engine when present, else streamed hashing. */
+async function verifyRun(dir) {
+  try {
+    const { nativeBinary, runNative } = require('../native/qlens');
+    if (nativeBinary()) {
+      const { result } = await runNative(['verify', dir], { timeoutMs: 300000 });
+      if (result && result.status) {
+        delete result.schema;
+        return { ...result, engine: 'qlens' };
+      }
+    }
+  } catch (_) { /* fall back below */ }
+  const m = readManifest(dir);
+  return { ...(m ? judge(dir, m, await inventoryAsync(dir)) : unsealed(path.basename(dir))), engine: 'js' };
+}
+
+function judge(dir, m, files) {
+  const run = path.basename(dir);
+  const now = new Map(files.map((f) => [f.path, f]));
   const sealed = new Map(m.files.map((f) => [f.path, f]));
   const changed = [...sealed].filter(([p, f]) => now.has(p) && now.get(p).sha256 !== f.sha256).map(([p]) => p).sort();
   const missing = [...sealed.keys()].filter((p) => !now.has(p)).sort();
@@ -158,8 +211,9 @@ async function sealRun(dir) {
       if (result && result.status === 'sealed') return { ...result, engine: 'qlens' };
     }
   } catch (_) { /* fall through to the JavaScript implementation */ }
-  const m = seal(dir);
+  if (fs.existsSync(path.join(dir, MANIFEST))) throw new Error(`${dir} is already sealed; verify it instead`);
+  const m = seal(dir, { files: await inventoryAsync(dir) });
   return { status: 'sealed', run: m.run, sealedAt: m.sealedAt, fileCount: m.fileCount, totalBytes: m.totalBytes, root: m.root, chain: m.chain, previous: m.previous, signed: !!m.signature, engine: 'js' };
 }
 
-module.exports = { seal, verify, sealRun, inventory, rootOf, chainOf, readManifest, MANIFEST, GENESIS };
+module.exports = { seal, verify, verifyRun, sealRun, inventoryAsync, inventory, rootOf, chainOf, readManifest, MANIFEST, GENESIS };
