@@ -11,6 +11,8 @@ import * as runs from './views/runs.js';
 import * as accessibility from './views/accessibility.js';
 import { journeys, apiTests } from './views/tools.js';
 import { settings, help } from './views/settings.js';
+import * as changes from './views/changes.js';
+import { installPalette, openPalette } from './palette.js';
 
 // The whole product in one menu. Order follows the usual job:
 // start a scan, watch it, read the results, then the deeper tools.
@@ -42,6 +44,7 @@ const ROUTES = [
   [`^/findings/${RUN}$`, 'findings', findings.render, true],
   ['^/map$', 'map', sitemap.render, 'latest'],
   [`^/map/${RUN}$`, 'map', sitemap.render, true],
+  [`^/changes/${RUN}$`, 'findings', changes.render, true],
   ['^/accessibility$', 'accessibility', accessibility.render],
   [`^/accessibility/${RUN}$`, 'accessibility', accessibility.render, true],
   ['^/journeys$', 'journeys', journeys],
@@ -128,6 +131,9 @@ function updateChip() {
 
 $('#logo').innerHTML = `<span class="logo-mark">${icon('logo')}</span><span class="logo-word">QualityLens</span>`;
 $('#top-launch').innerHTML = `${icon('rocket')}<span>New scan</span>`;
+$('#top-search').innerHTML = `${icon('search')}<span>Search or ask</span><kbd>Ctrl K</kbd>`;
+$('#top-search').addEventListener('click', () => openPalette());
+installPalette();
 $('#menu-btn').innerHTML = icon('menu');
 $('#menu-btn').addEventListener('click', () => document.body.classList.toggle('nav-open'));
 $('#scrim').addEventListener('click', () => document.body.classList.remove('nav-open'));

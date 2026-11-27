@@ -102,9 +102,11 @@ export function animateIn(root) {
   });
 }
 
-export function countUp(el, to, ms = 1400) {
+export function countUp(el, to, ms = 550) {
   if (el.dataset.count === '' || !Number.isFinite(to)) return;
-  if (reducedMotion()) { el.textContent = Math.round(to); return; }
+  // Never show a misleading mid-animation value to a hidden tab or a reader who prefers no motion.
+  if (reducedMotion() || document.hidden) { el.textContent = Math.round(to); return; }
+  el.setAttribute('aria-label', String(Math.round(to)));
   const from = Number(el.textContent) || 0;
   const start = performance.now();
   const step = (now) => {
