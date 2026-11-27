@@ -14,9 +14,12 @@ computer.
 | **Eight checks, one run** | Visual comparison · links · images · browser errors · layout · health · accessibility (axe-core, WCAG 2.2) · Lighthouse |
 | **Native engine** | A Rust engine (`qlens`) compares screenshots 7–8× faster than the JavaScript engine with 9× less memory, checks links 2× faster, and crawls a site to find its pages. Results are identical to the JavaScript engine, which remains the fallback. |
 | **Calibrated visual comparison** | The pass/fail rule was measured on real pages: it caught 24 of 24 real edits where the usual 1 % threshold caught 7, with no false alarms ([how](modernization/08-visual-calibration.md)). Each change is boxed, numbered and reviewable with one key. |
-| **Tamper-evident results** | Every finished run is sealed: each file hashed (SHA-256) and chained to the previous run, optionally signed. Any later edit is named, in the app and in CI. |
-| **Desktop app** | A Windows installer with its own window; nothing to set up, and nothing left running when you close it. |
-| **CI-ready** | Every check is a CLI command that exits 1 on problems. |
+| **Issues, with memory** | Findings group into issues ("broken link to x — 16 pages"); every run says what is **new, regressed, still open or fixed**; ignore, accept or ticket an issue once and it stays that way. |
+| **Visual root cause** | Not just "pixels changed": "`.price` text $29 → $35", "`div.banner` inserted — everything below moved 67 px down". A change repeated across pages is one decision. Moving parts (clocks, carousels) are caught by a re-capture and named for masking; drag on a screenshot to mask them. |
+| **Always on** | Monitors run a saved setup on a schedule and alert only when something is new or worse — in the app and as a Windows notification. Quality budgets (score, new issues, LCP, CLS…) fail a run. |
+| **Proof you can hand over** | Every finished run is sealed: each file hashed (SHA-256) and chained to the previous run, optionally signed. One click exports a self-contained evidence pack. |
+| **Desktop app** | A Windows installer with its own window and a tray icon; nothing to set up, and nothing left running when you quit. |
+| **CI-ready** | Every check is a CLI command that exits 1 on problems; `gate` enforces budgets and `pr-comment` writes the pull-request summary. |
 
 ---
 
@@ -56,12 +59,19 @@ Everything is in the left menu of one dashboard.
 | **Overview** | Quality score, trend and the latest findings across all sites |
 | **New scan** | Pages (paste, discover by crawling, or import a sitemap), screens, checks, comparison mode, fine-tuning |
 | **Live** | Each page and screen as it is checked, with a stop button that keeps finished reports |
-| **Findings** | Every problem from every check in one list; filter, search, `j`/`k` to move. Visual changes open a full-length before/after slider with each changed region boxed; `n`/`p` steps through them |
-| **Accessibility** | WCAG issues grouped by rule, with the elements affected |
-| **Site map** | The pages and links of a run as a graph, coloured by health |
-| **Runs** | History; each run shows its score, engines, screenshots, reports and **Evidence** (seal status) |
+| **Findings** | Issues from every check, marked New / Regressed / Still open, with what was fixed since the last run. Triage with `i` ignore, `a` accept, `t` ticket. Visual changes: slider, onion skin, blink, side by side or difference; each region boxed and explained; `n`/`p` steps through them; approve one page or the same change on all pages |
+| **Contact sheet** | Every changed region of a run as zoomed before/after tiles, with sitewide changes grouped |
+| **Page replay** | One page of a run: screenshots per screen, load timeline, issues, console, and with Lighthouse the paint filmstrip and request waterfall |
+| **Accessibility** | WCAG issues grouped by rule with suggested fixes (including the nearest passing colours), and an overlay that outlines failing elements and draws the keyboard focus order on the page |
+| **Site map · Site city** | The pages and links of a run as a graph clustered by section; or as a 3D city where each page is a building, taller for more serious issues |
+| **Runs · Timeline** | History; each run shows its score, budgets, a page × screen heatmap, screenshots, reports and **Evidence**; the timeline charts score, issues and LCP across runs and holds the site's budgets |
+| **Monitors** | Scheduled runs of saved setups and their alerts |
 | **Browser journeys · API tests** | Scripted flows and HTTP checks |
-| **How it works · Settings** | How the score is calculated, engine status, CI commands |
+| **How it works · Settings** | How the score is calculated, engine status, CI commands, GitHub repository for tickets |
+
+Press `Ctrl K` (or `/`) anywhere to jump to any site, run, issue or screen. End
+the query with `?` to ask a question about your runs; the local model (Ollama,
+optional) answers from your results with links, and never decides pass or fail.
 
 ### Comparison modes
 
@@ -89,6 +99,8 @@ node cli.js a11y       # WCAG accessibility
 node cli.js health     # pages up and sane
 node cli.js audit      # Lighthouse
 qlens verify backstop_data/projects/<site>/runs/<run>   # evidence untouched
+node cli.js gate <run folder>         # exit 1 when the run broke its quality budgets
+node cli.js pr-comment <run folder> --out comment.md   # then: gh pr comment --body-file comment.md
 ```
 
 `.github/workflows/qualitylens.yml` builds the native engine on Windows, Linux
@@ -142,7 +154,8 @@ Copy `.env.example` to `.env`.
 | `QL_NATIVE_BIN` | — | Path to a `qlens` binary |
 | `QL_EVIDENCE_KEY` | — | Signs run evidence |
 | `QA_AUDIT_AUTH_MODE` | `scoped` | Lighthouse sends site credentials only to the site's own origin; `all-origins` opts out |
-| `QL_AI_ENDPOINT`, `QL_AI_MODEL` | Ollama | Optional local model that summarises findings; it never decides pass or fail |
+| `QL_AI_ENDPOINT`, `QL_AI_MODEL` | Ollama | Optional local model for “Ask” (Ctrl K, end with ?); `QL_AI_MODEL` if installed, else the first Qwen model. Never decides pass or fail |
+| `QL_SAVED_CONFIGS_DIR` | `studio/saved-configs` | Where saved setups live (the desktop app uses its data folder so uninstalling keeps them) |
 
 ## Security and privacy
 

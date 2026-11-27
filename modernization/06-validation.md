@@ -6,13 +6,13 @@
 
 | Suite | Command | Result |
 |---|---|---|
-| Application (with native engine) | `npm test` | 48 / 48 pass |
-| Application (JavaScript engines only) | `QL_NATIVE=off npm test` | 43 pass, 5 native tests skipped |
+| Application (with native engine) | `npm test` | 60 / 60 pass |
+| Application (JavaScript engines only) | `QL_NATIVE=off npm test` | 55 pass, 5 native tests skipped |
 | Rust unit tests | `npm run native:test` | 22 / 22 pass |
 | Visual engine (fork) | `npm run test:visual-engine` | 20 / 20 pass, six consecutive full runs (A18) |
 | Production dependencies | `npm audit --omit=dev` | 0 advisories (was 21, 1 critical) |
 
-The application count fell from 53 to 48 when the legacy design-token tests were retired with the legacy screens; new tests since: evidence (4, including native ↔ JavaScript cross-verification), approval (2), visual regions (1), screenshot-comparison profiles (1).
+The application count fell from 53 to 48 when the legacy design-token tests were retired with the legacy screens; new tests since: evidence (4, including native ↔ JavaScript cross-verification), approval (2), visual regions (1), screenshot-comparison profiles (1). The innovation work (`09-innovation-audit.md`) added issue history and triage (3), root cause and masks (4), monitors, budgets, PR comment and evidence pack (3), and fix suggestions and Ask (2).
 
 **Clean-copy install (audit A1).** Every file a clone would contain (`git ls-files -co --exclude-standard`, 628 files, 24 MB, vendored fork included) was copied to an empty folder: `npm ci` installed 1 131 packages, the install patch correctly skipped the vendored fork, `npm test` passed 40 with 4 native tests skipped (no Rust on a clean machine), and `npm run test:visual-engine` passed 20 / 20.
 
