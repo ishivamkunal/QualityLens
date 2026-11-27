@@ -23,3 +23,4 @@ native/target/
 
 # Installed native engine (npm run native:install)
 /bin/
+/desktop-build.log

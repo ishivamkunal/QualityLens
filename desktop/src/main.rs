@@ -107,8 +107,14 @@ fn start_server(app: &tauri::AppHandle, window: &WebviewWindow, adopt: &dyn Fn(&
     let log = Arc::new(Mutex::new(std::fs::File::create(&log_path).map_err(|e| e.to_string())?));
 
     // Port 0: the OS picks a free port and the server prints the address.
+    // Saved setups live in the app's data folder, outside the program
+    // folder, so an uninstall or upgrade keeps them.
+    let data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let setups = data_dir.join("saved-configs");
+    std::fs::create_dir_all(&setups).map_err(|e| e.to_string())?;
     let mut child = command(&node, &app_dir, &["cli.js", "studio"])
         .env("STUDIO_PORT", "0")
+        .env("QL_SAVED_CONFIGS_DIR", &setups)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()

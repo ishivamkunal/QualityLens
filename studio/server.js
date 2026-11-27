@@ -38,7 +38,7 @@ const {
 } = require("../src/utils/project-paths");
 
 const PORT = Number(process.env.STUDIO_PORT) || 7891;
-const SAVED_CONFIGS_DIR = path.join(__dirname, "saved-configs");
+const { SAVED_CONFIGS_DIR } = require("../src/utils/project-paths");
 
 const CATALOG_PATH = path.join(__dirname, "site-catalog.json");
 let _catalogCache = null;

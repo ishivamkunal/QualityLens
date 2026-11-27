@@ -1,15 +1,18 @@
 # 6. Validation report
 
-**Environment.** Windows 11 Home (10.0.26300), x64, Node 24.16.0, Rust 1.100.0 (MSVC), Playwright 1.61.1, Lighthouse 11.7.1, `qlens` 0.1.0 release build (LTO, stripped, 6.5 MB). Single machine, home network. Date 2026-11-26.
+**Environment.** Windows 11 Home (10.0.26300), x64, Node 24.16.0, Rust 1.100.0 (MSVC), Playwright 1.61.1, Lighthouse 13.6.0 (11.7.1 before 2026-11-27), `qlens` 0.1.0 release build (LTO, stripped). Single machine, home network. Dates 2026-11-26 and 2026-11-27.
 
 ## Tests
 
 | Suite | Command | Result |
 |---|---|---|
-| Application (with native engine) | `npm test` | 44 / 44 pass |
-| Application (JavaScript engines only) | `QL_NATIVE=off npm test` | 40 pass, 4 native tests skipped |
-| Rust unit tests | `npm run native:test` | 17 / 17 pass |
-| Visual engine (fork) | `npm run test:visual-engine` | 20 / 20 pass |
+| Application (with native engine) | `npm test` | 48 / 48 pass |
+| Application (JavaScript engines only) | `QL_NATIVE=off npm test` | 43 pass, 5 native tests skipped |
+| Rust unit tests | `npm run native:test` | 22 / 22 pass |
+| Visual engine (fork) | `npm run test:visual-engine` | 20 / 20 pass, six consecutive full runs (A18) |
+| Production dependencies | `npm audit --omit=dev` | 0 advisories (was 21, 1 critical) |
+
+The application count fell from 53 to 48 when the legacy design-token tests were retired with the legacy screens; new tests since: evidence (4, including native ↔ JavaScript cross-verification), approval (2), visual regions (1), screenshot-comparison profiles (1).
 
 **Clean-copy install (audit A1).** Every file a clone would contain (`git ls-files -co --exclude-standard`, 628 files, 24 MB, vendored fork included) was copied to an empty folder: `npm ci` installed 1 131 packages, the install patch correctly skipped the vendored fork, `npm test` passed 40 with 4 native tests skipped (no Rust on a clean machine), and `npm run test:visual-engine` passed 20 / 20.
 
@@ -53,10 +56,25 @@ Method: same machine, same files, release build, warm cache. "JS" is the existin
 
 A visual run of 2 pages × 2 screens through the dashboard: all four comparisons report `engine: qlens`. Scans, accessibility, journeys and API tests were exercised through the dashboard in the previous round and are unchanged.
 
+## End-to-end checks added on 2026-11-26/27
+
+| Check | Result |
+|---|---|
+| Screenshot comparison calibration (`npm run bench:aa`) | Strict rule: 0 / 24 real edits missed, 0 / 6 same-machine false alarms; see `08-visual-calibration.md` |
+| Baseline-and-test of two pages × two screens, strict profile | 4 / 4 pairs pass, 0 changed pixels, native engine |
+| Change → approve → re-test | A $29 → $35 edit failed the comparison, was approved from Findings, and the next run passed; the approved run's evidence stayed intact; re-approving the stale run was refused |
+| Evidence tamper | Editing `run-summary.json` turned the seal to "Changed since sealing", naming the file, in the app and `qlens verify` (exit 1); restoring it returned to Intact |
+| Lighthouse 13 on a real page | Scores, Core Web Vitals and the HTML report produced |
+| Staged desktop bundle, Node removed from PATH | Visual, links, images, console, layout, health, accessibility and Lighthouse all ran; evidence sealed natively |
+| Desktop shell hard kill | Killing the app process also ended the Node server (Job Object) |
+| Dashboard walk-through | Every page renders with no script errors; Findings fits a 375 px screen with no horizontal scroll |
+| Windows installer | `QualityLens_3.0.0_x64-setup.exe`, 64.1 MB (411 MB installed). Silent per-user install; the app started with its bundled Node while system Node was removed from PATH; visual, links, health and accessibility ran; evidence sealed natively; native checksum verified |
+| Close and uninstall | Closing the window stopped the server. Uninstall removed all program files and kept run results (`app/backstop_data`) and saved setups (now in the app's data folder, `%APPDATA%\dev.qualitylens.desktop\saved-configs`) |
+
 ## Resource cleanup
 
 After the runs above, no headless browser processes started by QualityLens remained (two headless Microsoft Edge processes from 22 Nov belonged to another program). 18 stale Playwright profile folders found in `%TEMP%` were removed by the extended sweep (A9).
 
 ## Remaining risks
 
-A1 and A2 block distribution. A7 and A8 are security changes that need a regression run on gated sites. Anti-aliasing discounting is uncalibrated. The desktop shell, installers and clean-machine installs are not done.
+A1, A2, A7, A8, A11 and A16 are fixed. Still open: the strict comparison was calibrated on six mostly static pages, so pages with live content need their unstable zones masked; A7/A8 should still get one run against your own gated sites; macOS and Linux are compiled in CI but not run; the installer is unsigned (Windows SmartScreen will warn until it is code-signed); A6 (browser checks follow any URL in local mode), A12 and A14 remain as recorded in `02-audit.md`.

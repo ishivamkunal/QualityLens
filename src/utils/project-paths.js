@@ -38,7 +38,11 @@ const AUDIT_DIR          = path.join(ENGINES_DIR, 'audit');
 const PROJECTS_DIR = path.join(BACKSTOP_DATA, 'projects');
 
 // ── Saved configs
-const SAVED_CONFIGS_DIR = path.join(STUDIO_DIR, 'saved-configs');
+// QL_SAVED_CONFIGS_DIR moves them out of the program folder (the desktop app
+// sets it, so an uninstall or upgrade never deletes a user's setups).
+const SAVED_CONFIGS_DIR = process.env.QL_SAVED_CONFIGS_DIR
+  ? path.resolve(process.env.QL_SAVED_CONFIGS_DIR)
+  : path.join(STUDIO_DIR, 'saved-configs');
 
 // ── Logs (per-run logs)
 const LOGS_DIR = path.join(BACKSTOP_DATA, 'logs');
