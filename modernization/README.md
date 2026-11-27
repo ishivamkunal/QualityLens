@@ -10,6 +10,7 @@ Status 2026-11-26. Read in order:
 6. [Validation](06-validation.md) — tests, benchmarks with method and caveats, cleanup checks.
 7. [Product guidance](07-product.md) — what can be claimed, comparison caveats, licensing choices, launch.
 8. [Visual calibration](08-visual-calibration.md) — measured pass/fail rule for screenshots; strict and tolerant profiles.
+9. [Innovation audit](09-innovation-audit.md) — 24 ranked ideas from a walk-through against leading tools.
 
 ## In one paragraph
 
