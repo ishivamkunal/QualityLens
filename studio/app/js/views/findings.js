@@ -64,7 +64,7 @@ export async function render(root, params, { setCrumbs }) {
       <aside class="panel filters" aria-label="Filters">
         ${data.previousRunId ? `<div class="filter-group"><h2 class="filter-h">Since last run</h2>${[['regressed', 'Regressed'], ['new', 'New'], ['ongoing', 'Still open']].map(([k, l]) => `<button class="filter-option" data-status="${k}" aria-pressed="${filter.status.has(k)}"><span class="status-dot ${k}"></span>${l}<span class="c">${c[k]}</span></button>`).join('')}</div>` : ''}
         <div class="filter-group"><h2 class="filter-h">Severity</h2>${SEVERITIES.map(([k, l]) => `<button class="filter-option" data-sev="${k}" aria-pressed="false"><span class="sev-dot ${k}"></span>${l}<span class="c">${sevCount(k)}</span></button>`).join('')}</div>
-        <div class="filter-group"><h2 class="filter-h">Engine</h2>${ENGINE_ORDER.filter((k) => engineCount(k)).map((k) => `<button class="filter-option" data-engine="${k}" aria-pressed="${filter.engine.has(k)}"><span style="color:${ENGINES[k].color};display:inline-flex">${icon(ENGINES[k].icon)}</span>${esc(ENGINES[k].name)}<span class="c">${engineCount(k)}</span></button>`).join('') || '<p class="muted" style="margin:0;font-size:12.5px">No engine reported a problem.</p>'}</div>
+        <div class="filter-group"><h2 class="filter-h">Engine</h2>${ENGINE_ORDER.filter((k) => engineCount(k)).map((k) => `<button class="filter-option" data-engine="${k}" aria-pressed="${filter.engine.has(k)}"><span style="display:inline-flex">${icon(ENGINES[k].icon)}</span>${esc(ENGINES[k].name)}<span class="c">${engineCount(k)}</span></button>`).join('') || '<p class="muted" style="margin:0;font-size:12.5px">No engine reported a problem.</p>'}</div>
         ${devices.length > 1 ? `<div class="filter-group"><h2 class="filter-h">Screen</h2><select class="input" id="f-device" aria-label="Filter by screen"><option value="">All screens</option>${devices.map((d) => `<option>${esc(d)}</option>`).join('')}</select></div>` : ''}
         ${pages.length > 1 ? `<div class="filter-group"><h2 class="filter-h">Page</h2><select class="input" id="f-page" aria-label="Filter by page"><option value="">All pages</option>${pages.map((p) => `<option value="${esc(p)}">${esc(pathOnly(p))}</option>`).join('')}</select></div>` : ''}
         <label class="row" style="gap:8px;font-size:13px"><span class="switch"><input type="checkbox" id="f-triaged"><i></i></span>Show ignored and accepted</label>
@@ -103,12 +103,11 @@ export async function render(root, params, { setCrumbs }) {
     const st = STATUS[i.status];
     const tr = i.triage && TRIAGE[i.triage.state];
     return `<button class="finding ${isHidden(i) ? 'is-muted' : ''}" role="option" data-fp="${esc(i.fingerprint)}" aria-current="${!!selected && selected.fingerprint === i.fingerprint}">
-        <span class="bar ${i.severity}"></span>
-        ${first.screenshot ? `<img class="shot" loading="lazy" src="${esc(safeUrl(first.screenshot))}" alt="">` : `<span class="shot" style="display:grid;place-items:center;color:${ENGINES[i.engine].color}">${icon(ENGINES[i.engine].icon, 'style="width:20px;height:20px"')}</span>`}
+        ${first.screenshot ? `<img class="shot" loading="lazy" src="${esc(safeUrl(first.screenshot))}" alt="">` : `<span class="shot" style="display:grid;place-items:center">${icon(ENGINES[i.engine].icon, 'style="width:18px;height:18px"')}</span>`}
         <span style="min-width:0">
           <span class="t">${esc(i.title)}</span>
           <span class="d" style="display:block">${(() => { const c = (first.causes || []).find((x) => !['shifted', 'masked', 'flaky'].includes(x.kind)); return c ? `<span class="sel">${esc(shortSelector(c.selector))}</span> ${esc(c.summary)}` : esc(first.detail || i.detail || ''); })()}</span>
-          <span class="meta"><span><i class="eng-dot" style="background:${ENGINES[i.engine].color}"></i>${esc(ENGINES[i.engine].name)}</span>·<span>${i.pages.length > 1 ? `<b>${i.pages.length} pages</b>` : esc(pathOnly(i.pages[0] || first.page))}</span>${i.devices.length ? `·<span>${esc(i.devices.join(', '))}</span>` : ''}
+          <span class="meta"><span class="sev ${i.severity}">${esc(i.severity.charAt(0).toUpperCase() + i.severity.slice(1))}</span>·<span>${esc(ENGINES[i.engine].name)}</span>·<span>${i.pages.length > 1 ? `<b>${i.pages.length} pages</b>` : esc(pathOnly(i.pages[0] || first.page))}</span>${i.devices.length ? `·<span>${esc(i.devices.join(', '))}</span>` : ''}
             ${data.previousRunId && st ? `<span class="badge ${st[0]} xs">${st[1]}</span>` : ''}${tr ? `<span class="badge ${tr[1]} xs">${tr[0]}</span>` : ''}</span>
         </span>
       </button>`;

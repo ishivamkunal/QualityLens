@@ -10,6 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 const { buildIssues } = require('./issues');
+const { FONT_CSS } = require('./theme');
 
 const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; } };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -33,7 +34,7 @@ async function evidencePack(runDir, { verify, detail }) {
   const budget = readJson(path.join(runDir, 'budget-results.json'));
   const embedBudget = { left: MAX_EMBED };
   const thumbs = (detail.thumbs || []).slice(0, 24).map((t) => ({ ...t, data: embed(path.join(runDir, 'scan-thumbs', path.basename(decodeURIComponent(String(t.thumb || '').split('/').pop() || ''))), embedBudget) })).filter((t) => t.data);
-  const sev = { critical: '#c8102e', major: '#b26a00', minor: '#1f5fbf' };
+  const sev = { critical: '#B42318', major: '#8A5A00', minor: '#3E5C76' };
   const status = { new: 'New', regressed: 'Regressed', ongoing: 'Still open' };
   const generated = new Date().toISOString();
   const row = (i) => `<tr><td><b style="color:${sev[i.severity]}">${esc(i.severity)}</b></td><td>${esc(ENGINE[i.engine] || i.engine)}</td><td>${esc(i.title)}${i.triage ? `<br><small>Triage: ${esc(i.triage.state)}${i.triage.note ? ` — ${esc(i.triage.note)}` : ''}</small>` : ''}</td><td>${i.pages.length}</td><td>${esc(issues.previousRunId ? status[i.status] : 'New')}</td></tr>`;
@@ -43,33 +44,39 @@ async function evidencePack(runDir, { verify, detail }) {
 <title>QualityLens evidence — ${esc(detail.siteName)} — ${esc(detail.runId)}</title>
 <meta name="generator" content="QualityLens">
 <style>
-  :root { color-scheme: light; }
-  body { font: 15px/1.55 "Segoe UI", system-ui, sans-serif; color: #14181f; margin: 0; background: #f4f6fa; }
-  main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 60px; }
-  header { background: linear-gradient(120deg, #0b1020, #1b2450); color: #fff; padding: 28px 20px; }
-  header .in { max-width: 1040px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 24px; align-items: center; justify-content: space-between; }
-  h1 { margin: 0 0 4px; font-size: 26px; } h2 { margin: 32px 0 10px; font-size: 19px; }
-  .score { font-size: 54px; font-weight: 800; line-height: 1; }
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-  .card { background: #fff; border: 1px solid #dde3ee; border-radius: 10px; padding: 12px 14px; }
-  .card b { display: block; font-size: 24px; }
-  table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #dde3ee; border-radius: 10px; overflow: hidden; font-size: 13.5px; }
-  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #edf0f6; vertical-align: top; }
-  th { background: #f0f3f9; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: #4a5568; }
-  .ok { color: #11795c; font-weight: 700; } .bad { color: #c8102e; font-weight: 700; }
-  .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
-  .thumbs figure { margin: 0; background: #fff; border: 1px solid #dde3ee; border-radius: 10px; overflow: hidden; }
-  .thumbs img { width: 100%; display: block; } .thumbs figcaption { padding: 6px 10px; font-size: 12px; color: #4a5568; }
-  code, .mono { font-family: Consolas, "Cascadia Code", monospace; font-size: 12.5px; word-break: break-all; }
-  .seal { background: #fff; border: 1px solid #dde3ee; border-left: 4px solid ${verdict.status === 'intact' ? '#11795c' : '#c8102e'}; border-radius: 10px; padding: 14px 16px; }
-  footer { color: #6b7280; font-size: 12.5px; margin-top: 40px; }
+${FONT_CSS}
+  :root { color-scheme: light; --field: #9E4A17; --field-ink: #FFF5EC; --field-dim: #FBE3D2; --ink: #111316; --muted: #5C6066; --line: #E6E3DE; --bg: #FAFAF9; --good: #1F6B3A; --bad: #B42318; --mono: "Geist Mono", ui-monospace, Consolas, monospace; }
+  body { font: 400 15px/1.55 "Geist", system-ui, "Segoe UI", sans-serif; color: var(--ink); margin: 0; background: var(--bg); -webkit-font-smoothing: antialiased; }
+  main { max-width: 1040px; margin: 0 auto; padding: 36px 24px 64px; }
+  header { background: var(--field); color: var(--field-ink); padding: 36px 24px 32px; }
+  header .in { max-width: 1040px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-end; justify-content: space-between; }
+  header .meta { color: var(--field-dim); font-size: 14px; margin-top: 10px; }
+  h1 { margin: 0; font-size: 34px; font-weight: 400; letter-spacing: -0.035em; line-height: 1.1; }
+  h2 { margin: 40px 0 12px; font-size: 20px; font-weight: 500; letter-spacing: -0.02em; }
+  .score { font: 400 64px/0.9 var(--mono); letter-spacing: -0.05em; }
+  .score-l { color: var(--field-dim); font-size: 13px; margin-top: 8px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); border-top: 1px solid var(--ink); }
+  .card { border-bottom: 1px solid var(--line); padding: 14px 16px 14px 0; }
+  .card b { display: block; font: 400 28px/1.1 var(--mono); letter-spacing: -0.03em; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 13px; font-weight: 400; color: var(--muted); border-bottom-color: var(--ink); }
+  td b { font-weight: 500; }
+  .ok { color: var(--good); font-weight: 500; } .bad { color: var(--bad); font-weight: 500; }
+  .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px; }
+  .thumbs figure { margin: 0; }
+  .thumbs img { width: 100%; display: block; border: 1px solid var(--line); border-radius: 8px; } .thumbs figcaption { padding: 6px 0 0; font-size: 13px; color: var(--muted); }
+  code, .mono { font-family: var(--mono); font-size: 12.5px; word-break: break-all; }
+  .seal { border-top: 1px solid var(--ink); border-bottom: 1px solid var(--line); padding: 14px 0; }
+  .seal-state { color: ${verdict.status === 'intact' ? 'var(--good)' : 'var(--bad)'}; }
+  footer { color: var(--muted); font-size: 13px; margin-top: 48px; border-top: 1px solid var(--line); padding-top: 16px; }
   @media print { header { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 </style></head>
 <body>
 <header><div class="in">
-  <div><div style="opacity:.75;font-size:13px">QualityLens evidence pack</div><h1>${esc(detail.siteName)}</h1>
-    <div style="opacity:.85">Run ${esc(detail.runId)} · finished ${esc(detail.finishedAt)} · ${(detail.plan.pages || []).length} pages × ${(detail.plan.viewports || []).length} screens</div></div>
-  <div style="text-align:right"><div class="score">${detail.score ?? '—'}</div><div style="opacity:.8">quality score</div></div>
+  <div><h1>${esc(detail.siteName)}</h1>
+    <div class="meta">QualityLens evidence pack · Run ${esc(detail.runId)} · finished ${esc(detail.finishedAt ? new Date(detail.finishedAt).toUTCString().replace(/:\d\d GMT$/, ' UTC') : '—')} · ${(detail.plan.pages || []).length} pages × ${(detail.plan.viewports || []).length} screens</div></div>
+  <div style="text-align:right"><div class="score">${detail.score ?? '—'}</div><div class="score-l">score of 100</div></div>
 </div></header>
 <main>
   <div class="cards">

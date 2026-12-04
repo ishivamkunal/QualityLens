@@ -121,16 +121,22 @@ export function themeColor(name) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#888';
 }
 
+// `color` is a chart series colour only (history charts need one line per
+// check). It is never used to decorate icons or rows: status colour belongs
+// to severity alone.
 export const ENGINES = {
-  health:  { name: 'Page health', icon: 'heart',    color: '#2e9e4f', desc: 'Every page loads, with a heading and content.' },
-  links:   { name: 'Links',       icon: 'link',     color: '#3b78e7', desc: 'Dead links and links to staging or test sites.' },
-  images:  { name: 'Images',      icon: 'image',    color: '#2f7fe0', desc: 'Broken images, soft 404s and missing alt text.' },
-  console: { name: 'Browser errors', icon: 'terminal', color: '#c94f9b', desc: 'JavaScript exceptions and failed requests.' },
-  layout:  { name: 'Layout',      icon: 'layout',   color: '#d18f00', desc: 'Overlaps, clipped text and elements off screen.' },
-  a11y:    { name: 'Accessibility', icon: 'access', color: '#1f9e9a', desc: 'WCAG 2.2 A/AA failures, mapped to success criteria.' },
-  audit:   { name: 'Lighthouse',  icon: 'gauge',    color: '#7a5ccf', desc: 'Performance, accessibility, best practices and SEO.' },
-  visual:  { name: 'Visual',      icon: 'eye',      color: '#e07b39', desc: 'Pixel changes against a baseline or another site.' },
+  health:  { name: 'Page health', icon: 'heart',    color: '#1F6B3A', desc: 'Every page loads, with a heading and content.' },
+  links:   { name: 'Links',       icon: 'link',     color: '#3E5C76', desc: 'Dead links and links to staging or test sites.' },
+  images:  { name: 'Images',      icon: 'image',    color: '#7D8F9F', desc: 'Broken images, soft 404s and missing alt text.' },
+  console: { name: 'Browser errors', icon: 'terminal', color: '#8C3B5E', desc: 'JavaScript exceptions and failed requests.' },
+  layout:  { name: 'Layout',      icon: 'layout',   color: '#8A5A00', desc: 'Overlaps, clipped text and elements off screen.' },
+  a11y:    { name: 'Accessibility', icon: 'access', color: '#2F6E6B', desc: 'WCAG 2.2 A/AA failures, mapped to success criteria.' },
+  audit:   { name: 'Lighthouse',  icon: 'gauge',    color: '#5E5287', desc: 'Performance, accessibility, best practices and SEO.' },
+  visual:  { name: 'Visual',      icon: 'eye',      color: '#B8571A', desc: 'Pixel changes against a baseline or another site.' },
 };
+/** Severity colours for charts and canvas, matching the CSS tokens. */
+export const SEVERITY_COLORS = { critical: '#B42318', major: '#B07A10', minor: '#3E5C76', clean: '#1F6B3A' };
+export const BRAND = { accent: '#B8571A', ink: '#111316', muted: '#6B6F75' };
 export const ENGINE_ORDER = ['health', 'links', 'images', 'console', 'a11y', 'layout', 'audit', 'visual'];
 
 // ── Tools (browser journeys, API tests) run on the workspace engine ───────

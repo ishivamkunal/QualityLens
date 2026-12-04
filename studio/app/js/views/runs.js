@@ -1,9 +1,9 @@
 // Runs: the history list, and a run's detail page.
 
 import { api, esc, icon, safeUrl, tone, gradeLabel, when, duration, pathOnly } from '../lib.js';
-import { runsTable, bindRows, engineCards } from './command.js';
+import { runsTable, bindRows, engineLedger } from './command.js';
 
-const REPORT_NAMES = { comparison: 'Visual comparison', link: 'Links', image: 'Images', console: 'Browser errors', consoleExcel: 'Errors (Excel)', layout: 'Layout', health: 'Health', audit: 'Lighthouse' };
+const REPORT_NAMES = { comparison: 'Visual comparison', link: 'Links', image: 'Images', console: 'Browser errors', consoleExcel: 'Errors (Excel)', layout: 'Layout', health: 'Health', audit: 'Lighthouse', a11y: 'Accessibility' };
 
 export async function render(root, params, ctx) {
   return params.slug ? renderDetail(root, params, ctx) : renderList(root, ctx);
@@ -54,20 +54,20 @@ async function renderDetail(root, params, { setCrumbs }) {
   };
 
   root.innerHTML = `
-    ${run.error ? `<section class="panel pad" style="border-color:var(--bad);margin-bottom:20px"><strong style="color:var(--bad)">This run failed.</strong> ${esc(run.error)}</section>` : ''}
+    ${run.error ? `<section class="panel pad" style="border-color:var(--bad);margin-bottom:24px"><strong style="color:var(--bad)">This run failed.</strong> ${esc(run.error)}</section>` : ''}
 
-    <section>
-      <div class="panel-head"><h2>Checks</h2></div>
-      <div class="engines">${engineCards(run.engineScores, run.findings, run.slug, run.runId)}</div>
+    <section aria-labelledby="checks-h">
+      <h2 class="sr-only" id="checks-h">Checks, worst first</h2>
+      ${engineLedger(run.engineScores, run.findings, run.slug, run.runId)}
     </section>
 
-    ${run.budget ? `<section class="panel pad budget-banner ${run.budget.passed ? 'ok' : 'broken'}" style="margin-top:22px"><div class="panel-head"><h2>${icon(run.budget.passed ? 'check' : 'alert')}Quality budgets ${run.budget.passed ? 'met' : 'broken'}</h2><div class="grow"></div><a class="btn sm ghost" href="#/site/${esc(run.slug)}">Edit budgets</a></div>
+    ${run.budget ? `<section class="run-section budget-banner ${run.budget.passed ? 'ok' : 'broken'}"><div class="section-head"><h2>Quality budgets ${run.budget.passed ? 'met' : 'broken'}</h2><a class="btn sm ghost" href="#/site/${esc(run.slug)}">Edit budgets</a></div>
       <div class="budget-grid">${run.budget.checks.map((c) => `<div class="budget ${c.passed ? 'ok' : 'bad'}"><span>${esc(c.label)}</span><b>${c.actual == null ? '—' : esc(c.actual)}${esc(c.unit || '')}</b><small>limit ${esc(c.limit)}${esc(c.unit || '')}${c.note ? ` · ${esc(c.note)}` : ''}</small></div>`).join('')}</div></section>` : ''}
 
-    <section class="panel pad" style="margin-top:22px" id="heat-panel" hidden><div class="panel-head"><h2>${icon('layers')}Every page on every screen</h2><div class="grow"></div><span class="muted">Worst issue per cell · click for the page replay</span></div><div id="heat"></div></section>
+    <section class="run-section" id="heat-panel" hidden><div class="section-head"><h2>Every page on every screen</h2><span class="muted">Findings per page and screen, coloured by the worst one. Open a cell for the page replay.</span></div><div id="heat"></div></section>
 
-    ${run.vitals.length ? `<section class="panel pad" style="margin-top:22px">
-      <div class="panel-head"><h2>Core Web Vitals</h2><div class="grow"></div><span class="muted">Lab average across ${run.vitals.length} page${run.vitals.length === 1 ? '' : 's'}</span></div>
+    ${run.vitals.length ? `<section class="run-section">
+      <div class="section-head"><h2>Core Web Vitals</h2><span class="muted">Lab average across ${run.vitals.length} page${run.vitals.length === 1 ? '' : 's'}</span></div>
       <div class="vitals">
         ${vital('Largest paint', avg('largestContentfulPaintMs'), (v) => (v / 1000).toFixed(2) + ' s', 2500, 4000)}
         ${vital('Layout shift', avg('cumulativeLayoutShift'), (v) => v.toFixed(3), 0.1, 0.25)}
@@ -76,8 +76,8 @@ async function renderDetail(root, params, { setCrumbs }) {
         ${vital('Speed index', avg('speedIndexMs'), (v) => (v / 1000).toFixed(2) + ' s', 3400, 5800)}
       </div></section>` : ''}
 
-    ${run.thumbs.length ? `<section class="panel pad" style="margin-top:22px">
-      <div class="panel-head"><h2>What the browser saw</h2><div class="grow"></div><span class="muted">${run.thumbs.filter((t) => t.thumb).length} screenshots</span></div>
+    ${run.thumbs.length ? `<section class="run-section">
+      <div class="section-head"><h2>What the browser saw</h2><span class="muted">${run.thumbs.filter((t) => t.thumb).length} screenshots</span></div>
       <div class="thumbs">${run.thumbs.map((t) => {
         const v = { healthy: ['good', 'Healthy'], 'needs-review': ['warn', 'Review'], down: ['bad', 'Down'] }[t.verdict];
         return `<figure class="thumb-card" style="margin:0">
@@ -86,13 +86,13 @@ async function renderDetail(root, params, { setCrumbs }) {
         </figure>`;
       }).join('')}</div></section>` : ''}
 
-    <section class="panel pad" style="margin-top:22px">
-      <div class="panel-head"><h2>Full reports</h2><div class="grow"></div><a class="btn sm primary" href="/api/runs/${esc(run.slug)}/${esc(run.runId)}/pack" download>${icon('shield')}Download evidence pack</a></div>
-      <div class="report-links">${reports.length ? reports.map(([k, url]) => `<a class="btn" href="${esc(safeUrl(url))}" target="_blank" rel="noopener">${esc(REPORT_NAMES[k] || k)} ${icon('external')}</a>`).join('') : '<span class="muted">This run produced no reports.</span>'}</div>
+    <section class="run-section">
+      <div class="section-head"><h2>Full reports</h2><a class="btn sm primary" href="/api/runs/${esc(run.slug)}/${esc(run.runId)}/pack" download>${icon('shield')}Download evidence pack</a></div>
+      <div class="report-links">${reports.length ? reports.map(([k, url]) => `<a class="btn sm" href="${esc(safeUrl(url))}" target="_blank" rel="noopener">${esc(REPORT_NAMES[k] || k)} ${icon('external')}</a>`).join('') : '<span class="muted">This run produced no reports.</span>'}</div>
     </section>
 
-    <section class="panel pad evidence" style="margin-top:22px" id="evidence" aria-live="polite">
-      <div class="panel-head"><h2>Evidence</h2><div class="grow"></div><button class="btn sm" id="ev-verify">${icon('shield')}Verify again</button></div>
+    <section class="run-section evidence" id="evidence" aria-live="polite">
+      <div class="section-head"><h2>Evidence</h2><button class="btn sm" id="ev-verify">${icon('shield')}Verify again</button></div>
       <div id="ev-body"><span class="muted">Checking every file against the run's seal…</span></div>
     </section>`;
   const paintEvidence = async () => {
@@ -118,6 +118,24 @@ async function renderDetail(root, params, { setCrumbs }) {
   root.querySelector('#ev-verify')?.addEventListener('click', paintEvidence);
   // Page × screen heatmap.
   api(`/api/runs/${params.slug}/${params.runId}/issues`).then((d) => {
+    // Where each check lost: its most frequent problems, most severe first.
+    const sevRank = { critical: 3, major: 2, minor: 1 };
+    const byEngine = new Map();
+    for (const f of d.findings) {
+      const groups = byEngine.get(f.engine) || new Map();
+      const g = groups.get(f.title) || { title: f.title, n: 0, pages: new Set(), sev: f.severity };
+      g.n += 1; g.pages.add(f.page);
+      if ((sevRank[f.severity] || 0) > (sevRank[g.sev] || 0)) g.sev = f.severity;
+      groups.set(f.title, g);
+      byEngine.set(f.engine, groups);
+    }
+    for (const [engine, groups] of byEngine) {
+      const el = root.querySelector(`[data-lost="${engine}"]`);
+      if (!el) continue;
+      const top = [...groups.values()].sort((a, b) => (sevRank[b.sev] || 0) - (sevRank[a.sev] || 0) || b.n - a.n).slice(0, 2);
+      const more = groups.size - top.length;
+      el.innerHTML = `<b>Where it lost</b>${top.map((g) => `${esc(g.title)} <span class="muted">(${g.sev}, ${g.pages.size} page${g.pages.size === 1 ? '' : 's'})</span>`).join('; ')}${more > 0 ? `; ${more} more` : ''}`;
+    }
     const pages = (run.plan.pages || []).map((p) => p.url);
     const screens = (run.plan.viewports || []).map((v) => v.label);
     if (!pages.length || !screens.length) return;
@@ -141,6 +159,5 @@ async function renderDetail(root, params, { setCrumbs }) {
     root.querySelector('#heat-panel').hidden = false;
   }).catch(() => {});
   paintEvidence();
-  root.querySelectorAll('.engine[data-href]').forEach((b) => b.addEventListener('click', () => { location.hash = b.dataset.href; }));
   return null;
 }

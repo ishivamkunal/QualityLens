@@ -67,8 +67,8 @@ export async function render(root, params, { setCrumbs }) {
     const shown = data.violations.filter((r) => (!filter.impact || r.impact === filter.impact)
       && (!filter.text || `${r.help} ${r.id} ${r.wcag.criteria.join(' ')} ${r.pages.map((p) => p.nodes.map((n) => n.target).join(' ')).join(' ')}`.toLowerCase().includes(filter.text)));
     root.querySelector('#a-list').innerHTML = shown.length ? shown.map((r) => `
-      <details class="panel" style="padding:0">
-        <summary style="list-style:none;cursor:pointer;padding:16px 18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <details class="disclosure">
+        <summary style="padding:14px 4px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
           <span class="badge ${IMPACT[r.impact] || 'muted'}"><span class="pip"></span>${esc(r.impact)}</span>
           <strong style="flex:1;min-width:200px">${esc(r.help)}</strong>
           ${r.wcag.criteria.map((c) => `<span class="badge info">WCAG ${esc(c)}</span>`).join('')}${r.wcag.level ? `<span class="badge muted">Level ${esc(r.wcag.level)}</span>` : r.bestPractice ? '<span class="badge muted">Best practice</span>' : ''}
@@ -115,12 +115,12 @@ export async function render(root, params, { setCrumbs }) {
       const W = ov.width || 1280;
       const H = ov.height || 2000;
       const pct = (v, total) => `${(v / total) * 100}%`;
-      const colors = { critical: '#e0453a', serious: '#e0453a', moderate: '#d18f00', minor: '#2f7fe0' };
+      const colors = { critical: '#B42318', serious: '#B42318', moderate: '#B07A10', minor: '#3E5C76' };
       const focus = ov.focus || [];
       const path = focus.map((f) => `${((f.x + f.w / 2) / W) * 1000},${((f.y + f.h / 2) / H) * (1000 * H / W)}`).join(' ');
       panel.querySelector('#ov-stage').innerHTML = `<div class="ov-page" style="aspect-ratio:${W} / ${H}">
           ${ov.shot ? `<img src="${esc(safeUrl(ov.shot))}" alt="Full page of ${esc(o.pageUrl)}">` : '<div class="ov-noshot">No full-page picture for this run</div>'}
-          ${showFail ? (ov.nodes || []).map((n) => `<div class="ov-box" style="left:${pct(n.x, W)};top:${pct(n.y, H)};width:${pct(Math.max(n.w, 6), W)};height:${pct(Math.max(n.h, 6), H)};--c:${colors[n.impact] || '#d18f00'}" title="${esc(n.help)} — ${esc(n.target)}"><span>${esc(n.rule)}</span></div>`).join('') : ''}
+          ${showFail ? (ov.nodes || []).map((n) => `<div class="ov-box" style="left:${pct(n.x, W)};top:${pct(n.y, H)};width:${pct(Math.max(n.w, 6), W)};height:${pct(Math.max(n.h, 6), H)};--c:${colors[n.impact] || '#B07A10'}" title="${esc(n.help)} — ${esc(n.target)}"><span>${esc(n.rule)}</span></div>`).join('') : ''}
           ${showFocus && focus.length ? `<svg class="ov-focus" viewBox="0 0 1000 ${(1000 * H / W).toFixed(0)}" preserveAspectRatio="none"><polyline points="${path}"/></svg>${focus.map((f) => `<div class="ov-dot" style="left:${pct(f.x + f.w / 2, W)};top:${pct(f.y + f.h / 2, H)}" title="${f.n}. ${esc(f.label)}">${f.n}</div>`).join('')}` : ''}
         </div>`;
     };

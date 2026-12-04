@@ -72,6 +72,19 @@ const MOVED = [
 
 const OUTCOME = { completed: ['good', 'Passed'], 'issues-found': ['warn', 'Issues found'], failed: ['bad', 'Failed'], stopped: ['muted', 'Stopped'] };
 
+const ENGINE_NAMES = { health: 'Page health', links: 'Links', images: 'Images', console: 'Browser errors', layout: 'Layout', a11y: 'Accessibility', audit: 'Lighthouse', visual: 'Visual' };
+
+/** The run's result in one plain sentence, from its own numbers. */
+function verdict(run) {
+  if (run.outcome === 'failed') return 'This run failed before it finished.';
+  if (run.outcome === 'stopped') return 'This run was stopped before it finished.';
+  const total = Object.values(run.findings || {}).reduce((a, b) => a + (b || 0), 0);
+  if (!total) return 'No findings. Every check that ran is clean.';
+  const scored = Object.entries(run.engineScores || {}).filter(([, v]) => typeof v === 'number').sort((a, b) => a[1] - b[1]);
+  const worst = scored[0] && scored[0][1] < 100 ? ` ${ENGINE_NAMES[scored[0][0]] || scored[0][0]} lost the most.` : '';
+  return `${total} finding${total === 1 ? '' : 's'} to review.${worst}`;
+}
+
 /** Header and tabs shared by every screen of one run; returns the body element. */
 async function runShell(view, slug, runId, tab) {
   const [run, all] = await Promise.all([api(`/api/runs/${slug}/${runId}`), api('/api/runs').catch(() => [])]);
@@ -80,16 +93,17 @@ async function runShell(view, slug, runId, tab) {
   const pages = ((run.plan && run.plan.pages) || []).length;
   const screens = ((run.plan && run.plan.viewports) || []).length;
   view.innerHTML = `
-    <header class="run-head">
+    <header class="run-head ${tab === 'run' ? '' : 'compact'}">
       <div class="run-title">
-        <h1>${esc(run.siteName)}</h1>
+        <div class="run-site"><a href="#/site/${esc(slug)}">${esc(run.siteName)}</a><span aria-hidden="true">·</span><span>${esc(outcome[1])}</span></div>
+        <h1>${esc(verdict(run))}</h1>
         <div class="run-meta"><span>${esc(when(run.finishedAt))}</span><span>${esc(duration(run.durationMs))}</span><span>${pages} page${pages === 1 ? '' : 's'} × ${screens} screen${screens === 1 ? '' : 's'}</span><span class="mono">${esc(run.runId)}</span></div>
       </div>
+      ${typeof run.score === 'number' ? `<div class="run-score" title="Quality score: the checks that ran, weighed together"><b>${run.score}</b><span>score of 100</span></div>` : '<div></div>'}
       <div class="run-actions">
-        ${typeof run.score === 'number' ? `<span class="score-pill ${tone(run.score)}" title="Quality score">${run.score}</span>` : ''}
-        <span class="badge ${outcome[0]}"><span class="pip"></span>${esc(outcome[1])}</span>
         ${siblings.length > 1 ? `<select class="input sm" id="run-switch" aria-label="Show another run of this site">${siblings.map((r) => `<option value="${esc(r.runId)}" ${r.runId === runId ? 'selected' : ''}>${esc(when(r.finishedAt))}${typeof r.score === 'number' ? ` · ${r.score}` : ''}</option>`).join('')}</select>` : ''}
         <a class="btn sm" href="#/site/${esc(slug)}">${icon('pulse')}History</a>
+        <a class="btn sm" href="/api/runs/${esc(slug)}/${esc(runId)}/pack" download>${icon('shield')}Evidence pack</a>
       </div>
     </header>
     <nav class="tabs" aria-label="Run sections">${RUN_TABS.map(([id, label]) => `<a href="#/${id}/${esc(slug)}/${esc(runId)}" ${id === tab ? 'aria-current="page"' : ''}>${esc(label)}</a>`).join('')}</nav>

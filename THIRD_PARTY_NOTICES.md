@@ -13,6 +13,7 @@ each under its own licence. Nothing here is relicensed.
 | Lighthouse | performance, SEO and best-practice audits | Apache-2.0 |
 | axe-core | WCAG accessibility rules | MPL-2.0 — unmodified; source at https://github.com/dequelabs/axe-core |
 | ExcelJS | spreadsheet export | MIT |
+| Geist and Geist Mono (bundled in `studio/app/fonts`, `desktop/splash/fonts`, and embedded in generated reports) | interface and report typefaces | SIL Open Font License 1.1 — licence text in `studio/app/fonts/OFL.txt` |
 | chalk | terminal colour | MIT |
 | dotenv | `.env` loading | BSD-2-Clause |
 | Node.js (bundled runtime in the desktop installer) | JavaScript runtime | MIT and others, see https://github.com/nodejs/node/blob/main/LICENSE |

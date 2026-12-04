@@ -3,15 +3,15 @@
 import { api, esc, icon, safeUrl, reducedMotion, themeColor } from '../lib.js';
 
 const STATUS = {
-  broken: { color: '#e0453a', label: 'Broken link target' },
-  'env-leak': { color: '#c94f9b', label: 'Non-production target' },
-  blocked: { color: '#d18f00', label: 'Blocked / guarded' },
-  redirect: { color: '#2f7fe0', label: 'Redirects' },
-  ok: { color: '#3b78e7', label: 'Internal page' },
-  external: { color: '#7a5ccf', label: 'External site' },
-  skipped: { color: '#8a939e', label: 'Not checked' },
+  broken: { color: '#B42318', label: 'Broken link target' },
+  'env-leak': { color: '#8C3B5E', label: 'Non-production target' },
+  blocked: { color: '#B07A10', label: 'Blocked / guarded' },
+  redirect: { color: '#3E5C76', label: 'Redirects' },
+  ok: { color: '#8A8D92', label: 'Internal page' },
+  external: { color: '#B9B5AE', label: 'External site' },
+  skipped: { color: '#9A968F', label: 'Not checked' },
 };
-const VERDICT = { healthy: '#2e9e4f', 'needs-review': '#d18f00', down: '#e0453a' };
+const VERDICT = { healthy: '#1F6B3A', 'needs-review': '#B07A10', down: '#B42318' };
 
 export async function render(root, params, { setCrumbs }) {
   setCrumbs(['Site map']);
@@ -47,7 +47,7 @@ export async function render(root, params, { setCrumbs }) {
       <canvas id="map" role="img" aria-label="Graph of ${graph.nodes.length} pages and their links. Use the list in the side panel for details."></canvas>
       <div class="map-overlay"><div class="panel legend">
         ${['ok', 'redirect', 'external', 'broken', 'env-leak', 'blocked'].map((k) => `<span><i style="background:${STATUS[k].color}"></i>${STATUS[k].label}</span>`).join('')}
-        <span><i style="background:transparent;border:2px solid #2e9e4f"></i>Scanned page (ring = health)</span>
+        <span><i style="background:transparent;border:2px solid #1F6B3A"></i>Scanned page (ring = health)</span>
       </div></div>
       <div class="map-tip" id="tip" hidden></div>
       <aside class="panel map-side" id="side"></aside>
@@ -208,7 +208,7 @@ export async function render(root, params, { setCrumbs }) {
       ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
       ctx.shadowBlur = 0;
       if (n.scanned) {
-        ctx.strokeStyle = VERDICT[n.verdict] || '#3b78e7';
+        ctx.strokeStyle = VERDICT[n.verdict] || '#8A8D92';
         ctx.lineWidth = 3 * dpr;
         ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
         ctx.fillStyle = color;
@@ -315,7 +315,7 @@ export async function render(root, params, { setCrumbs }) {
     if (!selected) {
       const worst = nodes.filter((n) => ['broken', 'env-leak', 'blocked'].includes(n.status));
       side.innerHTML = `<p class="eyebrow">Overview</p><h2 style="margin:6px 0 12px;font-size:17px">${worst.length ? `${worst.length} problem destination${worst.length === 1 ? '' : 's'}` : 'Every link destination is healthy'}</h2>
-        <div class="stack" style="gap:8px">${(worst.length ? worst : nodes.filter((n) => n.scanned)).slice(0, 30).map((n) => `<button class="filter-option" data-node="${esc(n.id)}"><span class="sev-dot" style="background:${n.scanned ? (VERDICT[n.verdict] || '#3b78e7') : STATUS[n.status].color}"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(n.label)}</span><span class="c">${n.inbound}</span></button>`).join('')}</div>
+        <div class="stack" style="gap:8px">${(worst.length ? worst : nodes.filter((n) => n.scanned)).slice(0, 30).map((n) => `<button class="filter-option" data-node="${esc(n.id)}"><span class="sev-dot" style="background:${n.scanned ? (VERDICT[n.verdict] || '#8A8D92') : STATUS[n.status].color}"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(n.label)}</span><span class="c">${n.inbound}</span></button>`).join('')}</div>
         <p class="muted" style="font-size:12px;margin-top:14px">Drag to move, scroll to zoom, click a dot for details.</p>`;
     } else {
       const inbound = edges.filter((e) => e.t === selected);

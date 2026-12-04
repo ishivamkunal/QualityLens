@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-04T00:00:00Z",
+  "title": "Design System: QualityLens",
+  "extensions": {
+    "colorMeta": {
+      "rust-field": { "role": "primary", "displayName": "Rust Field", "canonical": "#9E4A17", "tonalRamp": ["#2E1406", "#4F2310", "#6E3412", "#9E4A17", "#B8571A", "#D7895A", "#EEC3A6", "#F7EBE1"] },
+      "paper": { "role": "neutral", "displayName": "Paper", "canonical": "#FAFAF9", "tonalRamp": ["#141312", "#2D2B28", "#5C6066", "#8A8D92", "#D3CFC8", "#E6E3DE", "#F3F2EF", "#FAFAF9"] },
+      "critical": { "role": "status", "displayName": "Critical", "canonical": "#B42318" },
+      "major": { "role": "status", "displayName": "Major", "canonical": "#8A5A00" },
+      "minor": { "role": "status", "displayName": "Minor", "canonical": "#3E5C76" },
+      "clean": { "role": "status", "displayName": "Clean", "canonical": "#1F6B3A" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Page headlines and the run verdict." },
+      "measure": { "displayName": "Measure", "purpose": "Ledger values, the run score, stat cells. Numbers only." }
+    },
+    "shadows": [
+      { "name": "overlay", "value": "0 1px 2px rgba(17,19,22,.06), 0 12px 32px rgba(17,19,22,.12)", "purpose": "Floating layers only: palette, toasts, map side panel, tooltips." }
+    ],
+    "motion": [
+      { "name": "ease", "value": "cubic-bezier(0.22, 1, 0.36, 1)", "purpose": "All state transitions." },
+      { "name": "settle", "value": "500ms ease, 40ms stagger, 4px rise", "purpose": "Ledger rows on load; disabled under reduced motion." }
+    ],
+    "breakpoints": [
+      { "name": "phone", "value": "760px" },
+      { "name": "rail-drawer", "value": "960px" },
+      { "name": "single-column-forms", "value": "1080px" },
+      { "name": "issues-two-column", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button", "kind": "button", "refersTo": "button-primary",
+      "description": "The one primary action per view.",
+      "html": "<button class=\"ds-btn-primary\">Launch scan</button>",
+      "css": ".ds-btn-primary{height:36px;padding:0 14px;border-radius:8px;border:1px solid #111316;background:#111316;color:#FAFAF9;font:500 14px Geist,system-ui,sans-serif;cursor:pointer;transition:background .15s}.ds-btn-primary:hover{background:#34363a}.ds-btn-primary:focus-visible{outline:2px solid #B8571A;outline-offset:2px}"
+    },
+    {
+      "name": "Secondary Button", "kind": "button", "refersTo": "button-secondary",
+      "description": "Every other action.",
+      "html": "<button class=\"ds-btn\">History</button>",
+      "css": ".ds-btn{height:36px;padding:0 14px;border-radius:8px;border:1px solid #D3CFC8;background:#fff;color:#111316;font:500 14px Geist,system-ui,sans-serif;cursor:pointer;transition:background .15s}.ds-btn:hover{background:#F3F2EF}.ds-btn:focus-visible{outline:2px solid #B8571A;outline-offset:2px}"
+    },
+    {
+      "name": "Input", "kind": "input", "refersTo": "input",
+      "description": "Text field.",
+      "html": "<input class=\"ds-input\" placeholder=\"https://example.com\">",
+      "css": ".ds-input{height:36px;padding:7px 12px;border-radius:8px;border:1px solid #D3CFC8;background:#fff;color:#111316;font:400 14px Geist,system-ui,sans-serif;outline:none}.ds-input:focus{border-color:#B8571A;box-shadow:0 0 0 3px rgba(184,87,26,.16)}"
+    },
+    {
+      "name": "Status Label", "kind": "chip", "refersTo": "status-label",
+      "description": "A square and a word; colour is never the only signal.",
+      "html": "<span class=\"ds-status\">Critical</span>",
+      "css": ".ds-status{display:inline-flex;align-items:center;gap:7px;color:#B42318;font:400 13px Geist,system-ui,sans-serif}.ds-status::before{content:\"\";width:8px;height:8px;border-radius:2px;background:currentColor}"
+    },
+    {
+      "name": "Ledger Row", "kind": "custom", "refersTo": "ledger-value",
+      "description": "Signature: measured value, name, where it lost.",
+      "html": "<a class=\"ds-ledger\" href=\"#\"><span class=\"v\">63</span><span><span class=\"n\">Accessibility</span><span class=\"l\"><b>Where it lost</b>Select element must have an accessible name (critical, 1 page)</span></span><span class=\"s\">10 findings</span></a>",
+      "css": ".ds-ledger{display:grid;grid-template-columns:112px 1fr auto;gap:8px 28px;padding:18px 4px;border-top:1px solid #111316;border-bottom:1px solid #E6E3DE;color:#111316;text-decoration:none;font-family:Geist,system-ui,sans-serif}.ds-ledger:hover{background:rgba(17,19,22,.03)}.ds-ledger .v{font:400 34px/1 'Geist Mono',monospace;letter-spacing:-.04em;color:#B42318}.ds-ledger .n{display:block;font-size:16px;font-weight:500}.ds-ledger .l{display:block;margin-top:4px;font-size:13px;color:#5C6066}.ds-ledger .l b{color:#111316;font-weight:500;margin-right:6px}.ds-ledger .s{font-size:13px;color:#5C6066;padding-top:6px}"
+    },
+    {
+      "name": "Run Field", "kind": "custom", "refersTo": "run-field",
+      "description": "Signature: the run's verdict in one sentence on the rust field.",
+      "html": "<header class=\"ds-field\"><div><small>Random9128 · Issues found</small><h1>44 findings to review. Accessibility lost the most.</h1></div><b>91</b></header>",
+      "css": ".ds-field{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;padding:32px;background:#9E4A17;color:#FFF5EC;font-family:Geist,system-ui,sans-serif}.ds-field small{color:#FBE3D2;font-size:14px}.ds-field h1{margin:10px 0 0;font-size:34px;font-weight:400;letter-spacing:-.035em;line-height:1.12}.ds-field b{font:400 64px/.9 'Geist Mono',monospace;letter-spacing:-.05em}"
+    },
+    {
+      "name": "Navigation Row", "kind": "nav", "refersTo": "nav",
+      "description": "Rail item; active sits on a sheet with a rust icon.",
+      "html": "<nav class=\"ds-nav\"><a aria-current=\"page\" href=\"#\">Runs</a><a href=\"#\">Monitors</a></nav>",
+      "css": ".ds-nav{display:grid;gap:1px;width:208px;padding:12px;background:#F4F2EE;font:400 14px Geist,system-ui,sans-serif}.ds-nav a{height:34px;display:flex;align-items:center;padding:0 10px;border-radius:8px;color:#5C6066;text-decoration:none}.ds-nav a:hover{color:#111316;background:rgba(17,19,22,.05)}.ds-nav a[aria-current=page]{color:#111316;background:#fff;box-shadow:0 0 0 1px #E6E3DE}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Measured Ledger",
+    "overview": "Every result is a measurement with a line saying where it lost. The system borrows the discipline of a published benchmark table: a large measured number, what it measured, and an honest caveat, ruled with hairlines rather than boxed in cards. One committed rust field carries the run's verdict in plain words; everything else is warm paper, ink and graphite.",
+    "keyCharacteristics": ["A plain-language verdict on a rust field heads every run.", "Checks, issues and rules are ruled ledger rows, worst first.", "Geist for words, Geist Mono only for measured values.", "Status is a small square plus a word; colour is never the only signal.", "Light by default, dark from the system or the toggle."],
+    "rules": [
+      { "name": "The State-Only Colour Rule", "body": "Colour marks state (severity, selection, the verdict field) and nothing else.", "section": "colors" },
+      { "name": "The One Field Rule", "body": "The rust field appears once per screen, behind the verdict.", "section": "colors" },
+      { "name": "The Measured-Values-Only Rule", "body": "Mono is for numbers and machine strings; prose is always Geist.", "section": "typography" },
+      { "name": "The Two-Weight Rule", "body": "400 and 500 only.", "section": "typography" },
+      { "name": "The Ruled-Not-Boxed Rule", "body": "Lists and sections are separated by rules; containers only for floating panes, a form's action summary, or inputs.", "section": "elevation" }
+    ],
+    "dos": ["Do write the verdict as a plain sentence from real numbers before showing detail.", "Do sort ledgers worst first and say where points were lost.", "Do pair every status colour with a word.", "Do keep reports, the evidence pack and the desktop splash in the same tokens and faces."],
+    "donts": ["Don't colour icons or rows by check type; the rainbow of engines was removed on purpose.", "Don't add glow, gradient text, pulsing dots, looping animations, or striped fills.", "Don't put a bar down one side of a box to mark severity; use the status label.", "Don't set prose or labels in mono, or use weights above 500.", "Don't place a small uppercase label above a heading."]
+  }
+}

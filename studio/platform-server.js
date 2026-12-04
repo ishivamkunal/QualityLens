@@ -121,7 +121,7 @@ function start(options = {}) {
     if (req.method === "GET" && url.pathname.startsWith("/app/")) {
       const appRoot = path.join(__dirname, "app");
       const target = path.join(appRoot, decodeURIComponent(url.pathname.slice(5)));
-      const types = { ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml" };
+      const types = { ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
       const type = types[path.extname(target).toLowerCase()];
       if (!type || !target.startsWith(appRoot + path.sep) || !fs.existsSync(target)) {
         json(res, 404, { error: "Not found" });

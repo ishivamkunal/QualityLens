@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { TOKENS_CSS } = require('../report/theme');
 
 /**
  * engines/console/console-reporter.js
@@ -98,42 +99,44 @@ function renderHtml(data, meta) {
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Console Errors — QualityLens</title>
 <style>
-  :root { --bg:#0f1419; --panel:#1a2230; --panel2:#232d3d; --text:#e6edf3; --muted:#8b98a9; --line:#2c3a4d;
-          --ok:#3fb950; --bad:#f85149; --warn:#d29922; --accent:#58a6ff; }
+${TOKENS_CSS}
   * { box-sizing:border-box; }
-  body { margin:0; font-family:'Segoe UI',system-ui,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
-  header { padding:22px 28px; background:linear-gradient(135deg,#161b22,#1f2937); border-bottom:1px solid var(--line);
-           display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
-  h1 { margin:0; font-size:21px; }
-  .verdict { padding:5px 14px; border-radius:14px; font-size:13px; font-weight:700; }
-  .verdict.clean { background:var(--ok); color:#04210c; }
-  .verdict.issues { background:var(--bad); color:#2d0606; }
+  body { margin:0; font:400 14px/1.55 var(--font); background:var(--bg); color:var(--text); -webkit-font-smoothing:antialiased; }
+  header { max-width:1280px; margin:0 auto; padding:40px 32px 24px; border-bottom:1px solid var(--text);
+           display:flex; align-items:flex-end; gap:16px; flex-wrap:wrap; }
+  h1 { margin:0; font-size:34px; font-weight:400; letter-spacing:-.035em; line-height:1.1; width:100%; }
+  .verdict { display:inline-flex; align-items:center; gap:8px; font-size:14px; }
+  .verdict::before { content:""; width:9px; height:9px; border-radius:2px; background:currentColor; }
+  .verdict.clean { color:var(--good); }
+  .verdict.issues { color:var(--bad); }
   .meta { color:var(--muted); font-size:13px; margin-left:auto; text-align:right; }
-  main { padding:16px 28px 48px; }
-  .empty { margin:24px 0; padding:16px 20px; border-radius:10px; background:rgba(63,185,80,.08);
-           border:1px solid rgba(63,185,80,.4); color:var(--ok); font-size:14px; }
-  .scope { color:var(--muted); font-size:12px; margin:0 0 16px; }
-  .page { background:var(--panel); border:1px solid var(--line); border-radius:10px; margin-bottom:16px; overflow:hidden; }
-  .page > summary { cursor:pointer; padding:14px 16px; font-weight:600; list-style:none; display:flex; align-items:center; gap:10px; }
+  main { max-width:1280px; margin:0 auto; padding:24px 32px 64px; }
+  .empty { margin:24px 0; padding:16px 20px; border-radius:var(--radius); background:var(--good-bg); color:var(--good); font-size:14px; }
+  .scope { color:var(--muted); font-size:13px; margin:0 0 16px; }
+  .page { border-top:1px solid var(--line); }
+  .page:last-of-type { border-bottom:1px solid var(--line); }
+  .page > summary { cursor:pointer; padding:14px 4px; font-weight:500; list-style:none; display:flex; align-items:center; gap:10px; }
   .page > summary::-webkit-details-marker { display:none; }
-  .page > summary a { color:#7cc0ff; text-decoration:none; }
+  .page > summary a { color:var(--accent); text-decoration:none; }
   .page > summary .host { margin-left:auto; color:var(--muted); font-weight:400; font-size:13px; }
-  table { width:100%; border-collapse:collapse; font-size:13px; }
-  th, td { text-align:left; padding:9px 12px; border-top:1px solid var(--line); vertical-align:top; }
-  th { color:var(--muted); font-weight:600; background:var(--panel2); }
-  .cat { display:inline-block; padding:2px 9px; border-radius:10px; font-size:11px; font-weight:700; color:#0b0f14; white-space:nowrap; }
-  .cat-js-exception { background:var(--bad); }
-  .cat-promise-rejection { background:var(--warn); }
-  .cat-console\\.error { background:var(--accent); }
-  .cat-http-error { background:#f0883e; }
-  .cat-network-failure { background:#bc8cff; }
-  .msg { font-family:Consolas,monospace; font-size:12px; word-break:break-word; }
-  .loc { color:var(--muted); font-family:Consolas,monospace; font-size:11px; word-break:break-all; }
+  table { width:100%; border-collapse:collapse; font-size:13px; margin-bottom:16px; }
+  th, td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:400; border-bottom-color:var(--text); }
+  .cat { display:inline-flex; align-items:center; gap:6px; font-size:13px; white-space:nowrap; }
+  .cat::before { content:""; width:7px; height:7px; border-radius:2px; background:currentColor; }
+  .cat-js-exception { color:var(--bad); }
+  .cat-promise-rejection { color:var(--warn); }
+  .cat-console\\.error { color:var(--info); }
+  .cat-http-error { color:var(--accent); }
+  .cat-network-failure { color:var(--muted); }
+  .msg { font-family:var(--mono); font-size:12px; word-break:break-word; }
+  .loc { color:var(--muted); font-family:var(--mono); font-size:12px; word-break:break-all; }
   .filters { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 16px; }
-  .chip { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:14px;
-          padding:5px 12px; font:inherit; font-size:12px; cursor:pointer; }
-  .chip:hover { border-color:var(--accent); }
-  .chip.active { background:var(--accent); color:#04182e; border-color:var(--accent); font-weight:700; }
+  .chip { background:var(--panel); color:var(--text); border:1px solid var(--line-strong); border-radius:999px;
+          height:32px; padding:0 12px; font:inherit; font-size:13px; cursor:pointer; }
+  .chip:hover { background:var(--panel-2); }
+  .chip.active { background:var(--accent-bg); border-color:var(--accent); }
+  @media (max-width:720px) { header, main { padding-left:16px; padding-right:16px; } h1 { font-size:28px; } }
 </style>
 </head>
 <body>

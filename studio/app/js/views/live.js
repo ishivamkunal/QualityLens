@@ -52,7 +52,7 @@ export async function render(root, _params, { setCrumbs }) {
     root.innerHTML = `
       <section class="panel live-head">
         <div class="orbit" aria-hidden="true"><span class="spin"></span>
-          <svg viewBox="0 0 120 120"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b78e7"/><stop offset="1" stop-color="#c94f9b"/></linearGradient></defs>
+          <svg viewBox="0 0 120 120"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#B8571A"/><stop offset="1" stop-color="#B8571A"/></linearGradient></defs>
             <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="8"/>
             <circle id="orbit-arc" cx="60" cy="60" r="52" fill="none" stroke="url(#lg)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${2 * Math.PI * 52}" stroke-dashoffset="${2 * Math.PI * 52}" style="transition:stroke-dashoffset .6s"/></svg>
           <div class="pct" id="pct">0%</div></div>
