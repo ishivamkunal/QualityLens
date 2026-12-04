@@ -20,7 +20,8 @@ const path = require('path');
 const { URL } = require('url');
 const log = require('../../utils/logger');
 
-const DEFAULT_UA = require('../../utils/browser-profile').USER_AGENT;
+const browserProfile = require('../../utils/browser-profile');
+const DEFAULT_UA = browserProfile.USER_AGENT;
 const GOOGLEBOT_UA = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
 
 const TLS_ERROR_CODES = new Set([
@@ -90,11 +91,10 @@ function buildHeaders(userAgent) {
     Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
     'Accept-Language': 'en-US,en;q=0.9',
   };
-  // Browser-like client hints so CDN/WAF bot rules are less likely to 403.
+  // Client hints matching the user-agent (same version and platform as the
+  // capture browser); a mismatch reads as automation to bot managers.
   if (!/bot|crawler|spider/i.test(ua)) {
-    headers['sec-ch-ua'] = '"Chromium";v="122", "Not(A:Brand";v="24", "Google Chrome";v="122"';
-    headers['sec-ch-ua-mobile'] = '?0';
-    headers['sec-ch-ua-platform'] = '"Windows"';
+    Object.assign(headers, browserProfile.CLIENT_HINTS);
     headers['Sec-Fetch-Dest'] = 'document';
     headers['Sec-Fetch-Mode'] = 'navigate';
     headers['Sec-Fetch-Site'] = 'none';
@@ -138,12 +138,8 @@ async function resolveUrl(urlStr, opts = {}) {
   const userAgent = opts.userAgent || DEFAULT_UA;
   const timeoutMs = opts.timeoutMs || 15000;
 
-  const headers = buildHeaders(userAgent);
-  try {
-    headers.Referer = new URL(urlStr).origin + '/';
-    if (headers['Sec-Fetch-Site']) headers['Sec-Fetch-Site'] = 'same-origin';
-  } catch (_) { /* ignore */ }
-  if (opts.authorization) headers.Authorization = opts.authorization;
+  let authOrigin = '';
+  try { authOrigin = new URL(urlStr).origin; } catch (_) { /* invalid; requestOnce reports it */ }
 
   let currentUrl = urlStr;
   let redirects = 0;
@@ -151,6 +147,18 @@ async function resolveUrl(urlStr, opts = {}) {
   const MAX_REDIRECTS = 10;
 
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+    // Headers per hop: credentials and site headers belong to their own host
+    // and are never carried across a redirect to another one.
+    const headers = buildHeaders(userAgent);
+    let hopOrigin = '';
+    try {
+      const target = new URL(currentUrl);
+      hopOrigin = target.origin;
+      headers.Referer = target.origin + '/';
+      if (headers['Sec-Fetch-Site']) headers['Sec-Fetch-Site'] = 'same-origin';
+    } catch (_) { /* ignore */ }
+    if (!tlsRelaxed) Object.assign(headers, browserProfile.siteHeadersFor(currentUrl));
+    if (opts.authorization && hopOrigin === authOrigin && !tlsRelaxed) headers.Authorization = opts.authorization;
     let method = opts.method || 'HEAD';
     let res = await requestOnce(currentUrl, { method, headers, rejectUnauthorized: !tlsRelaxed, timeoutMs });
 
@@ -160,6 +168,7 @@ async function resolveUrl(urlStr, opts = {}) {
     if (!opts.strictTls && res.error && (TLS_ERROR_CODES.has(res.code) || /certificate|altname|self.signed/i.test(res.error || ''))) {
       tlsRelaxed = true;
       delete headers.Authorization;
+      for (const name of Object.keys(browserProfile.siteHeadersFor(currentUrl))) delete headers[name];
       res = await requestOnce(currentUrl, { method, headers, rejectUnauthorized: false, timeoutMs });
     }
 

@@ -3,7 +3,9 @@ const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const waitForStability=require('../engines/visual/stabilizer/visual-stability');
 const waitForViewport=require('../engines/visual/stabilizer/viewport-settle');
-test('legacy stabilizer reports DOM churn honestly and accepts the actual phone width',{timeout:15000},async()=>{
+// Browser launch plus the deliberate stability timeout can exceed 15 s when
+// the whole suite runs in parallel; the assertions, not the clock, matter.
+test('legacy stabilizer reports DOM churn honestly and accepts the actual phone width',{timeout:45000},async()=>{
   const browser=await chromium.launch();
   try{
     const page=await browser.newPage({viewport:{width:390,height:844}});

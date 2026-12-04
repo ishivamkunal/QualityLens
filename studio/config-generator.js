@@ -14,7 +14,7 @@ const fs   = require('fs');
 const path = require('path');
 const { resolveTemplate, GATE_COMPONENTS, DEFAULT_VIEWPORTS } = require('./templates');
 const { DEFAULTS } = require('../engines/visual/stabilizer/defaults');
-const { PROJECT_ROOT, projectPaths } = require('../src/utils/project-paths');
+const { PROJECT_ROOT, PROJECTS_DIR, projectPaths } = require('../src/utils/project-paths');
 const { getDeviceDescriptor, isIOSDevice } = require('../src/device-presets');
 const browserProfile = require('../utils/browser-profile');
 
@@ -41,7 +41,6 @@ const ENGINE_ARGS = [
   '--disable-features=Translate,BackForwardCache,AcceptCHFrame,MediaRouter,OptimizationHints',
   '--mute-audio',
   '--hide-scrollbars',
-  '--disable-blink-features=AutomationControlled',
   `--user-agent=${browserProfile.USER_AGENT}`,
 ];
 
@@ -135,8 +134,56 @@ function isFAQUrl(url) {
   return /\/(faq|frequently.asked|faqs|questions)/i.test(url);
 }
 
+/**
+ * A URL's userinfo is a credential, not part of the address. Strip it before
+ * anything is written to a config, plan, setup or report. The dedicated access
+ * fields in the form remain the only supported way to supply passwords.
+ */
+function stripUrlCredentials(value) {
+  if (typeof value !== 'string') return value;
+  try {
+    const parsed = new URL(value);
+    if (!parsed.username && !parsed.password) return value;
+    parsed.username = '';
+    parsed.password = '';
+    return parsed.href;
+  } catch (_) {
+    return value;
+  }
+}
+
+/** Same, for a newline-separated list of URLs. */
+function stripUrlCredentialsFromText(text) {
+  if (typeof text !== 'string') return text;
+  return text.split('\n').map((line) => {
+    const trimmed = line.trim();
+    if (!/^https?:\/\//i.test(trimmed)) return line;
+    const clean = stripUrlCredentials(trimmed);
+    return clean === trimmed ? line : clean;
+  }).join('\n');
+}
+
+/** Sanitize every URL-bearing field of an incoming form payload. */
+function sanitizeFormDataUrls(formData) {
+  if (!formData || typeof formData !== 'object') return formData;
+  const clean = JSON.parse(JSON.stringify(formData));
+  for (const key of ['urlsRaw', 'testUrlsRaw']) {
+    if (typeof clean[key] === 'string') clean[key] = stripUrlCredentialsFromText(clean[key]);
+  }
+  for (const key of ['testBaseUrl', 'url']) {
+    if (typeof clean[key] === 'string') clean[key] = stripUrlCredentials(clean[key]);
+  }
+  if (Array.isArray(clean.auditUrls)) clean.auditUrls = clean.auditUrls.map(stripUrlCredentials);
+  if (Array.isArray(clean.siteGroups)) {
+    for (const group of clean.siteGroups) {
+      if (group && typeof group.compareOrigin === 'string') group.compareOrigin = stripUrlCredentials(group.compareOrigin);
+    }
+  }
+  return clean;
+}
+
 function parseUrls(rawText) {
-  return (rawText || '').split('\n').map(u => u.trim()).filter(u => u.length > 0 && /^https?:\/\//i.test(u));
+  return stripUrlCredentialsFromText(rawText || '').split('\n').map(u => u.trim()).filter(u => u.length > 0 && /^https?:\/\//i.test(u));
 }
 
 function parseSelectors(raw) {
@@ -358,8 +405,8 @@ function generateRuntimeConfigs(formData, projectRoot, options = {}) {
       // Same folder resolution as the run output below.
       const legacy = String(formData.siteName || '').toLowerCase().replace(/[^a-z0-9]+/g, '_');
       const saved = String(formData.configSlug || '').toLowerCase().replace(/[^a-z0-9]+/g, '_');
-      const slug = fs.existsSync(path.join(projectRoot, 'backstop_data', 'projects', legacy)) ? legacy : (saved || legacy);
-      const list = JSON.parse(fs.readFileSync(path.join(projectRoot, 'backstop_data', 'projects', slug, 'masks.json'), 'utf8'));
+      const slug = fs.existsSync(path.join(PROJECTS_DIR, legacy)) ? legacy : (saved || legacy);
+      const list = JSON.parse(fs.readFileSync(path.join(PROJECTS_DIR, slug, 'masks.json'), 'utf8'));
       return Array.isArray(list) ? list : [];
     } catch (_) { return []; }
   })();
@@ -543,7 +590,7 @@ function generateRuntimeConfigs(formData, projectRoot, options = {}) {
   const legacySlug = formData.siteName.toLowerCase().replace(/[^a-z0-9]+/g, '_');
   const savedSlug = String(formData.configSlug || '').toLowerCase().replace(/[^a-z0-9]+/g, '_');
   // Keep historical folders readable while making saved setup identity stable.
-  const siteSlug = fs.existsSync(path.join(projectRoot, 'backstop_data', 'projects', legacySlug))
+  const siteSlug = fs.existsSync(path.join(PROJECTS_DIR, legacySlug))
     ? legacySlug : (savedSlug || legacySlug);
   const isCrossEnv = formData.compareMode === 'cross-env';
 
@@ -853,6 +900,9 @@ module.exports = {
   generateRuntimeConfigs,
   cleanupRuntimeFiles,
   parseUrls,
+  stripUrlCredentials,
+  stripUrlCredentialsFromText,
+  sanitizeFormDataUrls,
   urlToLabel,
   parseSelectors,
   parseCustomViewports,

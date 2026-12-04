@@ -80,6 +80,29 @@ test("failed baseline writes preserve old bytes; successful updates archive the 
     await fs.remove(root);
   }
 });
+test("restorable versions are bounded, not one copy per run forever", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "ql-versions-")),
+    ref = path.join(root, "reference");
+  try {
+    await fs.outputFile(path.join(ref, "image.png"), "v0");
+    const versions = [];
+    for (let i = 1; i <= 7; i += 1) {
+      const result = await update(ref, (stage) =>
+        fs.writeFile(path.join(stage, "image.png"), `v${i}`),
+      );
+      versions.push(result.version);
+    }
+    const kept = (await fs.readdir(ref + ".versions", { withFileTypes: true }))
+      .filter((e) => e.isDirectory() && /^\d{14}-[a-f0-9]{8}$/.test(e.name))
+      .map((e) => e.name)
+      .sort();
+    assert.ok(kept.length <= 5, `expected at most 5 versions, found ${kept.length}`);
+    assert.ok(versions.slice(-1)[0] !== kept[0], "the newest versions are the ones kept");
+    assert.equal(await fs.readFile(path.join(ref, "image.png"), "utf8"), "v7");
+  } finally {
+    await fs.remove(root);
+  }
+});
 test("concurrent baseline writers are rejected", async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "ql-lock-")),
     ref = path.join(root, "reference");

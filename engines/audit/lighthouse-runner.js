@@ -1,9 +1,5 @@
 'use strict';
 
-try {
-  require('../../stealth-patch.js');
-} catch (_) {}
-
 /**
  * lighthouse-runner.js — Google Lighthouse per URL, measured on real content.
  *
@@ -94,10 +90,17 @@ function basicAuthHeader(auth) {
   return 'Basic ' + Buffer.from(`${auth.username}:${auth.password || ''}`).toString('base64');
 }
 
+/** Lighthouse embeds its whole settings object in the LHR we persist. */
+function stripLhrCredentials(lhr) {
+  if (!lhr || !lhr.configSettings || !lhr.configSettings.extraHeaders) return lhr;
+  return { ...lhr, configSettings: { ...lhr.configSettings, extraHeaders: null } };
+}
+
 function readSessionCookies() {
-  for (const root of [path.resolve(__dirname, '../../'), process.cwd()]) {
+  const { BACKSTOP_DATA } = require('../../src/utils/project-paths');
+  for (const root of [BACKSTOP_DATA, path.join(process.cwd(), 'backstop_data')]) {
     try {
-      const cookies = JSON.parse(fs.readFileSync(path.join(root, 'backstop_data', 'cookies.json'), 'utf8'));
+      const cookies = JSON.parse(fs.readFileSync(path.join(root, 'cookies.json'), 'utf8'));
       if (Array.isArray(cookies) && cookies.length) return cookies;
     } catch (_) { /* try the next location */ }
   }
@@ -191,7 +194,6 @@ async function auditOnce(lighthouse, url, options) {
       '--disable-extensions', '--no-first-run', '--no-default-browser-check',
       '--disable-background-networking', '--mute-audio',
       `--remote-debugging-port=${port}`,
-      '--disable-blink-features=AutomationControlled',
       `--user-agent=${browserProfile.USER_AGENT}`,
     ],
   });
@@ -211,6 +213,11 @@ async function auditOnce(lighthouse, url, options) {
       e.auditStatus = AUDIT_STATUS.INFRASTRUCTURE;
       throw e;
     }
+
+    // Identity for the pre-flight page and site-only headers for every page in
+    // this profile, including the tab Lighthouse opens (Playwright attaches
+    // to it). Lighthouse's own emulatedUserAgent covers the measured load.
+    await browserProfile.prepareContext(context);
 
     const cookies = readSessionCookies();
     if (cookies.length) await context.addCookies(cookies).catch(() => {});
@@ -262,12 +269,16 @@ async function auditOnce(lighthouse, url, options) {
       throw error;
     }
 
-    const lhr = runnerResult.lhr;
-    if (lhr.runtimeError) {
-      const error = new Error('Lighthouse could not audit the target: ' + (lhr.runtimeError.message || lhr.runtimeError.code));
+    const rawLhr = runnerResult.lhr;
+    if (rawLhr.runtimeError) {
+      const error = new Error('Lighthouse could not audit the target: ' + (rawLhr.runtimeError.message || rawLhr.runtimeError.code));
       error.auditStatus = AUDIT_STATUS.LIGHTHOUSE_RUNTIME;
       throw error;
     }
+    // Lighthouse copies every setting into the LHR, which we persist in
+    // audit-results.json and embed in the HTML report. The legacy
+    // all-origins mode puts an Authorization header in there: never write it.
+    const lhr = stripLhrCredentials(rawLhr);
     const documents = (lhr.audits && lhr.audits['network-requests'] && lhr.audits['network-requests'].details && lhr.audits['network-requests'].details.items) || [];
     const mainDocument = documents.find((item) => item.resourceType === 'Document');
     if (mainDocument && mainDocument.statusCode >= 400) {
@@ -494,6 +505,7 @@ function appendAuditHistory(historyPath, results, meta = {}) {
 
 module.exports = {
   runLighthouseAudits,
+  stripLhrCredentials,
   collectCategoryIssues,
   collectMetrics,
   classifyError,

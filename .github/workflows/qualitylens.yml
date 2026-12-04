@@ -49,3 +49,6 @@ jobs:
       - run: npx playwright install --with-deps chromium
       # The native tests use bin/qlens; set QL_NATIVE=off to test the JavaScript engines alone.
       - run: npm test
+      - run: npm run test:visual-engine
+      - name: Installer staging still works
+        run: npm run desktop:stage

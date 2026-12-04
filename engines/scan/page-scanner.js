@@ -25,7 +25,7 @@ const path = require('path');
 const { chromium } = require('playwright');
 const log = require('../../utils/logger');
 const browserProfile = require('../../utils/browser-profile');
-const { PROJECT_ROOT } = require('../../src/utils/project-paths');
+const { BACKSTOP_DATA } = require('../../src/utils/project-paths');
 const { preparePage, loadRuntimeConfig } = require('../visual/runtime/prepare-page');
 const { attachConsoleCapture, collectConsoleErrors, BLOCKING_TYPES } = require('../console/console-errors');
 const linkCollector = require('../link/collector');
@@ -46,7 +46,6 @@ const LAUNCH_ARGS = [
   '--mute-audio',
   '--hide-scrollbars',
   '--disable-features=Translate,BackForwardCache,AcceptCHFrame,MediaRouter,OptimizationHints',
-  '--disable-blink-features=AutomationControlled',
 ];
 
 // axe-core is evaluated as a string through the DevTools protocol, so a
@@ -111,6 +110,18 @@ async function auditAccessibility(page) {
 /** "Alive but guarded" — bot protection, not an outage. */
 const GUARDED_STATUS = new Set([401, 403, 429, 999]);
 
+/** Which bot-protection service answered, from its response headers ('' if none recognised). */
+function botWall(headers = {}) {
+  const h = Object.fromEntries(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), String(v)]));
+  if (/akamai/i.test(h.server || '') || Object.keys(h).some((k) => k.startsWith('x-akamai') || k === 'akamai-grn')) return 'Akamai';
+  if (/cloudflare/i.test(h.server || '') || h['cf-mitigated'] || h['cf-ray']) return 'Cloudflare';
+  if (h['x-iinfo'] || /incapsula|imperva/i.test(h['x-cdn'] || '')) return 'Imperva';
+  if (h['x-datadome'] || /datadome/i.test(h.server || '')) return 'DataDome';
+  if (h['x-px-blocked'] || Object.keys(h).some((k) => k.startsWith('x-px'))) return 'HUMAN (PerimeterX)';
+  if (/awselb|cloudfront/i.test(h.server || '') && h['x-amzn-waf-action']) return 'AWS WAF';
+  return '';
+}
+
 const clamp = (value, min, max, fallback) => {
   const n = Number(value);
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
@@ -130,7 +141,7 @@ function writeJson(dir, name, data) {
 
 function readCookies() {
   try {
-    const cookies = JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT, 'backstop_data', 'cookies.json'), 'utf8'));
+    const cookies = JSON.parse(fs.readFileSync(path.join(BACKSTOP_DATA, 'cookies.json'), 'utf8'));
     return Array.isArray(cookies) ? cookies : [];
   } catch (_) {
     return [];
@@ -200,6 +211,8 @@ async function readPageFacts(page) {
 /**
  * Grade one page × viewport.
  *   down          not reachable, an HTTP error, or an access-denied document
+ *   untested      the site answered but refused the browser, so no content was
+ *                 checked (bot wall, login or rate limit) — never a pass
  *   needs-review  loaded but slow, blank, missing its heading, or erroring
  *   healthy       everything above is fine
  */
@@ -207,7 +220,8 @@ function gradeHealth(record, slowMs) {
   const reasons = [];
   let verdict = 'healthy';
   const worse = (next) => {
-    if (next === 'down' || (next === 'needs-review' && verdict === 'healthy')) verdict = next;
+    if (next === 'down' || next === 'untested') verdict = next;
+    else if (next === 'needs-review' && verdict === 'healthy') verdict = next;
   };
 
   if (record.navigationError) {
@@ -218,9 +232,12 @@ function gradeHealth(record, slowMs) {
   if (record.accessDenied) {
     worse('down');
     reasons.push(record.accessDenied);
+  } else if (GUARDED_STATUS.has(record.status) && record.botProtection) {
+    worse('untested');
+    reasons.push(`HTTP ${record.status} from ${record.botProtection} bot protection: the site refused the automated browser, so this page was not tested. If you own the site, allowlist QualityLens there and add the header under New scan → Access → Site headers.`);
   } else if (GUARDED_STATUS.has(record.status)) {
-    worse('needs-review');
-    reasons.push(`HTTP ${record.status}: the page is alive but guarded (login, bot protection or rate limit).`);
+    worse('untested');
+    reasons.push(`HTTP ${record.status}: the page is alive but guarded (login, bot protection or rate limit), so its content was not tested.`);
   } else if (record.status >= 400) {
     worse('down');
     reasons.push(`HTTP ${record.status}`);
@@ -280,6 +297,7 @@ async function scanTarget(browser, target, viewport, cfg, shared) {
   if (credentials) contextOptions.httpCredentials = credentials;
 
   const context = await browser.newContext(contextOptions);
+  await browserProfile.prepareContext(context, { userAgent: contextOptions.userAgent });
   const guard = setTimeout(() => context.close().catch(() => {}), shared.targetTimeoutMs);
   let page;
   try {
@@ -311,6 +329,7 @@ async function scanTarget(browser, target, viewport, cfg, shared) {
 
     if (!health.navigationError) {
       health.status = response ? response.status() : null;
+      if (response && GUARDED_STATUS.has(health.status)) health.botProtection = botWall(await response.allHeaders().catch(() => ({})));
       const finalUrl = page.url();
       if (finalUrl.split('#')[0].replace(/\/$/, '') !== target.url.split('#')[0].replace(/\/$/, '')) health.redirectedTo = finalUrl;
       await page.waitForLoadState('load', { timeout: 12000 }).catch(() => {});
@@ -603,4 +622,4 @@ async function runScan(options = {}) {
   return { total: targets.length, scanned: results.length, failed, results, checks };
 }
 
-module.exports = { runScan, gradeHealth, safeName, classifyNavigationError, GUARDED_STATUS, auditAccessibility };
+module.exports = { runScan, gradeHealth, safeName, classifyNavigationError, GUARDED_STATUS, auditAccessibility, botWall, launchArgs: LAUNCH_ARGS };

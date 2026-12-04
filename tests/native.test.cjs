@@ -100,13 +100,17 @@ test('native crawler is bounded, scope-safe and respects robots.txt', { skip }, 
 });
 
 test('cancelling a native crawl returns the partial result, marked partial', { skip }, async () => {
-  // Every page is slow and links to five more, so the crawl cannot finish.
+  // The first pages (and robots.txt) answer immediately so the partial result
+  // is deterministic; later pages are slow enough that the crawl cannot finish
+  // before the cancellation is sent.
+  let requests = 0;
   const server = http.createServer((req, res) => {
     const n = Number((req.url.match(/\/p(\d+)/) || [0, 0])[1]);
+    const delay = requests++ < 3 ? 0 : 400;
     setTimeout(() => {
       res.writeHead(200, { 'Content-Type': 'text/html' });
       res.end(`<title>p${n}</title>` + [1, 2, 3, 4, 5].map((i) => `<a href="/p${n * 5 + i}">x</a>`).join(''));
-    }, 150);
+    }, delay);
   });
   await listenSafe(server);
   const origin = `http://127.0.0.1:${server.address().port}`;

@@ -1,6 +1,7 @@
 name: Release
-# Push a tag such as v1.2.0 to build and publish the native engine for every
-# platform, with a SHA256SUMS file. Nothing here runs on ordinary pushes.
+# Push a tag such as v3.0.1 to build the native engines and the signed Windows
+# installer, then publish a draft release with SHA256SUMS. Nothing here runs on
+# ordinary pushes. See RELEASE.md for the certificate secrets and smoke test.
 on:
   push:
     tags: ['v*']
@@ -40,8 +41,127 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  desktop:
+    name: Windows installer
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    # Secrets are given only to the steps that sign, never to the job: npm ci
+    # and the build run third-party install scripts that must not see them.
+    # SIGNING_MODE (repository variable): 'azure' (recommended), 'pfx'
+    # (legacy/internal certificates only) or unset (unsigned build).
+    env:
+      SIGNING_MODE: ${{ vars.SIGNING_MODE || '' }}
+      # Everything that ends up on a user's disk and runs: the app, the native
+      # engine (inside the installer), then the installer itself. node.exe is
+      # already signed by the OpenJS Foundation.
+      INNER_FILES: |
+        ${{ github.workspace }}\desktop\target\release\qualitylens-desktop.exe
+        ${{ github.workspace }}\desktop\stage\app\bin\qlens.exe
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install chromium --only-shell
+      - name: Stage the app and build the executable (no installer yet)
+        run: |
+          npm run desktop:stage
+          cd desktop
+          npx --no-install tauri build --no-bundle
+
+      - name: Azure login (OIDC, no stored secret)
+        if: env.SIGNING_MODE == 'azure'
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Sign the app and native engine (Azure Artifact Signing)
+        if: env.SIGNING_MODE == 'azure'
+        uses: azure/artifact-signing-action@v2
+        with:
+          endpoint: ${{ secrets.AZURE_ENDPOINT }}
+          signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_CERTIFICATE_PROFILE }}
+          files: ${{ env.INNER_FILES }}
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+      - name: Sign the app and native engine (legacy PFX)
+        if: env.SIGNING_MODE == 'pfx'
+        shell: powershell
+        env:
+          SIGNING_CERTIFICATE_BASE64: ${{ secrets.SIGNING_CERTIFICATE_BASE64 }}
+          SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.SIGNING_CERTIFICATE_PASSWORD }}
+          SIGNING_CERTIFICATE_SHA1: ${{ secrets.SIGNING_CERTIFICATE_SHA1 }}
+        run: ./scripts/sign-pfx.ps1 -Files ($env:INNER_FILES -split "`n" | Where-Object { $_.Trim() })
+
+      # Signing changes qlens.exe, so its recorded checksum must follow, or the
+      # app reports "does not match its recorded checksum" after install.
+      - name: Record the native engine checksum
+        shell: powershell
+        run: |
+          $exe = 'desktop\stage\app\bin\qlens.exe'
+          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+          [IO.File]::WriteAllText("$exe.sha256", "$hash  qlens.exe`n")
+          Get-Content "$exe.sha256"
+
+      - name: Build the installer from the signed files
+        run: |
+          cd desktop
+          npx --no-install tauri bundle
+
+      - name: Sign the installer (Azure Artifact Signing)
+        if: env.SIGNING_MODE == 'azure'
+        uses: azure/artifact-signing-action@v2
+        with:
+          endpoint: ${{ secrets.AZURE_ENDPOINT }}
+          signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_CERTIFICATE_PROFILE }}
+          files-folder: ${{ github.workspace }}\desktop\target\release\bundle\nsis
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+      - name: Sign the installer (legacy PFX)
+        if: env.SIGNING_MODE == 'pfx'
+        shell: powershell
+        env:
+          SIGNING_CERTIFICATE_BASE64: ${{ secrets.SIGNING_CERTIFICATE_BASE64 }}
+          SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.SIGNING_CERTIFICATE_PASSWORD }}
+          SIGNING_CERTIFICATE_SHA1: ${{ secrets.SIGNING_CERTIFICATE_SHA1 }}
+        run: ./scripts/sign-pfx.ps1 -Files (Get-ChildItem desktop\target\release\bundle\nsis\*setup.exe).FullName
+
+      - name: Verify every signature and its timestamp
+        if: env.SIGNING_MODE == 'azure' || env.SIGNING_MODE == 'pfx'
+        shell: powershell
+        run: |
+          $signtool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe' | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+          $files = @($env:INNER_FILES -split "`n" | Where-Object { $_.Trim() }) + (Get-ChildItem desktop\target\release\bundle\nsis\*setup.exe).FullName
+          foreach ($f in $files) {
+            & $signtool verify /pa /tw $f.Trim()
+            if ($LASTEXITCODE -ne 0) { throw "signature verification failed for $f" }
+            if ((Get-AuthenticodeSignature $f.Trim()).TimeStamperCertificate -eq $null) { throw "no RFC 3161 timestamp on $f" }
+          }
+      - name: Mark an unsigned build
+        if: env.SIGNING_MODE != 'azure' && env.SIGNING_MODE != 'pfx'
+        run: echo "::warning::SIGNING_MODE is not set; this installer is UNSIGNED and must not be published as a release."
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-installer
+          path: desktop/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+
   publish:
-    needs: native
+    needs: [native, desktop]
     runs-on: ubuntu-latest
     permissions:
       contents: write

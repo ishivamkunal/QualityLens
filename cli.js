@@ -8,16 +8,11 @@ try {
   /* dotenv optional */
 }
 
-// Apply CDN/WAF Playwright stealth patch
+// The browser identifies itself honestly (utils/browser-profile.js). Nothing
+// here hides automation from the sites under test: a bot wall is reported as
+// "not tested", never evaded.
 const path = require("path");
 const fs = require("fs");
-const patchPath = path.join(__dirname, "stealth-patch.js").replace(/\\/g, "/");
-if (fs.existsSync(patchPath)) {
-  require(patchPath);
-  if (!(process.env.NODE_OPTIONS || "").includes(patchPath))
-    process.env.NODE_OPTIONS =
-      (process.env.NODE_OPTIONS || "") + ` --require "${patchPath}"`;
-}
 
 /**
  * cli.js — QualityLens entry point
@@ -58,9 +53,9 @@ function readConfig() {
 /** A configured absolute path, or a fallback under backstop_data/. */
 function outPath(cfg, key, fallbackName) {
   const value = cfg.output && cfg.output[key];
-  return value
-    ? path.resolve(__dirname, value)
-    : path.join(__dirname, "backstop_data", fallbackName);
+  // Installed copies relocate the results folder; project-paths knows where.
+  const { BACKSTOP_DATA } = require("./src/utils/project-paths");
+  return value ? path.resolve(__dirname, value) : path.join(BACKSTOP_DATA, fallbackName);
 }
 
 /** Basic-auth header and the hosts it may be sent to (never third parties). */
@@ -333,7 +328,8 @@ async function main() {
       });
       log.success("Health report: " + report.htmlPath);
       log.info("Summary: " + JSON.stringify(report.summary));
-      process.exit(report.summary.down > 0 ? 1 : 0);
+      // A page the site refused is a page that was never tested: it cannot pass.
+  process.exit(report.summary.down > 0 || report.summary.untested > 0 ? 1 : 0);
     }
 
     // ── a11y ───────────────────────────────────────────────────────────────

@@ -58,8 +58,13 @@ test('the absolute changed-pixel floor fails a small change the percentage passe
 });
 
 function selfSignedServer(t) {
-  let openssl = 'openssl';
-  try { execFileSync(openssl, ['version'], { stdio: 'ignore' }); } catch (_) { t.skip('openssl not available'); return null; }
+  // PATH first, then the copy every Git for Windows install carries.
+  const candidates = ['openssl', ...(process.platform === 'win32' ? [
+    path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Git', 'usr', 'bin', 'openssl.exe'),
+    path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Git', 'mingw64', 'bin', 'openssl.exe'),
+  ] : [])];
+  const openssl = candidates.find((c) => { try { execFileSync(c, ['version'], { stdio: 'ignore' }); return true; } catch (_) { return false; } });
+  if (!openssl) { t.skip('openssl not available'); return null; }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ql-tls-'));
   const key = path.join(dir, 'k.pem');
   const cert = path.join(dir, 'c.pem');

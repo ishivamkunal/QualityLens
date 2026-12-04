@@ -27,15 +27,16 @@ computer.
 
 ### Desktop app (Windows)
 
-Run `QualityLens_<version>_x64-setup.exe` (about 64 MB). It installs for your
-user only, with no administrator rights, and includes its own Node.js. The first
-start downloads the browser engine once (about 150 MB). Saved setups live in
-`%APPDATA%\dev.qualitylens.desktop\saved-configs` and run results stay in the
-install folder; uninstalling keeps both. The installer is not code-signed yet,
-so Windows SmartScreen asks for confirmation on first run.
+Run `QualityLens_<version>_x64-setup.exe`. It installs for your user only, with
+no administrator rights, and includes Node.js plus a pinned headless Chromium
+shell, so the first start works offline. Saved setups and run results live under
+`%APPDATA%\com.qualitylens.desktop\` and survive uninstall; delete that folder
+yourself if you want the data gone. The release workflow signs the installer
+when a code-signing certificate is configured (see `RELEASE.md`); until then,
+SmartScreen will warn on first run.
 
-Build it yourself with `npm run desktop:build` (needs Rust; the result is in
-`desktop/target/release/bundle/nsis/`).
+Build it yourself with `npm run desktop:build` (needs Rust and the Playwright
+headless shell; the result is in `desktop/target/release/bundle/nsis/`).
 
 ### From source
 

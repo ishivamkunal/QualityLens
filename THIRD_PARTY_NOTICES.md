@@ -9,7 +9,7 @@ each under its own licence. Nothing here is relicensed.
 |---|---|---|
 | BackstopJS (vendored fork, `forks/backstopjs`) | visual capture and comparison runner | MIT — `forks/backstopjs/LICENSE`, copyright Garris Shipon and contributors |
 | Playwright / playwright-core | browser automation | Apache-2.0 |
-| Chromium (downloaded by Playwright on first use) | browser engine | BSD-3-Clause and others, see `chrome://credits` |
+| Chromium headless shell (bundled in the Windows installer under `browsers/`; downloaded by Playwright on first use in a source checkout) | browser engine | BSD-3-Clause and others; the full credits ship beside the binary as `LICENSE.headless_shell` |
 | Lighthouse | performance, SEO and best-practice audits | Apache-2.0 |
 | axe-core | WCAG accessibility rules | MPL-2.0 — unmodified; source at https://github.com/dequelabs/axe-core |
 | ExcelJS | spreadsheet export | MIT |

@@ -153,6 +153,7 @@ async function execute(run, project, options) {
             };
         }
         context = await browser.newContext({...(browserName === 'chromium' ? browserProfile.contextOptions() : {}), ...device});
+        await browserProfile.prepareContext(context, { userAgent: device.userAgent });
         await context.route("**/*", async (route) => {
           try {
             await validateUrl(route.request().url(), hosted);
@@ -205,6 +206,7 @@ async function execute(run, project, options) {
         bypassCSP: run.type === "accessibility",
         recordVideo: { dir: path.join(dir, "video") },
       });
+      if (run.browser === 'chromium') await browserProfile.prepareContext(context);
       if (run.type === "accessibility")
         run.instrumentation = {
           cspBypassed: true,

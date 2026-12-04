@@ -9,6 +9,18 @@ const versionId = () =>
   new Date().toISOString().replace(/[^0-9]/g, "") +
   "-" +
   crypto.randomBytes(4).toString("hex");
+// Restorable versions are useful; an unbounded copy of every baseline is not.
+const VERSIONS_TO_KEEP = Math.max(1, Number(process.env.QL_BASELINE_VERSIONS_TO_KEEP) || 5);
+async function pruneVersions(versions) {
+  const entries = await fs.readdir(versions, { withFileTypes: true });
+  const dirs = entries
+    .filter((e) => e.isDirectory() && /^\d{14}-[a-f0-9]{8}$/.test(e.name))
+    .map((e) => e.name)
+    .sort();
+  for (const name of dirs.slice(0, Math.max(0, dirs.length - VERSIONS_TO_KEEP))) {
+    await fs.remove(path.join(versions, name));
+  }
+}
 async function update(reference, operation, metadata = {}) {
   reference = path.resolve(reference);
   await fs.ensureDir(path.dirname(reference));
@@ -47,6 +59,7 @@ async function update(reference, operation, metadata = {}) {
     await fs.rename(stage, reference);
     committed = true;
     if (moved) await fs.remove(backup);
+    try { await pruneVersions(versions); } catch (e) { /* retention must not fail the commit */ }
     return { version: id, reference };
   } catch (e) {
     if (moved && !committed) await fs.rename(backup, reference);

@@ -56,6 +56,44 @@ fn locate(app: &tauri::AppHandle) -> (PathBuf, PathBuf) {
     (repo.canonicalize().unwrap_or(repo), PathBuf::from("node"))
 }
 
+/// Builds before 3.0.0 kept setups under the `dev.qualitylens.desktop`
+/// identifier and runs inside the install folder. Bring both forward once, so
+/// an upgrade never appears to lose a user's work. Never deletes a setup;
+/// results are moved (same volume) and left in place if a move is impossible.
+fn migrate_legacy(data_dir: &Path, app_dir: &Path, setups: &Path, results: &Path) -> Vec<String> {
+    let mut notes = Vec::new();
+    let empty = |p: &Path| std::fs::read_dir(p).map(|mut d| d.next().is_none()).unwrap_or(true);
+
+    if let Some(parent) = data_dir.parent() {
+        let old = parent.join("dev.qualitylens.desktop").join("saved-configs");
+        if let Ok(entries) = std::fs::read_dir(&old) {
+            let mut copied = 0;
+            for e in entries.flatten() {
+                let target = setups.join(e.file_name());
+                if e.path().is_file() && !target.exists() && std::fs::copy(e.path(), &target).is_ok() {
+                    copied += 1;
+                }
+            }
+            if copied > 0 {
+                notes.push(format!("Copied {copied} saved setup(s) from {}", old.display()));
+            }
+        }
+    }
+
+    let old_results = app_dir.join("backstop_data");
+    if old_results.is_dir() && !empty(&old_results) && empty(results) {
+        let _ = std::fs::remove_dir(results);
+        match std::fs::rename(&old_results, results) {
+            Ok(()) => notes.push(format!("Moved earlier runs from {} to {}", old_results.display(), results.display())),
+            Err(e) => {
+                let _ = std::fs::create_dir_all(results);
+                notes.push(format!("Earlier runs remain in {} (could not move: {e})", old_results.display()));
+            }
+        }
+    }
+    notes
+}
+
 fn command(node: &Path, app_dir: &Path, args: &[&str]) -> Command {
     let mut cmd = Command::new(node);
     cmd.args(args).current_dir(app_dir).env("VQA_SKIP_OPEN", "1").env("FORCE_COLOR", "0");
@@ -75,7 +113,10 @@ fn say(window: &WebviewWindow, js_fn: &str, text: &str) {
 
 /// Browser checks need Playwright's Chromium. Download it once if missing.
 fn ensure_browser(node: &Path, app_dir: &Path, window: &WebviewWindow) -> Result<(), String> {
-    let probe = command(node, app_dir, &["-e", "const fs=require('fs');const p=require('playwright').chromium.executablePath();process.exit(fs.existsSync(p)?0:3)"])
+    // A bundled headless shell is enough: every engine in this app runs
+    // headless. Checking for it avoids a first-run download on installed
+    // copies, while the check below still works in development.
+    let probe = command(node, app_dir, &["-e", "const fs=require('fs'),path=require('path');const root=process.env.PLAYWRIGHT_BROWSERS_PATH||path.join(process.env.LOCALAPPDATA||'', 'ms-playwright');const exe=require('playwright').chromium.executablePath();const shell=fs.existsSync(root)&&fs.readdirSync(root).some(n=>n.startsWith('chromium_headless_shell-'));process.exit((fs.existsSync(exe)||shell)?0:3)"])
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status()
@@ -83,9 +124,9 @@ fn ensure_browser(node: &Path, app_dir: &Path, window: &WebviewWindow) -> Result
     if probe.success() {
         return Ok(());
     }
-    say(window, "qlStatus", "Downloading the browser engine (one time, about 150 MB)…");
+    say(window, "qlStatus", "Downloading the browser engine (one time, about 270 MB)…");
     let cli = app_dir.join("node_modules").join("playwright").join("cli.js");
-    let out = command(node, app_dir, &[&cli.to_string_lossy(), "install", "chromium"])
+    let out = command(node, app_dir, &[&cli.to_string_lossy(), "install", "chromium", "--only-shell"])
         .output()
         .map_err(|e| format!("Could not download the browser engine: {e}"))?;
     if out.status.success() {
@@ -162,7 +203,9 @@ fn show_main(app: &tauri::AppHandle) {
 fn answers(port: u16) -> bool {
     let Ok(mut s) = TcpStream::connect_timeout(&([127, 0, 0, 1], port).into(), Duration::from_millis(800)) else { return false };
     let _ = s.set_read_timeout(Some(Duration::from_secs(3)));
-    if s.write_all(b"GET /api/status HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n").is_err() {
+    // The Host header must carry the port: the server refuses any other Host
+    // (protection against DNS rebinding), and the window would never open.
+    if s.write_all(format!("GET /api/status HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n").as_bytes()).is_err() {
         return false;
     }
     let mut head = [0u8; 16];
@@ -171,6 +214,17 @@ fn answers(port: u16) -> bool {
 
 fn start_server(app: &tauri::AppHandle, window: &WebviewWindow, adopt: &dyn Fn(&Child)) -> Result<(u16, Child), String> {
     let (app_dir, node) = locate(app);
+    // Installed copies carry a headless Chromium shell next to the app. Point
+    // every child (the probe, the fallback download and the Node server) at it.
+    if let Ok(res) = app.path().resource_dir() {
+        let browsers = res.join("browsers");
+        let bundled = std::fs::read_dir(&browsers).ok().map(|entries| {
+            entries.flatten().any(|e| e.file_name().to_string_lossy().starts_with("chromium_headless_shell-"))
+        }).unwrap_or(false);
+        if bundled {
+            std::env::set_var("PLAYWRIGHT_BROWSERS_PATH", &browsers);
+        }
+    }
     ensure_browser(&node, &app_dir, window)?;
     say(window, "qlStatus", "Starting the local engine…");
 
@@ -190,6 +244,16 @@ fn start_server(app: &tauri::AppHandle, window: &WebviewWindow, adopt: &dyn Fn(&
     // Installed copies only; a debug build shares the repository's setups.
     if !cfg!(debug_assertions) {
         cmd.env("QL_SAVED_CONFIGS_DIR", &setups);
+        // Runs, screenshots, baselines and reports belong to the user, not to
+        // the install folder: uninstall must never destroy evidence.
+        let results = data_dir.join("backstop_data");
+        std::fs::create_dir_all(&results).map_err(|e| e.to_string())?;
+        for note in migrate_legacy(&data_dir, &app_dir, &setups, &results) {
+            if let Ok(mut f) = log.lock() {
+                let _ = writeln!(f, "[desktop] {note}");
+            }
+        }
+        cmd.env("QL_BACKSTOP_DATA_DIR", &results);
     }
     let mut child = cmd
         .stdout(Stdio::piped())
@@ -411,5 +475,44 @@ mod job {
                 CloseHandle(self.0);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::migrate_legacy;
+    use std::fs;
+
+    #[test]
+    fn legacy_setups_and_runs_come_forward_without_overwriting() {
+        let root = std::env::temp_dir().join(format!("ql-migrate-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let data = root.join("com.qualitylens.desktop");
+        let old_setups = root.join("dev.qualitylens.desktop").join("saved-configs");
+        let app = root.join("install").join("app");
+        let setups = data.join("saved-configs");
+        let results = data.join("backstop_data");
+        for d in [&old_setups, &app.join("backstop_data").join("run-1"), &setups, &results] {
+            fs::create_dir_all(d).unwrap();
+        }
+        fs::write(old_setups.join("a.json"), "old-a").unwrap();
+        fs::write(old_setups.join("b.json"), "old-b").unwrap();
+        fs::write(setups.join("b.json"), "new-b").unwrap();
+        fs::write(app.join("backstop_data").join("run-1").join("r.json"), "run").unwrap();
+
+        let notes = migrate_legacy(&data, &app, &setups, &results);
+        assert_eq!(fs::read_to_string(setups.join("a.json")).unwrap(), "old-a");
+        assert_eq!(fs::read_to_string(setups.join("b.json")).unwrap(), "new-b", "never overwrite a newer setup");
+        assert!(old_setups.join("a.json").exists(), "setups are copied, never deleted");
+        assert_eq!(fs::read_to_string(results.join("run-1").join("r.json")).unwrap(), "run");
+        assert_eq!(notes.len(), 2);
+
+        // Second start: nothing left to do, and existing results are never replaced.
+        fs::create_dir_all(app.join("backstop_data").join("run-2")).unwrap();
+        fs::write(app.join("backstop_data").join("run-2").join("x"), "x").unwrap();
+        let again = migrate_legacy(&data, &app, &setups, &results);
+        assert!(again.is_empty());
+        assert!(!results.join("run-2").exists());
+        let _ = fs::remove_dir_all(&root);
     }
 }

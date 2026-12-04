@@ -45,8 +45,12 @@ function runNative(args, options = {}) {
   return new Promise((resolve, reject) => {
     // Closing stdin asks qlens to stop and write its partial result; a hard
     // kill follows only if it does not exit within the grace period.
+    // The same browser identity as the capture engines (QL_SITE_HEADERS, when
+    // the run has site headers, is inherited from this process's env).
+    const { USER_AGENT, CLIENT_HINTS } = require('../../utils/browser-profile');
+    const identity = { QL_USER_AGENT: USER_AGENT, QL_SEC_CH_UA: CLIENT_HINTS['sec-ch-ua'], QL_SEC_CH_UA_PLATFORM: CLIENT_HINTS['sec-ch-ua-platform'] };
     const child = spawn(bin, ['--events', '--stdin-cancel', ...args, '--out', out], {
-      env: { ...process.env, ...(options.env || {}) },
+      env: { ...process.env, ...identity, ...(options.env || {}) },
       windowsHide: true,
       stdio: ['pipe', 'ignore', 'pipe'],
     });

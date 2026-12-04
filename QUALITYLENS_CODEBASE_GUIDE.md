@@ -464,8 +464,6 @@ QualityLens/
 ├── package.json / package-lock.json  dependency declarations and resolved tree
 ├── cli.js                           CLI command dispatcher
 ├── run.bat                          Windows startup convenience
-├── stealth-patch.js                 Playwright launch/context customization
-├── scripts/patch-backstop-stealth.js postinstall dependency patch
 ├── studio/
 │   ├── dashboard.html               HTML, CSS, browser JS in one file
 │   ├── server.js                    HTTP API and run orchestration
@@ -522,11 +520,9 @@ The server uses `STUDIO_PORT` or port 7891. It can open the browser unless `VQA_
 
 **Launcher caution:** `run.bat` attempts to free port 7891 by killing the process listening there. It does not verify that the process is QualityLens. When learning or running several local applications, prefer `npm run studio` and choose an unused port.
 
-### Why installation modifies a dependency
+### Installation does not modify dependencies
 
-The postinstall script prepends a guarded `require` into BackstopJS’s `runPlaywright.js`. It first checks whether its marker already exists; that makes repeated installation attempts idempotent for the marker.
-
-The patch couples the project to a dependency’s internal file path. It should be rechecked when BackstopJS changes. The intended relative import may not reach the project root from every dependency layout; the project also loads its patch through `NODE_OPTIONS`. Do not claim this is a guaranteed anti-bot bypass.
+Earlier versions ran a postinstall script that patched BackstopJS and injected a "stealth" module into every Node process through `NODE_OPTIONS`, hiding `navigator.webdriver`. That was removed in 3.0.0: QualityLens presents one honest browser identity (`utils/browser-profile.js`) and reports a bot wall as **not tested**. `tests/no-evasion.test.cjs` fails if any evasion code returns.
 
 Use `npm ci` for a reproducible install from a compatible lockfile. Use `npm install` when intentionally changing dependencies. Browser availability is separate: Playwright and Lighthouse need launchable browsers, not just JavaScript packages.
 

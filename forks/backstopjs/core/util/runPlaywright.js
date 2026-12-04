@@ -156,6 +156,12 @@ async function processScenarioView (scenario, variantOrScenarioLabelSafe, scenar
     ? await require(path.resolve(engineScriptsPath, contextOptionsScript))(scenario, viewport, isReference)
     : {};
   const browserContext = await browser.newContext({ ...engineOptions.contextOptions, ...config.contextOptions, ...scenario.contextOptions, ignoreHTTPSErrors, storageState, ...runtimeContextOptions });
+  // QualityLens: one consistent browser identity and site-only request
+  // headers. Optional, so the fork still runs on its own.
+  try {
+    const { prepareContext } = require('../../../../utils/browser-profile');
+    await prepareContext(browserContext, { userAgent: (scenario.contextOptions && scenario.contextOptions.userAgent) || (config.contextOptions && config.contextOptions.userAgent) });
+  } catch (_) {}
   const page = await browserContext.newPage();
 
   await page.setViewportSize({ width: VP_W, height: VP_H });

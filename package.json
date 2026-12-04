@@ -5,7 +5,6 @@
   "description": "QualityLens \u2014 a local website quality suite for visual regression, links, console errors, images, layout, and Lighthouse audits",
   "private": false,
   "scripts": {
-    "postinstall": "node scripts/patch-backstop-stealth.js",
     "studio": "node cli.js studio",
     "test": "node --test tests/*.test.cjs platform/*.test.js",
     "native:build": "cargo build --release --manifest-path native/Cargo.toml",

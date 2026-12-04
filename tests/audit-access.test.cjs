@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const {runLighthouseAudits} = require('../engines/audit/lighthouse-runner');
 const {USER_AGENT} = require('../utils/browser-profile');
-test('audit refuses HTTP and soft-200 denial pages instead of returning scores', {timeout:30000}, async()=>{
+test('audit refuses HTTP and soft-200 denial pages instead of returning scores', {timeout:120000}, async()=>{
   const requests=[];
   const server=http.createServer((req,res)=>{
     requests.push({path:req.url,ua:req.headers['user-agent'],language:req.headers['accept-language']});

@@ -21,7 +21,12 @@ for (let i = 0; i < 10; i++) {
 }
 
 // ── Top-level directories ──────────────────────────────────────────────────────
-const BACKSTOP_DATA    = path.join(PROJECT_ROOT, 'backstop_data');
+// Installed copies put results in the user's app-data folder, so uninstalling
+// the program can never delete a customer's runs, baselines or reports. The
+// HTTP route is still /backstop_data/ — only the physical folder moves.
+const BACKSTOP_DATA    = process.env.QL_BACKSTOP_DATA_DIR
+  ? path.resolve(process.env.QL_BACKSTOP_DATA_DIR)
+  : path.join(PROJECT_ROOT, 'backstop_data');
 const STUDIO_DIR       = path.join(PROJECT_ROOT, 'studio');
 const ENGINES_DIR      = path.join(PROJECT_ROOT, 'engines');
 const SRC_DIR          = path.join(PROJECT_ROOT, 'src');

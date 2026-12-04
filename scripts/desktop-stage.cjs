@@ -13,6 +13,7 @@
  */
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
@@ -22,7 +23,11 @@ const APP = path.join(STAGE, 'app');
 const RUNTIME = path.join(STAGE, 'runtime');
 const EXE = process.platform === 'win32' ? 'qlens.exe' : 'qlens';
 
-const FILES = ['package.json', 'package-lock.json', 'cli.js', 'stealth-patch.js', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'README.md', '.env.example'];
+const FILES = [
+  'package.json', 'package-lock.json', 'cli.js',
+  'LICENSE', 'THIRD_PARTY_NOTICES.md', 'README.md', '.env.example',
+  'SECURITY.md', 'PRIVACY.md', 'TERMS.md',
+];
 const DIRS = ['studio', 'engines', 'src', 'utils', 'platform'];
 // Parts of the fork that are not needed to run it.
 const SKIP_FORK = new Set(['test', 'test-results', 'docker', 'examples', 'old_splash_page_v2.0', '.git', '.github']);
@@ -40,6 +45,17 @@ function copy(from, to, filter = () => true) {
       return true;
     },
   });
+}
+
+/** The exact headless-shell revision Playwright expects at runtime. */
+function headlessShellRevision() {
+  const pkg = resolvePackage('playwright-core', ROOT);
+  if (!pkg) return null;
+  try {
+    const browsers = JSON.parse(fs.readFileSync(path.join(pkg, 'browsers.json'), 'utf8'));
+    const entry = browsers.browsers.find((b) => b.name === 'chromium-headless-shell');
+    return entry ? entry.revision : null;
+  } catch (_) { return null; }
 }
 
 /** Directory of package `name` as required from `fromDir` (Node resolution). */
@@ -118,6 +134,19 @@ function main() {
     return !SKIP_FORK.has(top) && top !== 'node_modules';
   });
   console.log(`${packages.size} production packages`);
+
+  // Bundle the one browser binary every engine uses. Only the pinned
+  // headless shell is copied (about 270 MB, not the full 700 MB browser).
+  const revision = headlessShellRevision();
+  const cache = process.env.PLAYWRIGHT_BROWSERS_PATH
+    || path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'ms-playwright');
+  const shell = revision && path.join(cache, `chromium_headless_shell-${revision}`);
+  if (shell && fs.existsSync(shell)) {
+    copy(shell, path.join(STAGE, 'browsers', path.basename(shell)));
+    console.log(`bundled ${path.basename(shell)} (offline first run)`);
+  } else {
+    console.warn('No bundled Chromium shell found; the installed app will download it on first start. Run: npx playwright install chromium --only-shell');
+  }
 
   // Node.js itself.
   copy(process.execPath, path.join(RUNTIME, path.basename(process.execPath)));

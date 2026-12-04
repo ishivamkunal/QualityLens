@@ -314,6 +314,7 @@ async fn run(cli: Cli) -> Result<()> {
                         authorization,
                         auth_hosts: auth_hosts.into_iter().map(|h| h.to_lowercase()).collect(),
                         strict_tls,
+                        site: links::SITE_HEADERS.clone(),
                         ..Default::default()
                     },
                     deadline: deadline_sec.map(Duration::from_secs),

@@ -113,7 +113,7 @@ const SEVERITY_RANK = { critical: 0, major: 1, minor: 2 };
  */
 function groupVisualChanges(visualFindings) {
   for (const f of visualFindings) {
-    if (!f.flake || f.flake.stable) continue;
+    if (!f.flake || f.flake.stable || f.flake.status === 'unknown') continue;
     const moving = new Set(f.flake.selectors || []);
     for (const c of f.causes) if (moving.has(c.selector) && c.kind !== 'shift') { c.kind = 'flaky'; c.summary = `unstable — ${c.summary}`; }
   }
@@ -144,8 +144,9 @@ function buildFindings(runDir, serveBase) {
     const reasons = [...new Set(bad.flatMap((c) => c.reasons || []))];
     add({
       engine: 'health',
-      severity: page.verdict === 'down' ? 'critical' : 'major',
-      title: page.verdict === 'down' ? 'Page is down' : 'Page needs review',
+      severity: page.verdict === 'down' || page.verdict === 'untested' ? 'critical' : 'major',
+      title: page.verdict === 'down' ? 'Page is down'
+        : page.verdict === 'untested' ? 'Page was not tested (access refused)' : 'Page needs review',
       detail: reasons.join(' '),
       page: page.pageUrl,
       pageLabel: page.pageLabel,
@@ -378,6 +379,9 @@ function buildFindings(runDir, serveBase) {
     const file = captureName(pair);
     const hit = (flake.pairs || []).find((p) => p.fileName === file);
     if (!hit) return {};
+    if (hit.stable === null || hit.stable === undefined) {
+      return { flake: { status: 'unknown', reason: hit.reason || 'retry capture missing' } };
+    }
     if (hit.stable) return { flake: { stable: true } };
     let selectors = [];
     try {
@@ -452,7 +456,7 @@ function scoreRun(runDir) {
 
   const health = readJson(path.join(runDir, 'health-results.json'));
   if (health && health.pages && health.pages.length) {
-    const value = { healthy: 100, 'needs-review': 65, down: 0 };
+    const value = { healthy: 100, 'needs-review': 65, down: 0, untested: 0 };
     engines.health = clamp(health.pages.reduce((n, p) => n + (value[p.verdict] ?? 50), 0) / health.pages.length);
   }
 

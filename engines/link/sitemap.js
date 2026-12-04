@@ -1,9 +1,5 @@
 'use strict';
 
-try {
-  require('../../stealth-patch.js');
-} catch (_) {}
-
 const http = require('http');
 const https = require('https');
 const zlib = require('zlib');
@@ -128,18 +124,30 @@ function requestBody(urlStr, { headers, rejectUnauthorized, timeoutMs }) {
 }
 
 async function fetchFollow(urlStr, opts = {}) {
-  const headers = buildHeaders(opts.auth, opts.userAgent);
-  try {
-    const origin = new URL(urlStr).origin;
-    headers.Referer = origin + '/';
-    if (headers['Sec-Fetch-Site']) headers['Sec-Fetch-Site'] = 'same-origin';
-  } catch (_) { /* ignore */ }
   const timeoutMs = opts.timeoutMs || 15000;
+  // Credentials belong to the origin the user asked about, not to any origin
+  // a redirect or a sitemap index happens to point at. A different port is a
+  // different service even when the hostname is the same.
+  let authOrigin = '';
+  try { authOrigin = new URL(urlStr).origin; } catch (_) { /* invalid URL is reported below */ }
   let currentUrl = urlStr;
 
   for (let hop = 0; hop <= 10; hop += 1) {
+    // Rebuild headers per hop so nothing crosses to another origin and nothing
+    // survives into the certificate-lenient retry.
+    const headers = buildHeaders(null, opts.userAgent);
+    try {
+      const target = new URL(currentUrl);
+      headers.Referer = target.origin + '/';
+      if (headers['Sec-Fetch-Site']) headers['Sec-Fetch-Site'] = 'same-origin';
+      if (opts.auth && opts.auth.username && target.origin === authOrigin) {
+        const token = Buffer.from(`${opts.auth.username}:${opts.auth.password || ''}`).toString('base64');
+        headers.Authorization = `Basic ${token}`;
+      }
+    } catch (_) { /* ignore */ }
     let res = await requestBody(currentUrl, { headers, rejectUnauthorized: true, timeoutMs });
     if (res.error && res.code && TLS_ERROR_CODES.has(res.code)) {
+      delete headers.Authorization;
       res = await requestBody(currentUrl, { headers, rejectUnauthorized: false, timeoutMs });
     }
     if (res.error) return { error: res.error, code: res.code, finalUrl: currentUrl };
@@ -308,7 +316,6 @@ async function fetchSitemapPlaywright(urlStr, opts = {}) {
       args: [
         '--no-sandbox',
         '--disable-setuid-sandbox',
-        '--disable-blink-features=AutomationControlled',
         `--user-agent=${browserProfile.USER_AGENT}`,
       ],
     }));
@@ -316,10 +323,8 @@ async function fetchSitemapPlaywright(urlStr, opts = {}) {
       ...browserProfile.contextOptions(),
       ...(opts.auth?.username ? { httpCredentials: {username: opts.auth.username, password: opts.auth.password || '', origin: new URL(urlStr).origin} } : {}),
     });
-    await context.addInitScript(() => {
-      Object.defineProperty(navigator, 'webdriver', { get: () => false });
-    });
-    
+    await browserProfile.prepareContext(context);
+
     const page = await context.newPage();
     const response = await page.goto(urlStr, { waitUntil: 'domcontentloaded', timeout: opts.timeoutMs || 30000 });
     if (!response) {
@@ -358,7 +363,7 @@ async function fetchSitemap(inputUrl, opts = {}) {
     let res = await fetchFollow(candidate, { auth: opts.auth, timeoutMs: opts.timeoutMs });
     if (!res.error && res.status === 403) {
       onProgress(`${candidate} — HTTP 403 (bot wall); retrying as Googlebot...`);
-      res = await fetchFollow(candidate, { auth: opts.auth, timeoutMs: opts.timeoutMs, userAgent: GOOGLEBOT_UA });
+      res = await fetchFollow(candidate, { auth: null, timeoutMs: opts.timeoutMs, userAgent: GOOGLEBOT_UA });
     }
     if (res.error || res.status !== 200 || !res.body) {
       onProgress(`${candidate} — HTTP ${res.status || 'Error'} (${res.error || 'blocked/empty'}); retrying via Playwright...`);
@@ -389,7 +394,7 @@ async function fetchSitemap(inputUrl, opts = {}) {
         onProgress(`Fetching child ${fetched + 1}/${childSitemaps.length}...`);
         let c = await fetchFollow(child, { auth: opts.auth, timeoutMs: opts.timeoutMs });
         if (!c.error && c.status === 403) {
-          c = await fetchFollow(child, { auth: opts.auth, timeoutMs: opts.timeoutMs, userAgent: GOOGLEBOT_UA });
+          c = await fetchFollow(child, { auth: null, timeoutMs: opts.timeoutMs, userAgent: GOOGLEBOT_UA });
         }
         if (c.error || c.status !== 200 || !c.body) {
           onProgress(`Child sitemap fetch failed; retrying child via Playwright...`);

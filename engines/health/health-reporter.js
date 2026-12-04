@@ -13,9 +13,9 @@ const fs = require('fs');
 const path = require('path');
 const { esc, safeUrl, renderPage } = require('../report/theme');
 
-const ORDER = { down: 0, 'needs-review': 1, healthy: 2 };
-const LABEL = { down: 'Down', 'needs-review': 'Needs review', healthy: 'Healthy' };
-const TONE = { down: 'bad', 'needs-review': 'warn', healthy: 'good' };
+const ORDER = { down: 0, untested: 0, 'needs-review': 1, healthy: 2 };
+const LABEL = { down: 'Down', untested: 'Not tested', 'needs-review': 'Needs review', healthy: 'Healthy' };
+const TONE = { down: 'bad', untested: 'bad', 'needs-review': 'warn', healthy: 'good' };
 
 function readHealthData(dir) {
   const records = [];
@@ -41,7 +41,7 @@ function buildHealthResults(records) {
     page.checks.push({ ...record, verdict });
   }
   const list = Array.from(pages.values()).sort((a, b) => ORDER[a.verdict] - ORDER[b.verdict] || a.pageUrl.localeCompare(b.pageUrl));
-  const summary = { pages: list.length, checks: records.length, healthy: 0, 'needs-review': 0, down: 0, slowest: null };
+  const summary = { pages: list.length, checks: records.length, healthy: 0, 'needs-review': 0, untested: 0, down: 0, slowest: null };
   for (const page of list) summary[page.verdict] += 1;
   const timed = records.filter((r) => typeof r.loadMs === 'number').sort((a, b) => b.loadMs - a.loadMs);
   if (timed.length) {
@@ -76,12 +76,14 @@ function renderCheck(check) {
 
 function renderHtml(results, meta) {
   const s = results.summary;
-  const tone = s.down ? 'issues' : s['needs-review'] ? 'review' : 'clean';
+  const tone = s.down || s.untested ? 'issues' : s['needs-review'] ? 'review' : 'clean';
   const verdict = s.down
     ? `${s.down} page${s.down === 1 ? '' : 's'} down`
-    : s['needs-review']
-      ? `${s['needs-review']} page${s['needs-review'] === 1 ? '' : 's'} need review`
-      : `All ${s.pages} page${s.pages === 1 ? '' : 's'} healthy`;
+    : s.untested
+      ? `${s.untested} page${s.untested === 1 ? '' : 's'} not tested (access refused)`
+      : s['needs-review']
+        ? `${s['needs-review']} page${s['needs-review'] === 1 ? '' : 's'} need review`
+        : `All ${s.pages} page${s.pages === 1 ? '' : 's'} healthy`;
 
   const pagesHtml = results.pages.map((page) => {
     const link = safeUrl(page.pageUrl);
@@ -99,6 +101,7 @@ function renderHtml(results, meta) {
 <div class="tiles" role="group" aria-label="Filter by result">
   <button class="tile" data-filter="all" aria-pressed="true"><div class="n">${s.pages}</div><div class="l">Pages</div></button>
   <button class="tile bad" data-filter="down" aria-pressed="false"><div class="n">${s.down}</div><div class="l">Down</div></button>
+  <button class="tile bad" data-filter="untested" aria-pressed="false"><div class="n">${s.untested}</div><div class="l">Not tested</div></button>
   <button class="tile warn" data-filter="needs-review" aria-pressed="false"><div class="n">${s['needs-review']}</div><div class="l">Needs review</div></button>
   <button class="tile good" data-filter="healthy" aria-pressed="false"><div class="n">${s.healthy}</div><div class="l">Healthy</div></button>
 </div>

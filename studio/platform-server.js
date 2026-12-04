@@ -6,6 +6,14 @@ const path = require("node:path");
 const { createAccessControl } = require("./access-control");
 const { createPlatform } = require("../platform");
 
+function clearStaleSessionCookies() {
+  const { BACKSTOP_DATA } = require("../src/utils/project-paths");
+  const file = path.join(BACKSTOP_DATA, "cookies.json");
+  try {
+    if (fs.existsSync(file) && fs.readFileSync(file, "utf8").trim() !== "[]") fs.writeFileSync(file, "[]", "utf8");
+  } catch (_) {}
+}
+
 // One process, one port, one origin. The dashboard and the /api/v3 tools run
 // under a strict policy. Engine-owned paths (run artefacts and the engine API)
 // use a scoped policy because the generated HTML reports carry inline scripts.
@@ -139,6 +147,9 @@ function start(options = {}) {
     : "127.0.0.1";
   server.listen(port, host, () => {
     process.env.STUDIO_PORT = String(server.address().port);
+    // A run that ended abnormally (crash, window closed, power loss) never
+    // reached the end-of-run cleanup: never leave its session cookies at rest.
+    if (!access.hosted) clearStaleSessionCookies();
     console.log(
       `QualityLens · http://${host}:${server.address().port} · ${access.mode} mode · engine studio at /engines`,
     );

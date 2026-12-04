@@ -17,8 +17,7 @@
 
 const path = require('path');
 const fs   = require('fs');
-const { PROJECT_ROOT, runtimeConfigPath } = require('../../../src/utils/project-paths');
-const BACKSTOP_DATA = path.join(PROJECT_ROOT, 'backstop_data');
+const { BACKSTOP_DATA, runtimeConfigPath } = require('../../../src/utils/project-paths');
 const browserProfile = require('../../../utils/browser-profile');
 
 module.exports = async (page, scenario, viewport, isReference) => {
@@ -36,12 +35,12 @@ module.exports = async (page, scenario, viewport, isReference) => {
 
     await page.context().setExtraHTTPHeaders({ ...browserProfile.HEADERS, 'User-Agent': targetUA });
 
+    // Same user-agent in script as on the wire. navigator.webdriver is left
+    // alone: QualityLens does not hide that it is automated.
     await page.addInitScript((ua) => {
-      for (const [name, value] of [['webdriver', false], ['userAgent', ua]]) {
-        const descriptor = Object.getOwnPropertyDescriptor(navigator, name);
-        if (!descriptor || descriptor.configurable) {
-          Object.defineProperty(navigator, name, { get: () => value, configurable: true });
-        }
+      const descriptor = Object.getOwnPropertyDescriptor(navigator, 'userAgent');
+      if (!descriptor || descriptor.configurable) {
+        Object.defineProperty(navigator, 'userAgent', { get: () => ua, configurable: true });
       }
     }, targetUA);
 
@@ -49,7 +48,7 @@ module.exports = async (page, scenario, viewport, isReference) => {
       console.log(`[runtime-before] Applied Device Emulation for ${scenario.label}: ${targetViewport.width}x${targetViewport.height} (${targetUA.slice(0, 40)}...)`);
     }
   } catch (e) {
-    console.log(`[runtime-before] Failed to apply viewport/stealth overrides: ${e.message}`);
+    console.log(`[runtime-before] Failed to apply viewport/identity settings: ${e.message}`);
   }
 
   let cfg = {};

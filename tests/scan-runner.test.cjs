@@ -187,7 +187,7 @@ test('image verdicts separate broken, restricted and hidden-but-valid', () => {
 
 test('health grading and gate host matching', () => {
   assert.equal(gradeHealth({ navigationError: 'DNS' }, 5000).verdict, 'down');
-  assert.equal(gradeHealth({ status: 403, facts: { h1Visible: true, textLength: 500 } }, 5000).verdict, 'needs-review');
+  assert.equal(gradeHealth({ status: 403, facts: { h1Visible: true, textLength: 500 } }, 5000).verdict, 'untested');
   assert.equal(gradeHealth({ status: 200, loadMs: 9000, facts: { h1Visible: true, textLength: 500 } }, 5000).verdict, 'needs-review');
   assert.equal(gradeHealth({ status: 200, loadMs: 900, facts: { h1Visible: true, textLength: 500 } }, 5000).verdict, 'healthy');
   assert.equal(hostMatchesGate('stage.brand.com', 'brand.com'), true);

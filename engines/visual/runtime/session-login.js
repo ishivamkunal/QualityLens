@@ -1,9 +1,5 @@
 'use strict';
 
-try {
-  require('../../../stealth-patch.js');
-} catch (_) {}
-
 /**
  * engines/visual/runtime/session-login.js
  *
@@ -30,7 +26,6 @@ try {
  */
 
 const fs = require('fs');
-const path = require('path');
 const { chromium } = require('playwright');
 const browserProfile = require('../../../utils/browser-profile');
 
@@ -79,31 +74,11 @@ async function loginOne(lg, { executablePath, engineArgs, say }) {
     navTimeoutMs = 30000,
   } = lg;
 
-  // Resolve credential priority:
-  // 1. Command line arguments of the running process
-  // 2. Environment variables: LOGIN_EMAIL and LOGIN_PASSWORD
-  // 3. config.json fallback (never saved to disk, read in-memory)
-  let resolvedUser = process.argv[2] || process.env.LOGIN_EMAIL || user;
-  let resolvedPass = process.argv[3] || process.env.LOGIN_PASSWORD || pass;
-
-  if (!resolvedUser || !resolvedPass) {
-    let configObj = {};
-    const possiblePaths = [
-      path.resolve(__dirname, '../../config.json'),
-      path.resolve(__dirname, '../../../config.json'),
-      path.resolve(process.cwd(), 'config.json')
-    ];
-    for (const p of possiblePaths) {
-      if (fs.existsSync(p)) {
-        try {
-          configObj = JSON.parse(fs.readFileSync(p, 'utf8'));
-          break;
-        } catch (_) {}
-      }
-    }
-    if (!resolvedUser) resolvedUser = configObj.email || configObj.username || '';
-    if (!resolvedPass) resolvedPass = configObj.password || '';
-  }
+  // Credentials come from the run payload only. The previous argv/env/config
+  // fallbacks silently picked up `process.argv[2]` ("studio"/"engine") when
+  // called in-process by the dashboard, so the entered username never arrived.
+  const resolvedUser = user || '';
+  const resolvedPass = pass || '';
 
   if (!resolvedUser) return { key: credentialKey, ok: false, reason: 'no credentials' };
   if (!loginStartUrl) return { key: credentialKey, ok: false, reason: 'no login start URL' };
@@ -117,9 +92,7 @@ async function loginOne(lg, { executablePath, engineArgs, say }) {
       args: engineArgs || [],
     }));
     const context = await browser.newContext(browserProfile.contextOptions());
-    await context.addInitScript(() => {
-      Object.defineProperty(navigator, 'webdriver', { get: () => false });
-    });
+    await browserProfile.prepareContext(context);
     const page = await context.newPage();
     page.setDefaultNavigationTimeout(navTimeoutMs);
     await page.setViewportSize({ width: 1440, height: 900 });

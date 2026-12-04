@@ -11,7 +11,7 @@
 //! so the crawler cannot be turned into an internal-network scanner. Seeding
 //! on a private host (local or VPN testing) allows that host's network.
 
-use crate::links::{now_iso, DEFAULT_UA};
+use crate::links::{now_iso, IDENTITY};
 use anyhow::{bail, Result};
 use regex::Regex;
 use reqwest::{redirect::Policy, Client};
@@ -298,11 +298,14 @@ impl Shared {
             }
             *last = Instant::now();
         }
+        let mut headers = reqwest::header::HeaderMap::new();
+        crate::links::SITE_HEADERS.apply(&mut headers, url);
         let mut res = self
             .client
             .get(url.clone())
-            .header("User-Agent", DEFAULT_UA)
+            .header("User-Agent", IDENTITY.ua.as_str())
             .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+            .headers(headers)
             .send()
             .await
             .map_err(|e| if e.is_timeout() { "timeout".to_string() } else { e.to_string() })?;

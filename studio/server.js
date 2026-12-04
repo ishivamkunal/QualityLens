@@ -1,15 +1,6 @@
 "use strict";
 
-// Apply CDN/WAF Playwright stealth patch
 const path = require("path");
-const patchPath = path
-  .join(__dirname, "../stealth-patch.js")
-  .replace(/\\/g, "/");
-if (require("fs").existsSync(patchPath)) {
-  require(patchPath);
-  process.env.NODE_OPTIONS =
-    (process.env.NODE_OPTIONS || "") + ` --require "${patchPath}"`;
-}
 
 const http = require("http");
 const fs = require("fs");
@@ -22,6 +13,7 @@ const {
   parseUrls,
   resolveTestUrl,
   detectReferenceConfigId,
+  sanitizeFormDataUrls,
   ENGINE_ARGS,
   CHROME_CANDIDATES,
   firstExistingPath,
@@ -577,7 +569,6 @@ function logLine(line) {
   // Child processes colour their output for terminals; the dashboard shows text.
   const trimmed = line.replace(/\u001b\[[0-9;]*m/g, "").replace(/\s+$/, "");
   if (!trimmed) return;
-  if (!DEBUG && trimmed.startsWith("[stealth-patch]")) return;
   if (trimmed.startsWith("@@progress ")) {
     try {
       sseSend("progress", JSON.parse(trimmed.slice(11)));
@@ -874,8 +865,44 @@ function slugify(str) {
     .replace(/^-+|-+$/g, "");
 }
 
+/** Private/loopback/link-local crawl seeds need an explicit opt-in. */
+function isPrivateHost(host) {
+  let h = String(host || "").toLowerCase().replace(/^\[|\]$/g, "");
+  // IPv4-mapped IPv6 (::ffff:127.0.0.1, or ::ffff:7f00:1 as URL() writes it).
+  const mapped = /^::ffff:(?:([\d.]+)|([0-9a-f]{1,4}):([0-9a-f]{1,4}))$/.exec(h);
+  if (mapped) {
+    h = mapped[1] || [parseInt(mapped[2], 16) >> 8, parseInt(mapped[2], 16) & 255, parseInt(mapped[3], 16) >> 8, parseInt(mapped[3], 16) & 255].join(".");
+  }
+  return (
+    h === "localhost" ||
+    h.endsWith(".localhost") ||
+    h === "::1" ||
+    h === "::" ||
+    /^(0|127|10|192\.168|169\.254)\./.test(h) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(h) ||
+    /^100\.(6[4-9]|[7-9]\d|1[0-1]\d|12[0-7])\./.test(h) ||
+    /^(fc|fd|fe[89ab])/.test(h)
+  );
+}
+
+/** True when the name itself, or any address it resolves to, is private. */
+async function resolvesPrivate(host) {
+  if (isPrivateHost(host)) return true;
+  try {
+    const addrs = await require("dns").promises.lookup(String(host).replace(/^\[|\]$/g, ""), { all: true });
+    return addrs.some((a) => isPrivateHost(a.address));
+  } catch (_) {
+    return false; // unresolvable: the crawl itself will report the failure
+  }
+}
+
 function toServeUrl(absPath) {
   if (!absPath) return null;
+  // Result files are served from BACKSTOP_DATA wherever it physically lives.
+  const relData = path.relative(BACKSTOP_DATA, absPath);
+  if (relData && relData !== ".." && !relData.startsWith(".." + path.sep) && !path.isAbsolute(relData)) {
+    return "/backstop_data/" + relData.split(path.sep).join("/");
+  }
   return "/" + path.relative(PROJECT_ROOT, absPath).split(path.sep).join("/");
 }
 
@@ -1193,18 +1220,25 @@ async function flakeCheck(shieldEnv, OUT, tune) {
   }
   if (runState.cancelRequested) throw new RunCancelled();
   const retryDir = path.join(retryRoot, "bitmaps_test", retryId);
-  const pairs = files.filter((f) => fs.existsSync(path.join(retryDir, f))).map((f) => ({ fileName: f, reference: path.join(testRun, f), test: path.join(retryDir, f) }));
-  const results = [];
+  // Keep a record of pairs we could not re-capture: an unchecked pair must
+  // never be read as "stable, therefore a real regression".
+  const pairs = files.map((f) =>
+    fs.existsSync(path.join(retryDir, f))
+      ? { fileName: f, reference: path.join(testRun, f), test: path.join(retryDir, f) }
+      : { fileName: f, missing: true },
+  );
+  const comparable = pairs.filter((p) => !p.missing);
+  const results = pairs.filter((p) => p.missing).map((p) => ({ fileName: p.fileName, stable: null, reason: "retry capture missing" }));
   const options = { mode: "pixel", maxMismatch: 0, minTileSSIM: -1, heatmap: false };
   const { nativeBinary, runNative } = require("../engines/native/qlens");
-  if (nativeBinary() && pairs.length) {
+  if (nativeBinary() && comparable.length) {
     const input = path.join(retryRoot, "pairs.json");
-    fs.writeFileSync(input, JSON.stringify(pairs.map((p) => ({ reference: p.reference, test: p.test, options }))));
+    fs.writeFileSync(input, JSON.stringify(comparable.map((p) => ({ reference: p.reference, test: p.test, options }))));
     const { result } = await runNative(["diff-batch", input], { timeoutMs: 300000 });
-    (result.results || []).forEach((r, i) => results.push({ fileName: pairs[i].fileName, regions: (r.diff && r.diff.regions) || [], changedPixels: (r.diff && r.diff.changedPixels) || 0 }));
+    (result.results || []).forEach((r, i) => results.push({ fileName: comparable[i].fileName, regions: (r.diff && r.diff.regions) || [], changedPixels: (r.diff && r.diff.changedPixels) || 0 }));
   } else {
     const { comparePixels, decode } = (() => { try { return require("backstopjs/core/qualitylens/compare"); } catch (_) { return {}; } })();
-    for (const p of pairs) {
+    for (const p of comparable) {
       try {
         const d = comparePixels && decode ? comparePixels(decode(p.reference), decode(p.test), options) : null;
         const diff = d && (d.diff || d);
@@ -1212,10 +1246,13 @@ async function flakeCheck(shieldEnv, OUT, tune) {
       } catch (_) { /* unreadable pair */ }
     }
   }
-  const out = { checkedAt: new Date().toISOString(), pairs: results.map((r) => ({ ...r, stable: r.changedPixels === 0 })) };
+  const out = {
+    checkedAt: new Date().toISOString(),
+    pairs: results.map((r) => ({ ...r, stable: r.stable === undefined ? r.changedPixels === 0 : r.stable })),
+  };
   fs.writeFileSync(path.join(OUT.runDir, "flake-check.json"), JSON.stringify(out, null, 2));
   fs.rmSync(retryRoot, { recursive: true, force: true });
-  const unstable = out.pairs.filter((p) => !p.stable).length;
+  const unstable = out.pairs.filter((p) => p.stable === false).length;
   sseSend("log", { line: `[QA] Flake check: ${unstable} of ${out.pairs.length} changed screenshot(s) also change between two captures of the same page.` });
 }
 
@@ -1290,6 +1327,8 @@ function stripPasswords(formData) {
   if (clone.shieldAuth) clone.shieldAuth.password = "";
   if (clone.referenceShieldAuth) clone.referenceShieldAuth.password = "";
   if (clone.innerLoginCreds) delete clone.innerLoginCreds;
+  // Site headers often carry an allowlist secret: kept for this run only.
+  if (clone.siteHeaders) delete clone.siteHeaders;
   if (Array.isArray(clone.siteGroups)) {
     clone.siteGroups.forEach((g) => {
       if (g && g.login) {
@@ -1480,10 +1519,14 @@ function currentReportUrls() {
 }
 
 async function runPipeline(formData) {
+  // URL userinfo is a credential: remove it before any config, plan, setup or
+  // report is written. Passwords belong only in the per-run environment.
+  formData = sanitizeFormDataUrls(formData);
   runState.state = "running";
   runState.error = null;
   runState.findings = {};
   runState.stage = "";
+  runState.partialChunks = 0;
   runState.cancelRequested = false;
   runState.plan = null;
   runState.targets = {};
@@ -1640,6 +1683,31 @@ async function runPipeline(formData) {
       }
     }
 
+    // Site headers (an allowlist token for a CDN or bot manager): only to the
+    // hosts of the pages this run checks, never to third parties.
+    if (Array.isArray(formData.siteHeaders) && formData.siteHeaders.length) {
+      const headers = {};
+      for (const h of formData.siteHeaders) {
+        if (h && typeof h.name === "string" && h.name.trim() && typeof h.value === "string") headers[h.name.trim()] = h.value;
+      }
+      const hosts = new Set();
+      for (const page of [...(scan.pages || []), ...((generated.runtimeConfig.visual && generated.runtimeConfig.visual.pages) || [])]) {
+        for (const u of [page && page.url, page && page.referenceUrl]) {
+          try { if (u) hosts.add(new URL(u).hostname.toLowerCase()); } catch (_) {}
+        }
+      }
+      for (const u of [...parseUrls(formData.urlsRaw || ""), formData.testBaseUrl]) {
+        try { if (u) hosts.add(new URL(u).hostname.toLowerCase()); } catch (_) {}
+      }
+      for (const g of Array.isArray(formData.siteGroups) ? formData.siteGroups : []) {
+        for (const h of (g && g.hosts) || []) if (typeof h === "string" && /^[a-z0-9.-]+$/i.test(h)) hosts.add(h.toLowerCase());
+      }
+      if (Object.keys(headers).length && hosts.size) {
+        shieldEnv.QL_SITE_HEADERS = JSON.stringify({ headers, hosts: [...hosts] });
+        sseSend("log", { line: `[QA] ${Object.keys(headers).length} site header(s) will be sent to ${[...hosts].join(", ")} only.` });
+      }
+    }
+
     const adv = formData.advancedSettings || {};
     const tune = resolveRunTuning(adv);
     if (adv.gateProbeMs) shieldEnv.VQA_GATE_PROBE_MS = String(adv.gateProbeMs);
@@ -1731,7 +1799,15 @@ async function runPipeline(formData) {
         assertNotCancelled();
       }
       stage(35, "visual", "Capturing and comparing screenshots…");
-      await captureTestChunked(shieldEnv, OUT.testDir, OUT.runId, tune);
+      const capture = await captureTestChunked(shieldEnv, OUT.testDir, OUT.runId, tune);
+      runState.partialChunks = capture && capture.failedChunks ? capture.failedChunks : 0;
+      if (runState.partialChunks) {
+        const partialError = new Error(
+          `Visual capture was incomplete: ${runState.partialChunks} of ${capture.chunks} chunk(s) did not complete. Pages in those chunks were not tested.`,
+        );
+        failure = failure || partialError;
+        sseSend("log", { line: `[QA] ${partialError.message}` });
+      }
       assertNotCancelled();
       if (!(formData.advancedSettings && formData.advancedSettings.flakeCheck === false)) {
         try {
@@ -1852,7 +1928,9 @@ async function runPipeline(formData) {
         `These checks did not produce a report: ${missing.join(", ")}. Open Activity for the cause.`,
       );
   } catch (err) {
-    failure = err;
+    // Keep the first reason (for example an incomplete capture) rather than
+    // replacing it with a later, less specific missing-report error.
+    failure = failure || err;
   }
 
   // ── Outcome, summary and history: written for every run, failed or not ────
@@ -1889,6 +1967,7 @@ async function runPipeline(formData) {
             durationMs: Date.now() - runStartedAt,
             outcome,
             error: failure && !cancelled ? failure.message : null,
+            partialChunks: runState.partialChunks || 0,
             checks,
             findings,
             score: quality ? quality.score : null,
@@ -1918,7 +1997,7 @@ async function runPipeline(formData) {
   // Quality budgets: judged before sealing, so the verdict is evidence too.
   runState.budget = null;
   try {
-    if (OUT && OUT.runDir && fs.existsSync(OUT.runDir) && !cancelled) {
+    if (OUT && OUT.runDir && fs.existsSync(OUT.runDir) && !cancelled && !failure) {
       const siteDir = path.dirname(path.dirname(OUT.runDir));
       const budgets = readBudgets(siteDir);
       if (Object.keys(budgets).length) {
@@ -2020,7 +2099,7 @@ function collectFindings(OUT) {
     images: images.broken || 0,
     console: consoleResults.totalErrors || 0,
     layout,
-    health: (health.down || 0) + (health["needs-review"] || 0),
+    health: (health.down || 0) + (health.untested || 0) + (health["needs-review"] || 0),
     a11y: a11y.rules || 0,
     audit: (audit.accessibilityIssues || 0) + (audit.failedPages || 0),
   };
@@ -2371,6 +2450,13 @@ async function handleRequest(req, res) {
       sendJson(res, 400, { ok: false, error: "Enter a full website address starting with https://." });
       return;
     }
+    if (body.allowPrivate !== true && (await resolvesPrivate(start.hostname))) {
+      sendJson(res, 400, {
+        ok: false,
+        error: "Discovering pages on a private, loopback or link-local address needs explicit confirmation (allowPrivate).",
+      });
+      return;
+    }
     const clamp = (v, lo, hi, d) => (Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Math.round(Number(v)))) : d);
     const args = [
       "crawl", start.href,
@@ -2380,6 +2466,7 @@ async function handleRequest(req, res) {
       "--scope", ["host", "site", "prefix"].includes(body.scope) ? body.scope : "site",
     ];
     if (body.exclude) args.push("--exclude", String(body.exclude).slice(0, 300));
+    if (body.allowPrivate === true) args.push("--allow-private");
     if (body.ignoreRobots === true) args.push("--ignore-robots");
     const controller = new AbortController();
     req.on("close", () => { if (!res.writableEnded) controller.abort(); });
@@ -2839,7 +2926,10 @@ async function handleRequest(req, res) {
         safeSlug = `${base}-${n}`;
         n += 1;
       }
-      const payload = { name, formData: stripPasswords(body.formData) };
+      const payload = {
+        name,
+        formData: stripPasswords(sanitizeFormDataUrls(body.formData)),
+      };
       fs.writeFileSync(
         path.join(SAVED_CONFIGS_DIR, `${safeSlug}.json`),
         JSON.stringify(payload, null, 2),
@@ -2918,4 +3008,4 @@ function start() {
   });
 }
 
-module.exports = { start, handleRequest, approveBaseline };
+module.exports = { start, handleRequest, approveBaseline, toServeUrl };

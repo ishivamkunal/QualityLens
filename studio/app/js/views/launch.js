@@ -136,6 +136,14 @@ export async function render(root, params, { setCrumbs }) {
               <p class="muted" style="margin:0;font-size:12.5px">Used for this run only. Passwords are never saved in setups or drafts.</p>
             </div>
           </details>
+          <details class="disclosure" style="margin-top:10px">
+            <summary>${icon('shield', 'style="width:16px;height:16px"')}Site headers (bot protection allowlist)</summary>
+            <div class="body stack">
+              <p class="muted" style="margin:0;font-size:13px">If your CDN or bot manager (Akamai, Cloudflare, Imperva) answers 403, ask its owner to allowlist QualityLens with a secret request header, then enter it here. One <span class="mono">Name: value</span> per line.</p>
+              <label class="field"><span>Headers</span><textarea class="input mono" id="siteHeadersRaw" rows="3" spellcheck="false" autocomplete="off" placeholder="X-QA-Allow: your-secret-token"></textarea></label>
+              <p class="muted" style="margin:0;font-size:12.5px">Sent only to the website's own addresses, never to third-party scripts or CDNs on the page. Used for this run only and never saved.</p>
+            </div>
+          </details>
         </section>
 
         <details class="disclosure panel">
@@ -406,7 +414,15 @@ export async function render(root, params, { setCrumbs }) {
     const btn = $('#crawl-btn');
     btn.disabled = true; btn.innerHTML = `${icon('refresh')}Discovering… (up to 90 s)`;
     try {
-      const res = await api('/api/crawl', { method: 'POST', body: { url: /^https?:\/\//i.test(target) ? target : `https://${target}`, maxPages: 100 } });
+      // Clicking Discover on a private/staging address is the user's explicit
+      // consent; the API itself refuses such seeds without this flag.
+      const seed = /^https?:\/\//i.test(target) ? target : `https://${target}`;
+      let allowPrivate = false;
+      try {
+        const host = new URL(seed).hostname.toLowerCase().replace(/^\[|\]$/g, '');
+        allowPrivate = /^(localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[0-1]\d|12[0-7])\.|::1$|fc|fd|fe[89ab])/.test(host) || host.endsWith('.localhost');
+      } catch (_) { /* the server validates the URL too */ }
+      const res = await api('/api/crawl', { method: 'POST', body: { url: seed, maxPages: 100, allowPrivate } });
       if (!res.ok) throw new Error(res.error);
       if (!res.urls.length) throw new Error('No pages were found. The site may block crawlers; try Sitemap or paste addresses.');
       form.urlsRaw = res.urls.join('\n');
@@ -489,8 +505,12 @@ export async function render(root, params, { setCrumbs }) {
     for (const side of ['source', 'target']) if (shield[side].on && (side === 'source' || visualCross()) && !shield[side].user.trim()) return 'Enter the username for the password-protected site, or turn that option off.';
     const missing = [...groups.values()].find((g) => g.login && g.login.enabled && !(creds[g.key] && creds[g.key].username));
     if (missing) return `Enter the sign-in username for ${(missing.hosts && missing.hosts[0]) || missing.key}.`;
+    const badHeader = siteHeaderLines().find((l) => !/^[A-Za-z0-9!#$%&'*+.^_`|~-]+\s*:\s*\S/.test(l));
+    if (badHeader) return `“${badHeader}” is not a header. Write it as Name: value.`;
     return '';
   };
+  const siteHeaderLines = () => (($('#siteHeadersRaw') && $('#siteHeadersRaw').value) || '').split('\n').map((s) => s.trim()).filter(Boolean);
+  const siteHeaders = () => siteHeaderLines().map((l) => { const i = l.indexOf(':'); return { name: l.slice(0, i).trim(), value: l.slice(i + 1).trim() }; });
 
   const launch = async () => {
     const problem = validate();
@@ -508,6 +528,7 @@ export async function render(root, params, { setCrumbs }) {
       shieldApplyToTest: cross ? shield.target.on : shield.source.on,
       referenceShieldAuth: shield.source.on ? { username: shield.source.user.trim(), password: shield.source.pass } : undefined,
       shieldAuth: (cross ? shield.target.on : shield.source.on) ? { username: (cross ? shield.target.user : shield.source.user).trim(), password: cross ? shield.target.pass : shield.source.pass } : undefined,
+      siteHeaders: siteHeaders(),
     };
     if (form.action === 'reference' && form.checkVisual && !cross) payload.action = 'reference';
     const btn = $('#launch-btn');

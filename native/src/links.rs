@@ -25,7 +25,71 @@ use tokio::sync::{Mutex, Semaphore};
 use tokio_util::sync::CancellationToken;
 use url::Url;
 
-pub const DEFAULT_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36";
+pub const DEFAULT_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36";
+
+/// The browser identity the dashboard passes (QL_USER_AGENT, QL_SEC_CH_UA,
+/// QL_SEC_CH_UA_PLATFORM), so these checks present the same version and
+/// platform as the capture browser. Defaults apply when run on its own.
+pub struct Identity {
+    pub ua: String,
+    pub sec_ch_ua: String,
+    pub platform: String,
+}
+
+fn env_or(name: &str, fallback: &str) -> String {
+    std::env::var(name).ok().filter(|v| !v.is_empty() && !v.contains(['\r', '\n'])).unwrap_or_else(|| fallback.to_string())
+}
+
+pub static IDENTITY: LazyLock<Identity> = LazyLock::new(|| Identity {
+    ua: env_or("QL_USER_AGENT", DEFAULT_UA),
+    sec_ch_ua: env_or("QL_SEC_CH_UA", "\"Chromium\";v=\"149\", \"Not)A;Brand\";v=\"24\""),
+    platform: env_or("QL_SEC_CH_UA_PLATFORM", "\"Windows\""),
+});
+
+/// Request headers for the site under test only, from QL_SITE_HEADERS
+/// (`{"headers": {...}, "hosts": [...]}`). Never sent to other hosts or over
+/// a connection whose certificate was not verified.
+#[derive(Clone, Default)]
+pub struct SiteHeaders {
+    pub headers: Vec<(reqwest::header::HeaderName, reqwest::header::HeaderValue)>,
+    pub hosts: HashSet<String>,
+}
+
+pub fn parse_site_headers(raw: &str) -> SiteHeaders {
+    use reqwest::header::{HeaderName, HeaderValue};
+    let mut out = SiteHeaders { headers: Vec::new(), hosts: HashSet::new() };
+    let Ok(v) = serde_json::from_str::<Value>(raw) else { return out };
+    let forbidden = Regex::new(r"(?i)^(host|content-length|connection|transfer-encoding|upgrade|keep-alive|te|trailer|proxy-.*)$").unwrap();
+    if let Some(map) = v.get("headers").and_then(Value::as_object) {
+        for (name, value) in map {
+            let (Some(value), false) = (value.as_str(), forbidden.is_match(name)) else { continue };
+            if let (Ok(n), Ok(val)) = (HeaderName::from_bytes(name.as_bytes()), HeaderValue::from_str(value)) {
+                out.headers.push((n, val));
+            }
+        }
+    }
+    if let Some(hosts) = v.get("hosts").and_then(Value::as_array) {
+        out.hosts = hosts.iter().filter_map(Value::as_str).map(str::to_lowercase).collect();
+    }
+    out
+}
+
+pub static SITE_HEADERS: LazyLock<SiteHeaders> = LazyLock::new(|| parse_site_headers(&std::env::var("QL_SITE_HEADERS").unwrap_or_default()));
+
+impl SiteHeaders {
+    pub fn apply(&self, h: &mut reqwest::header::HeaderMap, url: &Url) {
+        if url.host_str().is_some_and(|host| self.hosts.contains(&host.to_lowercase())) {
+            for (n, v) in &self.headers {
+                h.insert(n.clone(), v.clone());
+            }
+        }
+    }
+    pub fn strip(&self, h: &mut reqwest::header::HeaderMap) {
+        for (n, _) in &self.headers {
+            h.remove(n);
+        }
+    }
+}
 const GOOGLEBOT_UA: &str = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
 const CC_SLD: [&str; 8] = ["co", "com", "org", "net", "gov", "edu", "ac", "me"];
 const ENV_TOKENS: [&str; 16] = [
@@ -200,6 +264,8 @@ pub struct ResolverConfig {
     pub auth_hosts: HashSet<String>,
     /// Never retry with certificate checks off (the run asked for strict TLS).
     pub strict_tls: bool,
+    /// Headers for the site under test only.
+    pub site: SiteHeaders,
 }
 
 impl Default for ResolverConfig {
@@ -213,6 +279,7 @@ impl Default for ResolverConfig {
             authorization: None,
             auth_hosts: HashSet::new(),
             strict_tls: false,
+            site: SiteHeaders::default(),
         }
     }
 }
@@ -252,26 +319,47 @@ impl Resolver {
             .clone()
     }
 
-    /// Request headers. Credentials go only to their own hosts, and never over
-    /// a connection whose certificate was not verified.
-    fn request_headers(&self, ua: &str, url: &Url, relaxed: bool) -> reqwest::header::HeaderMap {
-        let mut h = self.headers(ua, url);
+    /// Request headers. `auth_origin` is the origin of the URL originally being
+    /// checked: credentials and site headers never follow a redirect to a
+    /// different origin, never ride an unverified connection, and never go out
+    /// with the crawler-UA retry (which is what `sensitive` controls).
+    fn request_headers(
+        &self,
+        ua: &str,
+        url: &Url,
+        relaxed: bool,
+        auth_origin: Option<&str>,
+        sensitive: bool,
+    ) -> reqwest::header::HeaderMap {
+        let mut h = self.headers(ua, url, auth_origin, sensitive);
         if relaxed {
             h.remove(reqwest::header::AUTHORIZATION);
+            self.cfg.site.strip(&mut h);
         }
         h
     }
 
-    fn headers(&self, ua: &str, url: &Url) -> reqwest::header::HeaderMap {
+    fn headers(
+        &self,
+        ua: &str,
+        url: &Url,
+        auth_origin: Option<&str>,
+        sensitive: bool,
+    ) -> reqwest::header::HeaderMap {
         use reqwest::header::*;
         let mut h = HeaderMap::new();
         h.insert(USER_AGENT, HeaderValue::from_str(ua).unwrap());
         h.insert(ACCEPT, HeaderValue::from_static("text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8"));
         h.insert(ACCEPT_LANGUAGE, HeaderValue::from_static("en-US,en;q=0.9"));
         if !ua.contains("bot") {
-            h.insert("sec-ch-ua", HeaderValue::from_static("\"Chromium\";v=\"122\", \"Not(A:Brand\";v=\"24\", \"Google Chrome\";v=\"122\""));
+            // Client hints matching the user-agent (same version and platform).
+            if let Ok(v) = HeaderValue::from_str(&IDENTITY.sec_ch_ua) {
+                h.insert("sec-ch-ua", v);
+            }
             h.insert("sec-ch-ua-mobile", HeaderValue::from_static("?0"));
-            h.insert("sec-ch-ua-platform", HeaderValue::from_static("\"Windows\""));
+            if let Ok(v) = HeaderValue::from_str(&IDENTITY.platform) {
+                h.insert("sec-ch-ua-platform", v);
+            }
             h.insert("Sec-Fetch-Dest", HeaderValue::from_static("document"));
             h.insert("Sec-Fetch-Mode", HeaderValue::from_static("navigate"));
             h.insert("Sec-Fetch-Site", HeaderValue::from_static("same-origin"));
@@ -280,19 +368,35 @@ impl Resolver {
         if let Ok(v) = HeaderValue::from_str(&format!("{}/", url.origin().ascii_serialization())) {
             h.insert(REFERER, v);
         }
-        // Credentials go only to the hosts they belong to.
-        if let (Some(auth), Some(host)) = (&self.cfg.authorization, url.host_str()) {
-            if self.cfg.auth_hosts.contains(&host.to_lowercase()) {
-                if let Ok(v) = HeaderValue::from_str(auth) {
-                    h.insert(AUTHORIZATION, v);
+        // Credentials go only to the original origin (a different port on the
+        // same host is a different service), and only on requests that are
+        // allowed to carry them at all.
+        if sensitive {
+            if let Some(auth) = &self.cfg.authorization {
+                let origin = url.origin().ascii_serialization();
+                let declared = url.host_str()
+                    .is_some_and(|host| self.cfg.auth_hosts.contains(&host.to_lowercase()));
+                if auth_origin == Some(origin.as_str()) && declared {
+                    if let Ok(v) = HeaderValue::from_str(auth) {
+                        h.insert(AUTHORIZATION, v);
+                    }
                 }
             }
+            self.cfg.site.apply(&mut h, url);
         }
         h
     }
 
     /// One request, inside the global and per-host limits.
-    async fn once(&self, url: &Url, method: Method, ua: &str, relaxed: bool) -> std::result::Result<reqwest::Response, String> {
+    async fn once(
+        &self,
+        url: &Url,
+        method: Method,
+        ua: &str,
+        relaxed: bool,
+        auth_origin: Option<&str>,
+        sensitive: bool,
+    ) -> std::result::Result<reqwest::Response, String> {
         let host = url.host_str().unwrap_or("").to_lowercase();
         let (host_sem, last) = self.host_slot(&host).await;
         let _g = self.global.acquire().await.map_err(|e| e.to_string())?;
@@ -306,7 +410,7 @@ impl Resolver {
             *last = Instant::now();
         }
         let client = if relaxed { &self.relaxed } else { &self.strict };
-        client.request(method, url.clone()).headers(self.request_headers(ua, url, relaxed)).send().await.map_err(describe_error)
+        client.request(method, url.clone()).headers(self.request_headers(ua, url, relaxed, auth_origin, sensitive)).send().await.map_err(describe_error)
     }
 
     /// Follow redirects with HEAD→GET fallback, TLS-relaxed retry, one
@@ -318,14 +422,19 @@ impl Resolver {
             out.error = Some("invalid-url".into());
             return out;
         };
+        // Only the originally requested origin may receive credentials, even
+        // if a redirect later lands back on a host in --auth-host (or on the
+        // same hostname at a different port).
+        let auth_origin = current.origin().ascii_serialization();
+        let auth_origin = Some(auth_origin.as_str());
         let mut relaxed = false;
         for _ in 0..=self.cfg.max_redirects {
             let mut method = Method::HEAD;
-            let mut res = self.once(&current, method.clone(), DEFAULT_UA, relaxed).await;
+            let mut res = self.once(&current, method.clone(), &IDENTITY.ua, relaxed, auth_origin, true).await;
             if let Err(e) = &res {
                 if is_tls_error(e) && !relaxed && !self.cfg.strict_tls {
                     relaxed = true;
-                    res = self.once(&current, method.clone(), DEFAULT_UA, true).await;
+                    res = self.once(&current, method.clone(), &IDENTITY.ua, true, auth_origin, true).await;
                 }
             }
             let transient = match &res {
@@ -335,17 +444,18 @@ impl Resolver {
             if transient {
                 tokio::time::sleep(Duration::from_millis(700)).await;
                 method = Method::GET;
-                res = self.once(&current, method.clone(), DEFAULT_UA, relaxed).await;
+                res = self.once(&current, method.clone(), &IDENTITY.ua, relaxed, auth_origin, true).await;
             }
             if let Ok(r) = &res {
                 if method == Method::HEAD && [400, 403, 404, 405, 501].contains(&r.status().as_u16()) {
                     method = Method::GET;
-                    res = self.once(&current, method.clone(), DEFAULT_UA, relaxed).await;
+                    res = self.once(&current, method.clone(), &IDENTITY.ua, relaxed, auth_origin, true).await;
                 }
             }
             if let Ok(r) = &res {
                 if r.status() == StatusCode::FORBIDDEN {
-                    if let Ok(retry) = self.once(&current, Method::GET, GOOGLEBOT_UA, relaxed).await {
+                    // A crawler-UA retry is not an authenticated request.
+                    if let Ok(retry) = self.once(&current, Method::GET, GOOGLEBOT_UA, relaxed, None, false).await {
                         if retry.status().as_u16() < 400 {
                             res = Ok(retry);
                         }
@@ -646,9 +756,26 @@ mod tests {
         let r = Resolver::new(cfg).unwrap();
         let own = Url::parse("https://site.test/a").unwrap();
         let other = Url::parse("https://cdn.test/a").unwrap();
-        assert!(r.request_headers("ua", &own, false).contains_key(reqwest::header::AUTHORIZATION));
-        assert!(!r.request_headers("ua", &own, true).contains_key(reqwest::header::AUTHORIZATION), "relaxed TLS drops credentials");
-        assert!(!r.request_headers("ua", &other, false).contains_key(reqwest::header::AUTHORIZATION), "other hosts never get them");
+        assert!(r.request_headers("ua", &own, false, Some("https://site.test"), true).contains_key(reqwest::header::AUTHORIZATION));
+        assert!(!r.request_headers("ua", &own, true, Some("https://site.test"), true).contains_key(reqwest::header::AUTHORIZATION), "relaxed TLS drops credentials");
+        assert!(!r.request_headers("ua", &other, false, Some("https://site.test"), true).contains_key(reqwest::header::AUTHORIZATION), "redirect targets never get them");
+        assert!(!r.request_headers("ua", &own, false, None, false).contains_key(reqwest::header::AUTHORIZATION), "the crawler-UA retry is credential-free");
+        let other_port = Url::parse("https://site.test:8443/a").unwrap();
+        assert!(!r.request_headers("ua", &other_port, false, Some("https://site.test"), true).contains_key(reqwest::header::AUTHORIZATION), "a different port is a different service");
+    }
+
+    #[test]
+    fn site_headers_go_only_to_the_site_over_verified_tls() {
+        let site = parse_site_headers(r#"{"headers":{"X-Allow":"token","Host":"evil","Bad":"a\r\nb"},"hosts":["Site.test"]}"#);
+        assert_eq!(site.headers.len(), 1, "Host and values with line breaks are refused");
+        let r = Resolver::new(ResolverConfig { site, ..Default::default() }).unwrap();
+        let own = Url::parse("https://site.test/a").unwrap();
+        let other = Url::parse("https://cdn.test/a").unwrap();
+        assert_eq!(r.request_headers("ua", &own, false, None, true).get("x-allow").unwrap(), "token");
+        assert!(!r.request_headers("ua", &own, true, None, true).contains_key("x-allow"), "relaxed TLS drops them");
+        assert!(!r.request_headers("ua", &other, false, None, true).contains_key("x-allow"), "other hosts never get them");
+        assert!(!r.request_headers("ua", &own, false, None, false).contains_key("x-allow"), "the crawler-UA retry carries no allowlist token");
+        assert!(parse_site_headers("not json").headers.is_empty());
     }
 
     use super::*;
