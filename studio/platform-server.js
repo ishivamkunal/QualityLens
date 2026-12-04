@@ -145,6 +145,13 @@ function start(options = {}) {
   const host = access.hosted
     ? env.QUALITYLENS_HOST || "127.0.0.1"
     : "127.0.0.1";
+  server.on("error", (e) => {
+    if (e && e.code === "EADDRINUSE") {
+      console.error(`QualityLens: port ${port} on ${host} is already in use. Close the other program or set STUDIO_PORT to a free port (0 picks one).`);
+      process.exit(1);
+    }
+    throw e;
+  });
   server.listen(port, host, () => {
     process.env.STUDIO_PORT = String(server.address().port);
     // A run that ended abnormally (crash, window closed, power loss) never

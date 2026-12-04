@@ -36,8 +36,10 @@ Smart App Control block or warn on it, and the bundled `qlens.exe` and
 | RR-11 | Low | VERIFIED | Versions | `native/Cargo.toml` was 0.1.0 while the rest is 3.0.0; `qlens --version` reported `qlens 0.1.0`. | `/api/engine` → `"version":"qlens 0.1.0"` | **Fixed** | 3.0.0 in Cargo.toml and Cargo.lock; version test added. |
 | RR-12 | Low | VERIFIED | Docs | INSTALL-AND-TEST.md claimed a signed installer has no SmartScreen warning (contradicts RELEASE.md); codebase guide described the stealth patch; SECURITY.md had no concrete reporting route. | — | **Fixed** | Corrected. |
 | RR-13 | Low | VERIFIED | Tests | The OpenSSL TLS test skips when `openssl` is not on PATH. | `validation-fixes.test.cjs:61` | **Fixed** | Also finds Git for Windows' bundled OpenSSL. No skips in this round. |
-| RR-14 | Low | SUSPECTED | Dev tooling | `run.bat` kills whatever listens on port 7891 without checking it is QualityLens. | Codebase guide line ~521 | Open | Not shipped in the installer. Leave or make it check the process name. |
-| RR-15 | Info | VERIFIED | Packaging | SBOMs in `sbom/` are dated 2026-11-27, before this round's dependency-free changes; the installer now also carries Chromium, which `desktop.cdx.json` may not list. | file dates | Open | Regenerate SBOMs in the release workflow (owner decision on tool; no new packages installed here). |
+| RR-14 | Low | VERIFIED (not reproducible) | Dev tooling | The codebase guide said `run.bat` kills whatever listens on port 7891. The current `run.bat` kills nothing; the guide was stale. Separately, a taken port crashed the server with a raw `EADDRINUSE` stack. | `run.bat` read in full; second server on a used port | **Fixed** | Guide corrected; the server now prints "port N is already in use… set STUDIO_PORT" and exits 1. |
+| RR-15 | Info | VERIFIED | Packaging | SBOMs in `sbom/` predated this round. | file dates | **Fixed** (3 of 4) | `qlens.cdx.json` and `desktop.cdx.json` regenerated with cargo-cyclonedx 0.5.10 (qlens now 3.0.0); `installer-npm.cdx.json` regenerated from the final stage by `validation/sbom-shipped.cjs`. `qualitylens-npm.cdx.json` left as is: `package-lock.json` is unchanged since it was made, and `cyclonedx-npm` is not installed here (no new packages). Chromium is listed in THIRD_PARTY_NOTICES, not in an SBOM: no tool here inventories a binary browser. |
+| RR-16 | Medium | VERIFIED | UI / honesty | Live-run counters showed 0 in red and teal before anything was found; colour implied problems that did not exist. | live screen during a real scan | **Fixed** | Counts are ink; only a non-zero problem count takes a status colour. |
+| RR-17 | Low | VERIFIED | Reports | Link, console and layout reports still used emoji and glyph icons (🔗 🐞 📐 ✗ ⚠ 🔴…), raw ISO dates, two dark-themed selects and, in the layout report, collapse arrows stacked in the page corner. | regenerated reports from run Random9128 | **Fixed** | Words and drawn chevrons, readable UTC dates, theme tokens, arrows anchored to their rows. |
 
 Earlier fixes QL-01 … QL-11: their tests were re-run and pass (see below);
 QL-11 had no test and now has one (RR-08). I did not re-derive each fix by hand.
@@ -61,6 +63,34 @@ QL-11 had no test and now has one (RR-08). I did not re-derive each fix by hand.
 - Tests added: `tests/no-evasion.test.cjs`, `tests/release-config.test.cjs`,
   `tests/crawl-private.test.cjs`, `tests/stale-cookies.test.cjs`; changed
   `tests/audit-access.test.cjs`, `tests/validation-fixes.test.cjs`.
+
+### Round 2 (2026-12-05): redesign and development follow-ups
+
+- **Redesign** (commit `6839fe3`): the dashboard, all reports, the evidence
+  pack and the desktop splash use one system, "Measured Ledger" (see
+  `DESIGN.md`, `PRODUCT.md`, `UI-ANALYSIS.md`). Geist and Geist Mono (SIL OFL)
+  are bundled and embedded in reports.
+- **Follow-ups this round:** RR-14 (port message, guide), RR-15 (SBOMs),
+  RR-16 (live counters), RR-17 (link, console and layout report leftovers);
+  ledger animation now starts visible (only a 4px rise animates).
+- **Installer:** rebuilt from the final code, `QualityLens_3.0.0_x64-setup.exe`,
+  146.3 MB, 2026-12-05 01:07.
+- **Upgrade install on this machine** (silent `/S` over the earlier 3.0.0 dev
+  build, old runs backed up first to `%LOCALAPPDATA%\QualityLens-runs-backup-20261205`):
+  installer exit 0; app started; `/health` 3.0.0; new UI and fonts served;
+  native `qlens 3.0.0`, checksum verified; bundled browser present, no
+  download; migration logged "Moved earlier runs…" and all 1,318 files
+  (project `my_website1`, 1 run) appear in
+  `%APPDATA%\com.qualitylens.desktop\backstop_data`; no orphan processes after
+  close. This is an upgrade on a developer machine, not the clean-VM
+  acceptance, which still needs a signed build.
+- **Real scan** through the live screen on
+  `the-internet.herokuapp.com/broken_images` and `/status_codes`: live tiles,
+  counts and log updated; verdict "9 findings to review. Images lost the
+  most."; images found exactly the 2 known broken images (plus 1 missing alt);
+  links found the 404 and 500 targets as broken.
+- **Checks after round 2:** `npm test` 91/91; axe on 6 screens in light and
+  dark: 0 violations.
 
 ## Tests and commands run
 

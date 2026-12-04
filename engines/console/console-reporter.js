@@ -141,9 +141,9 @@ ${TOKENS_CSS}
 </head>
 <body>
 <header>
-  <h1>🐞 Console Errors</h1>
+  <h1>Browser errors</h1>
   <span class="verdict ${verdictClass}">${escapeHtml(verdictText)}</span>
-  <div class="meta">${escapeHtml(meta.siteName || '')}<br>generated ${escapeHtml(meta.generatedAt)}</div>
+  <div class="meta">${escapeHtml(meta.siteName || '')}<br>generated ${escapeHtml(meta.generatedAt ? new Date(meta.generatedAt).toUTCString().replace(/:\d\d GMT$/, ' UTC') : '')}</div>
 </header>
 <main>
   <p class="scope">Captures uncaught JS exceptions, the site's own console.error() calls, and unhandled promise
@@ -152,7 +152,7 @@ ${TOKENS_CSS}
     Errors thrown during the cookie/access gate transition (before the gate is cleared) are included, since
     they are genuine errors that occurred on the way to the content.</p>
   ${data.totalErrors === 0
-    ? '<div class="empty">✅ No genuine console errors were detected on any captured page.</div>'
+    ? '<div class="empty">No genuine browser errors were detected on any captured page.</div>'
     : '<div class="filters" id="cfilters"></div>' + pagesHtml}
 </main>
 <script>

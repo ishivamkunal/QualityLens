@@ -518,7 +518,7 @@ The `case` excerpt lives inside a `switch`. `process.argv` starts with the Node 
 
 The server uses `STUDIO_PORT` or port 7891. It can open the browser unless `VQA_SKIP_OPEN` is set. Windows `run.bat` checks for Node, installs dependencies if `node_modules` is absent, sets conservative capture values, and starts the dashboard.
 
-**Launcher caution:** `run.bat` attempts to free port 7891 by killing the process listening there. It does not verify that the process is QualityLens. When learning or running several local applications, prefer `npm run studio` and choose an unused port.
+**Launcher note:** `run.bat` starts the dashboard on port 7891 and does not stop any other process. If the port is taken, the server reports it; set `STUDIO_PORT` to another port (or `0` for any free port).
 
 ### Installation does not modify dependencies
 

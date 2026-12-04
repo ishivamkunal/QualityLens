@@ -30,7 +30,8 @@ const CATEGORY_DESC = {
   unchecked: 'The run stopped (cancelled or reached its time limit) before this link was checked. It is not counted as OK.',
 };
 
-const CATEGORY_ICON = { ok: '\u2714', redirect: '\u21BB', 'env-leak': '\u26A0', external: '\u2197', broken: '\u2718', blocked: '\u26D4', skipped: '\u2014', unchecked: '\u23F8' };
+// Status is a square and a word (CSS); no glyph icons.
+const CATEGORY_ICON = { ok: '', redirect: '', 'env-leak': '', external: '', broken: '', blocked: '', skipped: '', unchecked: '' };
 
 const CRITICAL_CATEGORIES = ['broken', 'env-leak'];
 
@@ -133,14 +134,14 @@ ${TOKENS_CSS}
 </head>
 <body>
 <header>
-  <h1>&#128279; Link Report</h1>
+  <h1>Link report</h1>
   <span class="verdict ${verdictClass}">${escapeHtml(verdictText)}</span>
-  <div class="meta">${escapeHtml(meta.siteName || '')}<br>${pageCount} page(s) &middot; generated ${escapeHtml(meta.generatedAt)}</div>
+  <div class="meta">${escapeHtml(meta.siteName || '')}<br>${pageCount} page(s) &middot; generated ${escapeHtml(meta.generatedAt ? new Date(meta.generatedAt).toUTCString().replace(/:\d\d GMT$/, ' UTC') : '')}</div>
 </header>
 
 <div class="stats" id="stats"></div>
 <div class="filters-note">Click a tile to filter, or filter by HTTP response code:
-  <select id="statusFilter" style="background:#0d131c;color:inherit;border:1px solid #2c3a4d;border-radius:6px;padding:3px 8px;font:inherit;margin-left:6px"></select>
+  <select id="statusFilter" style="background:var(--panel);color:var(--text);border:1px solid var(--line-strong);border-radius:8px;height:32px;padding:0 8px;font:inherit;margin-left:6px"></select>
 </div>
 
 <div class="leak-panel ${leakCount ? 'found' : 'none'}" id="leakPanel"></div>
@@ -179,10 +180,10 @@ ${TOKENS_CSS}
   function renderLeakPanel(){
     const n=(DATA.summary||{})['env-leak']||0;
     const el=document.getElementById('leakPanel');
-    if(!n){el.innerHTML='<h2>&#10004; No environment leaks detected</h2><p>'+DESC['env-leak']+'</p><p>Every link resolved to its expected production host. This is the desired result.</p>';return;}
+    if(!n){el.innerHTML='<h2>No environment leaks detected</h2><p>'+DESC['env-leak']+'</p><p>Every link resolved to its expected production host. This is the desired result.</p>';return;}
     const leaks=[];
     (DATA.pages||[]).forEach(p=>(p.links||[]).forEach(l=>{if(l.category==='env-leak')leaks.push({page:p.pageUrl,href:l.href,finalUrl:l.finalUrl,detail:l.detail});}));
-    el.innerHTML='<h2>&#9888; '+n+' environment leak'+(n===1?'':'s')+' detected</h2><p>'+DESC['env-leak']+'</p><ul>'+leaks.map(k=>
+    el.innerHTML='<h2>'+n+' environment leak'+(n===1?'':'s')+' detected</h2><p>'+DESC['env-leak']+'</p><ul>'+leaks.map(k=>
       '<li><a href="'+esc(k.href)+'" target="_blank" rel="noopener">'+esc(k.href)+'</a>'+(k.finalUrl&&k.finalUrl!==k.href?' <span class="src">&rarr; '+k.finalUrl+'</span>':'')+'<br><span class="src">on '+k.page+(k.detail?' &mdash; '+k.detail:'')+'</span></li>'
     ).join('')+'</ul>';
   }
@@ -193,7 +194,7 @@ ${TOKENS_CSS}
 
   function tags(l){
     let t='';
-    if(l.verifiedInBrowser)t+='<span class="tag">&#10004; verified in-browser</span>';
+    if(l.verifiedInBrowser)t+='<span class="tag">verified in the browser</span>';
     if(l.tlsRelaxed)t+='<span class="tag">cert not verifiable</span>';
     if(l.deviceScope&&l.deviceScope!=='all')t+='<span class="tag">'+esc(l.deviceScope)+'</span>';
     if(l.visible===false)t+='<span class="tag">hidden on this screen</span>';
@@ -213,7 +214,7 @@ ${TOKENS_CSS}
       const links=all.filter(l=>(activeFilter==='all'||l.category===activeFilter)&&(statusFilter==='all'||skey(l)===statusFilter)&&(deviceFilter==='all'||(l.devices||[]).includes(deviceFilter)));
       if(!links.length)return;
       const open=(activeFilter!=='all')||links.some(l=>CRITICAL.includes(l.category));
-      html+='<details class="page"'+(open?' open':'')+'><summary>'+(page.pageUrl?'<a href="'+esc(page.pageUrl)+'" target="_blank" rel="noopener" style="color:#7cc0ff;text-decoration:none" onclick="event.stopPropagation()">'+(page.pageLabel||page.pageUrl)+'</a>':(page.pageLabel||''))+' <span class="host">'+(page.pageHost||'')+' &middot; '+links.length+' link(s)</span><span class="pcount">'+pageMiniCounts(all)+'</span></summary>';
+      html+='<details class="page"'+(open?' open':'')+'><summary>'+(page.pageUrl?'<a href="'+esc(page.pageUrl)+'" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none" onclick="event.stopPropagation()">'+(page.pageLabel||page.pageUrl)+'</a>':(page.pageLabel||''))+' <span class="host">'+(page.pageHost||'')+' &middot; '+links.length+' link(s)</span><span class="pcount">'+pageMiniCounts(all)+'</span></summary>';
       html+='<table><thead><tr><th>Link text</th><th>Status</th><th>Target</th><th>Final URL</th><th>Locator</th></tr></thead><tbody>';
       links.forEach(l=>{
         html+='<tr class="row-'+l.category+'"><td>'+esc(l.text||'(no text)')+tags(l)+'</td><td>'+catBadge(l.category)+'<br><span class="loc">'+(l.status!=null?('HTTP '+l.status):'&mdash;')+'</span>'+(l.detail?'<br><span class="detail">'+esc(l.detail)+'</span>':'')+'</td><td><a href="'+esc(l.href)+'" target="_blank" rel="noopener">'+esc(l.href)+'</a>'+(l.browserTitle?'<br><span class="loc" title="Page title fetched in-browser &mdash; confirms the page opened">&#128196; &ldquo;'+esc(l.browserTitle)+'&rdquo;</span>':'')+'</td><td><span class="loc">'+(l.finalUrl&&l.finalUrl!==l.href?esc(l.finalUrl):'&mdash;')+'</span></td><td><span class="loc">'+(l.section||'')+'<br>'+(l.selector||'')+'</span></td></tr>';

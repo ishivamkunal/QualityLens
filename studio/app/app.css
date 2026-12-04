@@ -302,7 +302,8 @@ a.ledger-row:hover, button.ledger-row:hover { background: color-mix(in srgb, var
 .ledger-row { animation: settle 0.5s var(--ease) both; }
 .ledger-row:nth-child(2) { animation-delay: 40ms; } .ledger-row:nth-child(3) { animation-delay: 80ms; } .ledger-row:nth-child(4) { animation-delay: 120ms; }
 .ledger-row:nth-child(5) { animation-delay: 160ms; } .ledger-row:nth-child(6) { animation-delay: 200ms; } .ledger-row:nth-child(n+7) { animation-delay: 240ms; }
-@keyframes settle { from { opacity: 0; transform: translateY(4px); } }
+/* Starts visible: only the 4px rise animates, so throttled or hidden pages never show an empty ledger. */
+@keyframes settle { from { transform: translateY(4px); } }
 
 /* ── Overview and run lists ─────────────────────────────────────────── */
 .score-wrap { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; }

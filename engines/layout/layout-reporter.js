@@ -69,21 +69,19 @@ function generateLayoutReport(resultsDir, outputFile) {
 
   // ── Issue card renderer ───────────────────────────────────────────────────────
   const TYPE_META = {
-    'occlusion':       { icon: '🫣', label: 'Element Occluded',      color: '#B42318', cat: 'occlusion' },
-    'broken-image':    { icon: '🖼️', label: 'Broken / Missing Image', color: '#B8571A', cat: 'image'     },
-    'text-overflow':   { icon: '📏', label: 'Text Overflow',          color: '#B07A10', cat: 'text'      },
-    'text-clipping':   { icon: '✂️', label: 'Text Clipping',          color: '#ec4899', cat: 'text'      },
-    'viewport-escape': { icon: '🚀', label: 'Viewport Escape',        color: '#B8571A', cat: 'viewport'  },
-    'zero-size':       { icon: '👻', label: 'Zero-Size Element',      color: '#a78bfa', cat: 'zero'      },
+    'occlusion':       { icon: '', label: 'Element Occluded',      color: '#B42318', cat: 'occlusion' },
+    'broken-image':    { icon: '', label: 'Broken / Missing Image', color: '#B8571A', cat: 'image'     },
+    'text-overflow':   { icon: '', label: 'Text Overflow',          color: '#B07A10', cat: 'text'      },
+    'text-clipping':   { icon: '', label: 'Text Clipping',          color: '#8C3B5E', cat: 'text'      },
+    'viewport-escape': { icon: '', label: 'Viewport Escape',        color: '#B8571A', cat: 'viewport'  },
+    'zero-size':       { icon: '', label: 'Zero-Size Element',      color: '#5C6066', cat: 'zero'      },
   };
 
   const SEV_COLORS = { critical: '#B42318', high: '#B8571A', medium: '#B07A10', low: '#1F6B3A' };
-  const SEV_ICONS  = { critical: '🔴', high: '🟠', medium: '🟡', low: '🟢' };
-
+  
   function renderIssueCard(issue, issueIdx, pageIdx) {
-    const meta   = TYPE_META[issue.type] || { icon: '⚠️', label: issue.type, color: '#3E5C76', cat: 'other' };
+    const meta   = TYPE_META[issue.type] || { icon: '', label: issue.type, color: '#3E5C76', cat: 'other' };
     const sColor = SEV_COLORS[issue.severity] || '#3E5C76';
-    const sIcon  = SEV_ICONS[issue.severity]  || '⚪';
 
     const selectorHtml = issue.selector
       ? `<div class="sel-row"><span class="sel-label">Selector:</span> <code>${escapeHtml(issue.selector)}</code></div>`
@@ -106,17 +104,17 @@ function generateLayoutReport(resultsDir, outputFile) {
     <div class="card-title-row">
       <span class="type-icon">${meta.icon}</span>
       <span class="type-label" style="color:${meta.color}">${meta.label}</span>
-      <span class="sev-pill" style="background:${sColor}22;color:${sColor};border:1px solid ${sColor}44;">${sIcon} ${issue.severity.toUpperCase()}</span>
+      <span class="sev-pill" style="color:${sColor}">${issue.severity.charAt(0).toUpperCase() + issue.severity.slice(1)}</span>
     </div>
     <div class="card-summary">${escapeHtml(issue.explanation)}</div>
-    <span class="collapse-arrow" id="${id}-arrow">▼</span>
+    <span class="collapse-arrow" id="${id}-arrow"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg></span>
   </div>
   <div class="card-body" id="${id}">
     <div class="detail-grid">
       ${selectorHtml}${interceptorHtml}${snippetHtml}${rectHtml}
     </div>
     <div class="fix-box">
-      <span class="fix-label">💡 CSS Fix Recommendation</span>
+      <span class="fix-label">Suggested CSS fix</span>
       <div class="fix-text">${escapeHtml(issue.recommendation)}</div>
     </div>
   </div>
@@ -127,7 +125,7 @@ function generateLayoutReport(resultsDir, outputFile) {
   function renderPageGroup(p, pageIdx) {
     const isOk      = !p.issues || p.issues.length === 0;
     const issues    = p.issues || [];
-    const passLabel = isOk ? '✅ No Issues' : `${issues.length} Issue(s)`;
+    const passLabel = isOk ? 'No issues' : `${issues.length} Issue(s)`;
     const badgeCls  = isOk ? 'badge-pass' : 'badge-fail';
     const screenshotHtml = p.screenshotBase64
       ? `<div class="page-screenshot"><img loading="lazy" src="${p.screenshotBase64}" alt="Annotated layout screenshot for ${escapeHtml(p.scenarioLabel)}" /></div>`
@@ -137,19 +135,19 @@ function generateLayoutReport(resultsDir, outputFile) {
 <div class="page-group" data-device="${escapeHtml(p.device || 'Default')}">
   <div class="page-header" onclick="togglePage('page-${pageIdx}')">
     <div class="page-title-row">
-      <span class="page-icon">📄</span>
+      
       <span class="page-name">${escapeHtml(p.scenarioLabel || 'Page')}</span>
-      <span class="device-tag">📱 ${escapeHtml(p.device || 'Default')} ${p.viewport ? `(${p.viewport.width}×${p.viewport.height})` : ''}</span>
+      <span class="device-tag">${escapeHtml(p.device || 'Default')} ${p.viewport ? `(${p.viewport.width}×${p.viewport.height})` : ''}</span>
     </div>
     <div style="display:flex;align-items:center;gap:10px;">
       <span class="badge ${badgeCls}">${passLabel}</span>
       <span class="page-url">${escapeHtml(p.url || '')}</span>
-      <span class="collapse-arrow" id="page-${pageIdx}-arrow">▼</span>
+      <span class="collapse-arrow" id="page-${pageIdx}-arrow"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg></span>
     </div>
   </div>
   <div class="page-body" id="page-${pageIdx}">
     ${screenshotHtml}
-    ${isOk ? '<div class="pass-msg">✅ No layout or visual defects detected on this device viewport.</div>' : ''}
+    ${isOk ? '<div class="pass-msg">No layout defects on this screen.</div>' : ''}
     ${issues.map((iss, ii) => renderIssueCard(iss, ii, pageIdx)).join('')}
   </div>
 </div>`;
@@ -213,7 +211,7 @@ select:focus, .tab-btn:focus-visible { outline: 2px solid var(--accent); outline
 /* ── Page groups ── */
 .page-group { border-top: 1px solid var(--line); }
 .page-group:last-of-type { border-bottom: 1px solid var(--line); }
-.page-header { padding: 14px 4px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 10px; transition: background 0.15s; }
+.page-header { position: relative; padding: 14px 36px 14px 4px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 10px; transition: background 0.15s; }
 .page-header:hover { background: color-mix(in srgb, var(--text) 3%, transparent); }
 .page-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .page-icon { display: none; }
@@ -260,10 +258,10 @@ code { background: var(--panel-2); padding: 1px 6px; border-radius: 4px; color: 
 <!-- ── Header ── -->
 <div class="header-card">
   <div>
-    <h1>📐 Mobile Layout Defect Report</h1>
-    <div style="color:var(--muted);font-size:12px;margin-top:4px;">DOM-structural inspection across real-device viewports — QualityLens Layout Engine v2</div>
+    <h1>Layout report</h1>
+    <div style="color:var(--muted);font-size:12px;margin-top:4px;">Overlaps, clipped text and elements off screen, checked on every page and screen.</div>
   </div>
-  <span class="badge ${passAll ? 'badge-pass' : 'badge-fail'}">${passAll ? 'PASSED — 0 DEFECTS' : `${totals.issues} DEFECT(S) DETECTED`}</span>
+  <span class="badge ${passAll ? 'badge-pass' : 'badge-fail'}">${passAll ? 'No layout defects' : `${totals.issues} layout defect${totals.issues === 1 ? '' : 's'}`}</span>
 </div>
 
 <!-- ── Summary ── -->
@@ -278,19 +276,19 @@ code { background: var(--panel-2); padding: 1px 6px; border-radius: 4px; color: 
   <div class="metric-grid">
     <div class="metric-card">
       <div class="metric-val" style="color:${totals.critical ? 'var(--red)' : 'var(--green)'}">${totals.critical}</div>
-      <div class="metric-lbl">🔴 Critical</div>
+      <div class="metric-lbl">Critical</div>
     </div>
     <div class="metric-card">
       <div class="metric-val" style="color:${totals.high ? 'var(--orange)' : 'var(--green)'}">${totals.high}</div>
-      <div class="metric-lbl">🟠 High</div>
+      <div class="metric-lbl">High</div>
     </div>
     <div class="metric-card">
       <div class="metric-val" style="color:${totals.medium ? 'var(--yellow)' : 'var(--green)'}">${totals.medium}</div>
-      <div class="metric-lbl">🟡 Medium</div>
+      <div class="metric-lbl">Medium</div>
     </div>
     <div class="metric-card">
       <div class="metric-val" style="color:${totals.low ? 'var(--green)' : 'var(--muted)'}">${totals.low}</div>
-      <div class="metric-lbl">🟢 Low</div>
+      <div class="metric-lbl">Low</div>
     </div>
   </div>
 </div>
@@ -301,23 +299,23 @@ code { background: var(--panel-2); padding: 1px 6px; border-radius: 4px; color: 
     <div class="filter-section">
       <span class="filter-label">Severity</span>
       <button class="tab-btn sev-all active" data-sev="all" onclick="setFilter('sev','all',this)">All (${totals.issues})</button>
-      <button class="tab-btn sev-critical" data-sev="critical" onclick="setFilter('sev','critical',this)">🔴 Critical (${totals.critical})</button>
-      <button class="tab-btn sev-high"     data-sev="high"     onclick="setFilter('sev','high',this)">🟠 High (${totals.high})</button>
-      <button class="tab-btn sev-medium"   data-sev="medium"   onclick="setFilter('sev','medium',this)">🟡 Medium (${totals.medium})</button>
-      <button class="tab-btn sev-low"      data-sev="low"      onclick="setFilter('sev','low',this)">🟢 Low (${totals.low})</button>
+      <button class="tab-btn sev-critical" data-sev="critical" onclick="setFilter('sev','critical',this)">Critical (${totals.critical})</button>
+      <button class="tab-btn sev-high"     data-sev="high"     onclick="setFilter('sev','high',this)">High (${totals.high})</button>
+      <button class="tab-btn sev-medium"   data-sev="medium"   onclick="setFilter('sev','medium',this)">Medium (${totals.medium})</button>
+      <button class="tab-btn sev-low"      data-sev="low"      onclick="setFilter('sev','low',this)">Low (${totals.low})</button>
     </div>
     <div class="filter-section">
       <span class="filter-label">Type</span>
       <button class="tab-btn cat-all active" data-cat="all"      onclick="setFilter('cat','all',this)">All Types</button>
-      <button class="tab-btn"               data-cat="occlusion" onclick="setFilter('cat','occlusion',this)">🫣 Occluded</button>
-      <button class="tab-btn"               data-cat="image"     onclick="setFilter('cat','image',this)">🖼️ Broken Img</button>
-      <button class="tab-btn"               data-cat="text"      onclick="setFilter('cat','text',this)">📏 Text Overflow</button>
-      <button class="tab-btn"               data-cat="viewport"  onclick="setFilter('cat','viewport',this)">🚀 Viewport Leak</button>
-      <button class="tab-btn"               data-cat="zero"      onclick="setFilter('cat','zero',this)">👻 Zero Size</button>
+      <button class="tab-btn"               data-cat="occlusion" onclick="setFilter('cat','occlusion',this)">Occluded</button>
+      <button class="tab-btn"               data-cat="image"     onclick="setFilter('cat','image',this)">Broken image</button>
+      <button class="tab-btn"               data-cat="text"      onclick="setFilter('cat','text',this)">Text overflow</button>
+      <button class="tab-btn"               data-cat="viewport"  onclick="setFilter('cat','viewport',this)">Off screen</button>
+      <button class="tab-btn"               data-cat="zero"      onclick="setFilter('cat','zero',this)">Zero size</button>
     </div>
   </div>
   <div>
-    <label style="color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;margin-right:6px;">Device</label>
+    <label style="color:var(--muted);font-size:13px;margin-right:6px;">Screen</label>
     <select id="deviceFilter" onchange="applyFilters()">
       <option value="all">All Devices (${deviceList.length})</option>
       ${deviceList.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('')}
@@ -330,7 +328,7 @@ code { background: var(--panel-2); padding: 1px 6px; border-radius: 4px; color: 
 ${pages.map((p, i) => renderPageGroup(p, i)).join('')}
 </div>
 
-${passAll ? '<div style="text-align:center;padding:40px;color:var(--green);font-size:16px;font-weight:700;">✅ All pages passed layout inspection — no visual defects detected!</div>' : ''}
+${passAll ? '<div style="padding:32px 0;color:var(--good);font-size:16px;">Every page passed the layout check.</div>' : ''}
 
 <script>
 let activeSev = 'all';

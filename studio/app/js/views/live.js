@@ -183,8 +183,9 @@ export async function render(root, _params, { setCrumbs }) {
       if (t.verdict === 'down') down += 1;
     }
     const cell = (n, l, color) => `<div class="counter"><div class="n" style="color:${color}">${n}</div><div class="l">${l}</div></div>`;
-    host.innerHTML = cell(totals.links, 'links found', ENGINES.links.color) + cell(totals.images, 'images found', ENGINES.images.color)
-      + cell(totals.errors, 'blocking errors', totals.errors ? 'var(--bad)' : ENGINES.console.color) + cell(totals.a11y || 0, 'WCAG failures', ENGINES.a11y.color) + cell(down, 'pages down', down ? 'var(--bad)' : 'var(--good)');
+    // Counts are ink; only a count that is a problem takes the status colour.
+    host.innerHTML = cell(totals.links, 'links found', 'var(--text)') + cell(totals.images, 'images found', 'var(--text)')
+      + cell(totals.errors, 'blocking errors', totals.errors ? 'var(--bad)' : 'var(--text)') + cell(totals.a11y || 0, 'WCAG failures', totals.a11y ? 'var(--warn)' : 'var(--text)') + cell(down, 'pages down', down ? 'var(--bad)' : 'var(--text)');
   };
 
   const paintReports = () => {
