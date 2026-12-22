@@ -7,6 +7,53 @@ const { validateUrl, redact } = require("./security");
 const { execute, gate } = require("./runner");
 const { reliability } = require("./reporting");
 const a11y = require("./accessibility");
+
+// Assertions the API runner actually evaluates. Anything else used to be
+// ignored in silence, so a typo like `jsonPath` passed with no check at all.
+const API_ASSERTIONS = new Set(["status", "bodyIncludes"]);
+async function validateApiRequests(requests, hosted) {
+  if (!Array.isArray(requests) || !requests.length || requests.length > 50)
+    throw new Error("Provide 1–50 API requests");
+  for (const request of requests) {
+    if (!request || typeof request !== "object" || Array.isArray(request))
+      throw new Error("Each API request must be an object");
+    if (typeof request.url !== "string" || !request.url.trim())
+      throw new Error("Each API request needs a URL");
+    await validateUrl(request.url, hosted);
+    const method = String(request.method || "GET").toUpperCase();
+    if (
+      !["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"].includes(
+        method,
+      )
+    )
+      throw new Error(`Unsupported API method: ${request.method}`);
+    if (["GET", "HEAD"].includes(method) && request.body)
+      throw new Error("GET/HEAD requests cannot contain a body");
+    const assertions = request.assertions;
+    if (assertions != null) {
+      if (typeof assertions !== "object" || Array.isArray(assertions))
+        throw new Error("Assertions must be an object");
+      for (const key of Object.keys(assertions))
+        if (!API_ASSERTIONS.has(key))
+          throw new Error(
+            `Unknown assertion "${key}". Supported assertions: status, bodyIncludes`,
+          );
+      if (
+        assertions.status != null &&
+        (!Number.isInteger(assertions.status) ||
+          assertions.status < 100 ||
+          assertions.status > 599)
+      )
+        throw new Error("Expected status must be an integer from 100 to 599");
+      if (
+        assertions.bodyIncludes != null &&
+        typeof assertions.bodyIncludes !== "string"
+      )
+        throw new Error("bodyIncludes must be a string");
+    }
+  }
+}
+
 function createPlatform({
   root,
   modelsRoot = path.resolve(__dirname, "../models"),
@@ -26,6 +73,10 @@ function createPlatform({
         run.gate = { passed: false, reasons: [run.summary] };
         await store.put("runs", run);
       }
+  }).catch((e) => {
+    // A failure while marking interrupted runs must not become an unhandled
+    // rejection that takes the whole server down; listings still work.
+    console.warn(`Platform startup recovery failed: ${e.message}`);
   });
   const persistRun = (run) =>
     store.put("runs", { ...run, spec: redact(run.spec) });
@@ -269,6 +320,7 @@ function createPlatform({
           input.requests.length > 50
         )
           throw new Error("Named collection with 1–50 requests required");
+        await validateApiRequests(input.requests, hosted);
         const requests = [];
         for (const request of input.requests) {
           const safe = redact({
@@ -368,6 +420,10 @@ function createPlatform({
           )
         )
           throw new Error("Unsupported run type");
+        // Fail at creation for an API run the runner cannot execute, instead
+        // of accepting it with 202 and only reporting the error afterwards.
+        if (input.type === "api")
+          await validateApiRequests(input.collection?.requests, hosted);
         const browser = input.browser || "chromium";
         if (!["chromium", "firefox", "webkit"].includes(browser))
           throw new Error("Unsupported browser");

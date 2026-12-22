@@ -6,6 +6,7 @@ import { api, esc, icon, when, ENGINES } from './lib.js';
 let items = [];
 let loadedAt = 0;
 let open = false;
+let lastFocus = null;
 let host;
 
 const NAV = [
@@ -19,6 +20,8 @@ async function load() {
   const base = NAV.map(([label, href, ic]) => ({ kind: 'Go to', label, href, icon: ic }));
   base.push({ kind: 'Action', label: 'Start a new scan', href: '#/launch', icon: 'rocket' });
   base.push({ kind: 'Action', label: 'Discover the pages of a site (crawl)', href: '#/launch?focus=discover', icon: 'sitemap' });
+  // Make the built-in destinations usable before the slower API calls land.
+  items = base;
   const [sites, runs, setups] = await Promise.all([api('/api/sites').catch(() => []), api('/api/runs').catch(() => []), api('/api/configs').catch(() => [])]);
   for (const s of sites) {
     const r = s.latest;
@@ -110,23 +113,52 @@ function move(step) {
 export async function openPalette(initial = '') {
   if (open) return;
   open = true;
-  askOn = await askStatus();
+  lastFocus = document.activeElement;
+  // Show the palette at once. Ask is an optional extra that needs a round
+  // trip; waiting for it made the button look dead when the server was busy,
+  // and a hung request left `open` true with nothing on screen.
   host = document.createElement('div');
   host.className = 'palette-wrap';
   host.innerHTML = `<div class="palette" role="dialog" aria-modal="true" aria-label="Command palette">
-      <div class="pal-search">${icon('search')}<input class="pal-input" placeholder="${askOn ? 'Jump to a site, run, issue or screen — or ask a question?' : 'Jump to a site, run, issue or screen'}" aria-label="Search everything" autocomplete="off"><kbd>Esc</kbd></div>
+      <div class="pal-search">${icon('search')}<input class="pal-input" placeholder="Jump to a site, run, issue or screen" aria-label="Search everything" autocomplete="off"><kbd>Esc</kbd></div>
       <div class="pal-answer" hidden></div>
       <ul class="pal-list" role="listbox"></ul>
-      <div class="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span>${askOn ? '<span>end with <kbd>?</kbd> to ask</span>' : ''}</div>
+      <div class="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span></div>
     </div>`;
   document.body.append(host);
+  // The palette is modal: take the page behind it out of the tab order so a
+  // Tab cannot land on a control the palette is covering.
+  const shell = document.querySelector('.shell');
+  if (shell) shell.inert = true;
   const input = host.querySelector('.pal-input');
   input.value = initial;
   input.focus();
+  // Ask is experimental and off unless the server was started with QL_ASK=1.
+  askStatus().then((on) => {
+    askOn = on;
+    if (!on || !open) return;
+    input.placeholder = 'Jump to a site, run, issue or screen — or ask a question?';
+    const foot = host.querySelector('.pal-foot');
+    if (foot) foot.insertAdjacentHTML('beforeend', '<span>end with <kbd>?</kbd> to ask</span>');
+    paint(input.value);
+  }).catch(() => {});
   host.addEventListener('mousedown', (e) => { if (e.target === host) close(); });
   host.querySelector('.pal-list').addEventListener('click', (e) => { const li = e.target.closest('.pal-item'); if (li) choose(host.querySelector('.pal-list')._rows[Number(li.dataset.i)]); });
   input.addEventListener('input', () => { host.querySelector('.pal-answer').hidden = true; paint(input.value); });
-  input.addEventListener('keydown', (e) => {
+  host.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+    if (e.key === 'Tab') {
+      // Keep focus inside the dialog. The list items are options, not tab
+      // stops, so the input (and any answer links) are the cycle.
+      const focusables = [...host.querySelectorAll('a[href], button, input, [tabindex]:not([tabindex="-1"])')]
+        .filter((el) => el.offsetParent !== null);
+      if (!focusables.length) { e.preventDefault(); return; }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      return;
+    }
     if (e.key === 'ArrowDown') { e.preventDefault(); move(1); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
     else if (e.key === 'Enter') {
@@ -134,17 +166,25 @@ export async function openPalette(initial = '') {
       const els = [...host.querySelectorAll('.pal-item')];
       const i = Math.max(0, els.findIndex((x) => x.getAttribute('aria-selected') === 'true'));
       choose((host.querySelector('.pal-list')._rows || [])[i]);
-    } else if (e.key === 'Escape') { e.preventDefault(); close(); }
+    }
   });
+  // Start the lookup, paint the built-in destinations at once, then repaint
+  // when sites, runs and issues arrive.
+  const loading = load().catch(() => { /* built-in destinations still work */ });
   paint(initial);
-  try { await load(); } catch (_) { /* navigation entries still work */ }
+  await loading;
   if (open) paint(input.value);
 }
 
 export function close() {
   if (!open) return;
   open = false;
+  const shell = document.querySelector('.shell');
+  if (shell) shell.inert = false;
   host.remove();
+  // Return focus to where the user was before the palette opened.
+  if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
+  lastFocus = null;
 }
 
 export function installPalette() {

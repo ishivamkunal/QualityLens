@@ -221,7 +221,7 @@ async function establishSessions({ logins, cookiePath, executablePath, engineArg
   const seen = new Map();
   for (const c of all) seen.set(`${c.name}|${c.domain}|${c.path}`, c);
   const arr = Array.from(seen.values());
-  try { fs.writeFileSync(cookiePath, JSON.stringify(arr, null, 2), 'utf8'); }
+  try { fs.writeFileSync(cookiePath, JSON.stringify(arr, null, 2), { encoding: 'utf8', mode: 0o600 }); }
   catch (e) { say(`[session-login] could not write cookie file: ${e.message}`); }
   return { results, cookieCount: arr.length };
 }

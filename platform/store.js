@@ -34,11 +34,19 @@ class Store {
       if (e.code === "ENOENT") return [];
       throw e;
     }
-    return Promise.all(
+    // One truncated or hand-edited record must not hide the whole history.
+    // Skip it, warn, and keep listing the rest.
+    const records = await Promise.all(
       names
         .filter((n) => n.endsWith(".json"))
-        .map((n) => this.get(kind, n.slice(0, -5))),
+        .map((n) =>
+          this.get(kind, n.slice(0, -5)).catch((e) => {
+            console.warn(`Skipping unreadable ${kind} record ${n}: ${e.message}`);
+            return null;
+          }),
+        ),
     );
+    return records.filter(Boolean);
   }
   put(kind, record) {
     const task = this.chain.then(async () => {

@@ -12,6 +12,15 @@ if %ERRORLEVEL% neq 0 (
     exit /b 1
 )
 
+:: ── Check the Node.js version (Lighthouse 13.6 needs 22.19+) ───────────────
+for /f "tokens=1 delims=." %%v in ('node -p "process.versions.node"') do set NODE_MAJOR=%%v
+if !NODE_MAJOR! LSS 22 (
+    echo [QA] Node.js 22.19 or later is required. Installed:
+    node -v
+    pause
+    exit /b 1
+)
+
 :: ── Change to script directory ────────────────────────────────────────────
 cd /d "%~dp0"
 
@@ -24,6 +33,15 @@ if not exist "node_modules" (
         pause
         exit /b 1
     )
+)
+
+:: ── Ensure the browser Playwright drives is present (idempotent) ──────────
+echo [QA] Checking the Playwright browser...
+call npx playwright install chromium
+if !ERRORLEVEL! neq 0 (
+    echo [QA] Could not install the Playwright browser. Check your internet connection.
+    pause
+    exit /b 1
 )
 
 :: ── Conservative defaults (override through environment variables) ─────────

@@ -26,7 +26,10 @@ const EXE = process.platform === 'win32' ? 'qlens.exe' : 'qlens';
 const FILES = [
   'package.json', 'package-lock.json', 'cli.js',
   'LICENSE', 'THIRD_PARTY_NOTICES.md', 'README.md', '.env.example',
-  'SECURITY.md', 'PRIVACY.md', 'TERMS.md',
+  'SECURITY.md', 'PRIVACY.md',
+  // TERMS.md is deliberately not shipped: it is still marked "draft for legal
+  // review", and the MIT licence in LICENSE is the operative grant until the
+  // commercial terms are reviewed and signed off.
 ];
 const DIRS = ['studio', 'engines', 'src', 'utils', 'platform'];
 // Parts of the fork that are not needed to run it.
@@ -145,7 +148,13 @@ function main() {
     copy(shell, path.join(STAGE, 'browsers', path.basename(shell)));
     console.log(`bundled ${path.basename(shell)} (offline first run)`);
   } else {
-    console.warn('No bundled Chromium shell found; the installed app will download it on first start. Run: npx playwright install chromium --only-shell');
+    // An installer that downloads a browser on first start is not the offline
+    // build INSTALL-AND-TEST promises, and it fails on a machine with no
+    // network. Refuse to stage it: install the pinned shell first.
+    throw new Error(
+      `No bundled Chromium shell found (expected ${shell || `chromium_headless_shell-<revision>`}).\n` +
+      'Run: npx playwright install chromium --only-shell',
+    );
   }
 
   // Node.js itself.

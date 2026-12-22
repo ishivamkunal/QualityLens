@@ -2,11 +2,18 @@
 // still open, fixed), triage that follows an issue across runs, and the
 // evidence of each occurrence.
 
-import { api, esc, icon, safeUrl, ENGINES, ENGINE_ORDER, pathOnly, when, toast, ticketMarkdown, ticketUrl, shortSelector } from '../lib.js';
+import { api, esc, icon, safeUrl, ENGINES, ENGINE_ORDER, pathOnly, when, toast, ticketMarkdown, ticketUrl, shortSelector, reducedMotion } from '../lib.js';
+import { adviceFor } from '../advice.js';
+import { exit, flip, tint } from '../motion.js';
 
 const SEVERITIES = [['critical', 'Critical'], ['major', 'Major'], ['minor', 'Minor']];
 const STATUS = { new: ['info', 'New'], regressed: ['bad', 'Regressed'], ongoing: ['muted', 'Still open'] };
 const TRIAGE = { ignored: ['Ignored', 'muted'], accepted: ['Accepted risk', 'muted'], ticketed: ['Ticketed', 'info'], fixing: ['Being fixed', 'warn'] };
+/** "WCAG 2.0 A · 1.1.1" from axe's { versions, level, criteria }; '' when it maps to no criterion. */
+function wcagLabel(w) {
+  if (!w || typeof w !== 'object' || !(w.criteria || []).length) return '';
+  return `WCAG ${(w.versions || []).slice(-1)[0] || ''} ${w.level || ''} · ${w.criteria.join(', ')}`.replace(/\s+/g, ' ');
+}
 const MODES = [['slider', 'Slider'], ['onion', 'Onion skin'], ['blink', 'Blink'], ['side', 'Side by side'], ['diff', 'Difference']];
 
 export async function render(root, params, { setCrumbs }) {
@@ -51,7 +58,7 @@ export async function render(root, params, { setCrumbs }) {
     ? `${c.active} open issue${c.active === 1 ? '' : 's'}`
     : 'Nothing to fix';
   const since = data.previousRunId
-    ? `<div class="since">${[['new', c.new, 'new'], ['regressed', c.regressed, 'regressed'], ['fixed', c.fixed, 'fixed'], ['ongoing', c.ongoing, 'still open']].map(([k, n, l]) => `<button class="since-chip ${k}" data-status-jump="${k}" ${n ? '' : 'disabled'}><b>${n}</b> ${l}</button>`).join('')}<span class="muted">since the run of ${esc(runLabel(data.previousRunId))}</span></div>`
+    ? `<div class="since">${[['new', c.new, 'new'], ['regressed', c.regressed, 'regressed'], ['fixed', c.fixed, 'fixed'], ['ongoing', c.ongoing, 'still open']].map(([k, n, l]) => `<button class="since-chip ${k}" data-status-jump="${k}" ${n ? '' : 'disabled'}><b>${n}</b> ${l}</button>`).join('')}<span class="muted">since the run of ${esc(runLabel(data.previousRunId))}${c.notChecked ? ` · ${c.notChecked} other${c.notChecked === 1 ? ' is' : 's are'} on pages this run did not check` : ''}</span></div>`
     : '<div class="since"><span class="muted">First run of this site: every issue is new. The next run shows what changed.</span></div>';
 
   root.innerHTML = `
@@ -74,13 +81,14 @@ export async function render(root, params, { setCrumbs }) {
       <section class="stack" style="gap:12px;min-width:0">
         <div class="searchbox">${icon('search')}<input class="input" id="f-text" type="search" placeholder="Search issues — try “404”, a selector or an address" aria-label="Search issues"></div>
         <p class="muted" id="f-count" style="margin:0;font-size:12.5px" aria-live="polite"></p>
+        <p class="sr-only" id="detail-status" aria-live="polite"></p>
         <div class="finding-list" id="list" role="listbox" aria-label="Issues"></div>
         ${data.fixed.length ? `<details class="panel pad fixed-list"><summary><strong style="color:var(--good)">${icon('check')} ${data.fixed.length} fixed since the last run</strong></summary>
           <ul>${data.fixed.map((i) => `<li><span class="badge good">Fixed</span> <span>${esc(ENGINES[i.engine] ? ENGINES[i.engine].name : i.engine)}</span> · ${esc(i.title)} <span class="muted">· was on ${i.pages} page${i.pages === 1 ? '' : 's'}</span></li>`).join('')}</ul></details>` : ''}
         ${data.pagesDiff && (data.pagesDiff.added.length || data.pagesDiff.removed.length) ? `<details class="panel pad fixed-list"><summary><strong>${icon('sitemap')} Site structure changed: ${data.pagesDiff.added.length} new page${data.pagesDiff.added.length === 1 ? '' : 's'}, ${data.pagesDiff.removed.length} gone</strong></summary>
           <ul>${data.pagesDiff.added.slice(0, 40).map((u) => `<li><span class="badge info">New</span> ${esc(pathOnly(u))}</li>`).join('')}${data.pagesDiff.removed.slice(0, 40).map((u) => `<li><span class="badge warn">Gone</span> ${esc(pathOnly(u))}</li>`).join('')}</ul></details>` : ''}
       </section>
-      <aside class="panel detail" id="detail" aria-live="polite"></aside>
+      <aside class="panel detail" id="detail"></aside>
     </div>`;
 
   const $ = (s) => root.querySelector(s);
@@ -98,11 +106,11 @@ export async function render(root, params, { setCrumbs }) {
     return true;
   };
 
-  const issueCard = (i) => {
+  const issueCard = (i, idx) => {
     const first = byId.get(i.occurrences[0]) || {};
     const st = STATUS[i.status];
     const tr = i.triage && TRIAGE[i.triage.state];
-    return `<button class="finding ${isHidden(i) ? 'is-muted' : ''}" role="option" data-fp="${esc(i.fingerprint)}" aria-current="${!!selected && selected.fingerprint === i.fingerprint}">
+    return `<button class="finding ${isHidden(i) ? 'is-muted' : ''}" role="option" id="issue-opt-${idx}" data-fp="${esc(i.fingerprint)}" aria-selected="${!!selected && selected.fingerprint === i.fingerprint}" tabindex="${!!selected && selected.fingerprint === i.fingerprint ? 0 : -1}">
         ${first.screenshot ? `<img class="shot" loading="lazy" src="${esc(safeUrl(first.screenshot))}" alt="">` : `<span class="shot" style="display:grid;place-items:center">${icon(ENGINES[i.engine].icon, 'style="width:18px;height:18px"')}</span>`}
         <span style="min-width:0">
           <span class="t">${esc(i.title)}</span>
@@ -123,12 +131,25 @@ export async function render(root, params, { setCrumbs }) {
       paintDetail(null);
       return;
     }
-    $('#list').innerHTML = shown.slice(0, 400).map(issueCard).join('') + (shown.length > 400 ? '<p class="muted">Showing the first 400 — narrow the filters to see the rest.</p>' : '');
+    $('#list').innerHTML = shown.slice(0, 400).map((issue, idx) => issueCard(issue, idx)).join('') + (shown.length > 400 ? '<p class="muted">Showing the first 400 — narrow the filters to see the rest.</p>' : '');
     if (!selected || !shown.includes(selected)) select(shown[0], false);
     else markSelected();
   };
 
-  const markSelected = () => root.querySelectorAll('.finding').forEach((el) => el.setAttribute('aria-current', String(!!selected && el.dataset.fp === selected.fingerprint)));
+  const markSelected = () => {
+    let active = null;
+    root.querySelectorAll('.finding').forEach((el) => {
+      const on = !!selected && el.dataset.fp === selected.fingerprint;
+      el.setAttribute('aria-selected', String(on));
+      el.tabIndex = on ? 0 : -1;
+      if (on) active = el.id;
+    });
+    const list = $('#list');
+    if (list) {
+      if (active) list.setAttribute('aria-activedescendant', active);
+      else list.removeAttribute('aria-activedescendant');
+    }
+  };
 
   // ── Detail ──────────────────────────────────────────────────────────────
   const visualMedia = (f) => {
@@ -161,6 +182,13 @@ export async function render(root, params, { setCrumbs }) {
   };
   const regionBoxes = (regions) => regions.map((r, i) => `<div class="region" data-region="${i}"><span>${i + 1}</span></div>`).join('');
 
+  // A fix → verify loop: a run of only the pages this issue is on.
+  const recheckHref = (issue) => {
+    const pages = (issue.pages || []).filter((u) => /^https?:\/\//i.test(u));
+    if (!pages.length || pages.length > 20) return '';
+    return `#/launch?again=${encodeURIComponent(params.slug)}/${encodeURIComponent(params.runId)}&only=${encodeURIComponent(pages.join('\n'))}`;
+  };
+
   const paintDetail = (issue) => {
     clearInterval(blinkTimer);
     const host = $('#detail');
@@ -185,6 +213,7 @@ export async function render(root, params, { setCrumbs }) {
         <p style="margin:0;color:var(--muted);word-break:break-word">${esc(f.detail)}</p>
         ${f.flake && f.flake.status === 'unknown' ? `<p class="muted" style="font-size:12.5px;margin:0">${icon('alert')} This change could not be re-captured (${esc(f.flake.reason || 'unknown reason')}), so flakiness is unverified — do not treat it as confirmed stable.</p>` : f.flake && !f.flake.stable ? `<div class="flake-box"><h4>${icon('alert')}Unstable area</h4><p>This page also changed between two captures taken moments apart, so part of this difference is movement (a clock, carousel or ad), not a regression.${(f.flake.selectors || []).length ? ` Moving: ${f.flake.selectors.map((x) => `<span class="sel" title="${esc(x)}">${esc(shortSelector(x))}</span>`).join(', ')}. Mask it with “Mask an area” above.` : ''}</p></div>` : f.flake && f.flake.stable ? `<p class="muted" style="font-size:12.5px;margin:0">${icon('check')} Re-captured once: the page rendered identically, so this change is stable.</p>` : ''}
         ${(f.causes || []).length ? `<div class="causes"><h4>${icon('spark')}What changed</h4><ul>${f.causes.map((x) => `<li><span class="sel" title="${esc(x.selector)}">${esc(shortSelector(x.selector))}</span> ${esc(x.summary)}</li>`).join('')}</ul></div>` : ''}
+        ${!f.fix && adviceFor(f) ? `<div class="fix-hint advice"><h4>${icon('check')}What to do</h4><p>${esc(adviceFor(f))}</p></div>` : ''}
         ${f.fix ? `<div class="fix-hint"><h4>${icon('spark')}Suggested fix</h4><p>${esc(f.fix.summary)}</p>${f.fix.swatches ? `<div class="row">${f.fix.swatches.map((s) => `<span class="swatch" style="background:${esc(s.bg)};color:${esc(s.fg)}">${esc(s.label)}</span>`).join('')}</div>` : ''}</div>` : ''}
         ${occ.length > 1 ? `<div class="occ"><h4>${occ.length} occurrences <span class="muted">· [ and ] step through</span></h4><div class="occ-list">${occ.map((o, i) => `<button class="occ-chip" data-occ="${i}" aria-pressed="${i === occurrence}">${esc(pathOnly(o.page))}${(o.devices || []).length ? ` <span class="muted">${esc(o.devices.join(', '))}</span>` : ''}</button>`).join('')}</div></div>` : ''}
         <dl>
@@ -192,9 +221,9 @@ export async function render(root, params, { setCrumbs }) {
           ${(f.devices || []).length ? `<dt>Screens</dt><dd>${esc(f.devices.join(', '))}</dd>` : ''}
           ${f.where ? `<dt>Where</dt><dd class="mono">${esc(f.where)}</dd>` : ''}
           ${target ? `<dt>Target</dt><dd><a href="${esc(target)}" target="_blank" rel="noopener">${esc(f.target)}</a></dd>` : ''}
-          ${f.helpUrl ? `<dt>Rule</dt><dd><a href="${esc(safeUrl(f.helpUrl))}" target="_blank" rel="noopener">${esc(f.ruleId || 'Guidance')} ${icon('external')}</a>${f.wcag ? ` <span class="muted">${esc([].concat(f.wcag).join(', '))}</span>` : ''}</dd>` : ''}
+          ${f.helpUrl ? `<dt>Rule</dt><dd><a href="${esc(safeUrl(f.helpUrl))}" target="_blank" rel="noopener">${esc(f.ruleId || 'Guidance')} ${icon('external')}</a>${wcagLabel(f.wcag) ? ` <span class="muted">${esc(wcagLabel(f.wcag))}</span>` : ''}</dd>` : ''}
         </dl>
-        ${f.approveFile ? `<div class="approve-box"><div><strong>Intended change?</strong><br><span class="muted">${group.length > 1 ? `The same change appears on ${group.length} screenshots.` : 'Make this screenshot the new baseline.'} The current baseline is kept as a version you can restore.</span></div>
+        ${f.approveFile ? `<div class="approve-box"><div><strong>Intended change?</strong><br><span class="muted">${group.length > 1 ? `The same change appears on ${group.length} screenshots.` : 'Make this screenshot the new baseline.'} The current baseline is kept as a version on disk.</span></div>
           <div class="row wrap"><button class="btn sm primary" id="approve-one">${icon('check')}Approve as new baseline</button>${group.length > 1 ? `<button class="btn sm" id="approve-group">Approve this change on all ${group.length}</button>` : ''}${approvableCount > 1 ? `<button class="btn sm ghost" id="approve-all">Approve all ${approvableCount}</button>` : ''}</div></div>` : ''}
         <div class="triage-box">
           <div class="row wrap" style="gap:6px">
@@ -204,6 +233,7 @@ export async function render(root, params, { setCrumbs }) {
           <div class="ticket-row" hidden><input class="input" id="ticket-link" placeholder="Ticket link (https://…)"><input class="input" id="ticket-note" placeholder="Note (optional)"><button class="btn sm primary" id="ticket-save">Save</button></div>
         </div>
         <div class="row wrap">
+          ${recheckHref(issue) ? `<a class="btn sm primary" href="${esc(recheckHref(issue))}" title="A new run of only the page${issue.pages.length === 1 ? '' : 's'} with this issue, same checks and screens. Its Issues tab then says whether it is fixed.">${icon('refresh')}Re-check ${issue.pages.length === 1 ? 'this page' : `these ${issue.pages.length} pages`}</a>` : ''}
           <button class="btn sm" id="copy-ticket">${icon('save')}Copy as ticket</button>
           ${ticketUrl(issue, f) ? `<a class="btn sm" href="${esc(ticketUrl(issue, f))}" target="_blank" rel="noopener">Open GitHub issue ${icon('external')}</a>` : ''}
           ${f.report ? `<a class="btn sm" href="${esc(safeUrl(f.report))}" target="_blank" rel="noopener">Full ${esc(ENGINES[f.engine].name)} report ${icon('external')}</a>` : ''}
@@ -215,7 +245,7 @@ export async function render(root, params, { setCrumbs }) {
     host.querySelectorAll('[data-occ]').forEach((b) => b.addEventListener('click', () => { occurrence = Number(b.dataset.occ); paintDetail(issue); }));
     host.querySelector('#copy-where')?.addEventListener('click', () => navigator.clipboard?.writeText(f.where));
     host.querySelector('#copy-ticket').addEventListener('click', async () => {
-      await navigator.clipboard?.writeText(ticketMarkdown(issue, f, { site: detail.siteName, runId: params.runId, chain: detail.evidenceChain }));
+      await navigator.clipboard?.writeText(ticketMarkdown(issue, f, { site: detail.siteName, runId: params.runId, chain: detail.evidenceChain, advice: adviceFor(f) }));
       toast('Ticket text copied: paste it into GitHub, Jira or Linear.', 'good');
     });
     host.querySelectorAll('[data-triage]').forEach((b) => b.addEventListener('click', () => {
@@ -240,7 +270,10 @@ export async function render(root, params, { setCrumbs }) {
     if (f.approveFile && approved.includes(f.approveFile)) host.querySelector('.approve-box').innerHTML = doneHtml;
     host.querySelector('#approve-one')?.addEventListener('click', () => approve([f.approveFile]));
     host.querySelector('#approve-group')?.addEventListener('click', () => approve(group.map((x) => x.approveFile)));
-    host.querySelector('#approve-all')?.addEventListener('click', () => approve(data.findings.filter((x) => x.approveFile).map((x) => x.approveFile)));
+    host.querySelector('#approve-all')?.addEventListener('click', () => {
+      if (!confirm(`Approve all ${approvableCount} changed screenshots as the new baseline?\n\nEach current baseline is kept as a version on disk.`)) return;
+      approve(data.findings.filter((x) => x.approveFile).map((x) => x.approveFile));
+    });
   };
 
   const wireVisual = (host, f) => {
@@ -256,7 +289,7 @@ export async function render(root, params, { setCrumbs }) {
         compare.classList.toggle('show-current', showCurrent);
         const label = host.querySelector('#blink-label');
         if (label) label.textContent = showCurrent ? 'Current' : 'Baseline';
-      }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 1500 : 500);
+      }, reducedMotion() ? 1500 : 500);
     }
     const list = f.regions || [];
     const img = compare.querySelector('img.before');
@@ -279,7 +312,7 @@ export async function render(root, params, { setCrumbs }) {
       compare.querySelectorAll('.region').forEach((b, i) => b.classList.toggle('active', i === current));
       const box = compare.querySelector(`[data-region="${current}"]`);
       const scroller = host.querySelector('#compare-scroll');
-      if (box && scroller) scroller.scrollTo({ top: Math.max(0, box.offsetTop - scroller.clientHeight / 3), behavior: 'smooth' });
+      if (box && scroller) scroller.scrollTo({ top: Math.max(0, box.offsetTop - scroller.clientHeight / 3), behavior: reducedMotion() ? 'auto' : 'smooth' });
       const r = list[current];
       const cause = (f.causes || []).find((x) => x.region === current);
       host.querySelector('#region-label').textContent = `Change ${current + 1} of ${list.length} · ${cause ? `${cause.selector}: ${cause.summary}` : `${Number(r.changedPixels || 0).toLocaleString()} px`}`;
@@ -331,20 +364,72 @@ export async function render(root, params, { setCrumbs }) {
     paintDetail(selected);
   };
 
-  const triage = async (issue, state, link = '', note = '') => {
+  // Triage is optimistic: the list changes at once, the server catches up,
+  // and a failure puts everything back. An issue that leaves the list hands
+  // focus to the next one straight away; its row fades out, the rest close
+  // the gap. From the keyboard there is no animation at all (it is done tens
+  // of times in a row), and Undo is in the toast and on Ctrl+Z.
+  let undoLast = null;
+  let undoToast = null;
+  let disposed = false; // set when the page is left: late async work then stays quiet
+  const cardOf = (issue) => issue && root.querySelector(`.finding[data-fp="${CSS.escape(issue.fingerprint)}"]`);
+  const listHasFocus = () => !document.activeElement || document.activeElement === document.body || !!document.activeElement.closest?.('#list, #detail');
+  const triage = async (issue, state, link = '', note = '', { fromKeyboard = false, quiet = false, reselect = false } = {}) => {
+    const before = issue.triage || null;
+    const shown = shownIssues();
+    const idx = shown.indexOf(issue);
+    issue.triage = state ? { ...(before || {}), state, link: link || undefined, note: note || undefined, at: new Date().toISOString() } : null;
+    const leaves = !matches(issue);
+    const focusWasHere = listHasFocus();
+    // Saving starts now, alongside any animation, and the Undo toast appears
+    // with the change: nothing waits for motion.
+    const saving = api(`/api/sites/${params.slug}/triage`, { method: 'POST', body: { fingerprint: issue.fingerprint, state, link: link || undefined, note: note || undefined, title: issue.title } });
+    saving.catch(() => {}); // handled below; it may fail while the row is still fading
+    let myToast = null;
+    const undo = () => {
+      if (undoLast === undo) undoLast = null;
+      myToast?.dismiss();
+      triage(issue, before ? before.state : null, before?.link || '', before?.note || '', { quiet: true, reselect: true });
+    };
+    if (!quiet) {
+      undoLast = undo;
+      undoToast?.dismiss();
+      myToast = undoToast = toast(state ? `${TRIAGE[state][0]}: “${issue.title.slice(0, 60)}”. It stays that way in later runs.` : 'Triage removed.', 'good', { action: { label: 'Undo', run: undo } });
+    }
+    if (leaves) {
+      const rest = shownIssues();
+      const next = rest[Math.min(Math.max(0, idx), rest.length - 1)] || null;
+      const card = cardOf(issue);
+      selected = next; occurrence = 0;
+      markSelected(); paintDetail(next);
+      // Focus moves at once; the list scrolls only if the next issue is out of view.
+      const nextCard = cardOf(next);
+      nextCard?.focus({ preventScroll: true });
+      nextCard?.scrollIntoView({ block: 'nearest' });
+      if (card && !fromKeyboard) {
+        card.setAttribute('inert', '');
+        await exit(card);
+        if (disposed) return;
+        flip($('#list'), '.finding', (el) => el.dataset.fp, paintList);
+      } else paintList();
+      if (focusWasHere && next) cardOf(next)?.focus({ preventScroll: true });
+    } else {
+      flip($('#list'), '.finding', (el) => el.dataset.fp, paintList);
+      if (reselect && shownIssues().includes(issue)) select(issue);
+      else paintDetail(issue);
+    }
     try {
-      const r = await api(`/api/sites/${params.slug}/triage`, { method: 'POST', body: { fingerprint: issue.fingerprint, state, link: link || undefined, note: note || undefined, title: issue.title } });
+      const r = await saving;
       issue.triage = r.triage;
-      toast(state ? `${TRIAGE[state][0]}: it stays that way in later runs until you undo it.` : 'Triage removed.', 'good');
-      const shown = shownIssues();
-      const idx = shown.indexOf(issue);
-      paintList();
-      if (state && (state === 'ignored' || state === 'accepted') && !filter.triaged) {
-        const next = shownIssues();
-        select(next[Math.min(idx, next.length - 1)] || null, false);
-      } else paintDetail(issue);
+      if (!disposed && !leaves && selected === issue) paintDetail(issue);
     } catch (e) {
-      toast(e.message, 'bad');
+      issue.triage = before;
+      if (undoLast === undo) undoLast = null;
+      myToast?.dismiss();
+      toast(`Could not save: ${e.message}`, 'bad');
+      if (disposed) return;
+      paintList();
+      select(issue, focusWasHere);
     }
   };
 
@@ -353,6 +438,10 @@ export async function render(root, params, { setCrumbs }) {
     selected = issue || null;
     markSelected();
     paintDetail(selected);
+    // The detail panel is not a live region (it is large and re-rendered on
+    // every move); announce just the selected issue in one short sentence.
+    const status = $('#detail-status');
+    if (status) status.textContent = selected ? `${selected.severity} ${ENGINES[selected.engine].name}: ${selected.title}` : '';
     if (issue && focus) root.querySelector(`.finding[data-fp="${CSS.escape(issue.fingerprint)}"]`)?.focus();
   };
 
@@ -366,7 +455,7 @@ export async function render(root, params, { setCrumbs }) {
   root.querySelectorAll('[data-status]').forEach((b) => b.addEventListener('click', () => toggle(filter.status, b.dataset.status, b)));
   root.querySelectorAll('[data-status-jump]').forEach((b) => b.addEventListener('click', () => {
     const k = b.dataset.statusJump;
-    if (k === 'fixed') { const d = root.querySelector('.fixed-list'); d.open = true; d.scrollIntoView({ behavior: 'smooth' }); return; }
+    if (k === 'fixed') { const d = root.querySelector('.fixed-list'); d.open = true; d.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth' }); return; }
     filter.status = new Set([k]);
     root.querySelectorAll('[data-status]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.status === k)));
     paintList();
@@ -388,6 +477,7 @@ export async function render(root, params, { setCrumbs }) {
   // Keyboard: j/k issues, [ ] occurrences, n/p regions, i/a/t/u triage, m mode.
   const onKey = (e) => {
     const el = document.activeElement;
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && undoLast && !['INPUT', 'TEXTAREA'].includes(el?.tagName)) { e.preventDefault(); undoLast(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (['INPUT', 'SELECT', 'TEXTAREA'].includes(el?.tagName) && el.type !== 'range' && el.type !== 'checkbox') return;
     if ((e.key === 'n' || e.key === 'p') && detailKeys) { e.preventDefault(); detailKeys(e); return; }
@@ -397,7 +487,7 @@ export async function render(root, params, { setCrumbs }) {
       paintDetail(selected);
       return;
     }
-    if (selected && !selected.triage && (e.key === 'i' || e.key === 'a')) { triage(selected, e.key === 'i' ? 'ignored' : 'accepted'); return; }
+    if (selected && !selected.triage && (e.key === 'i' || e.key === 'a')) { e.preventDefault(); triage(selected, e.key === 'i' ? 'ignored' : 'accepted', '', '', { fromKeyboard: true }); return; }
     if (selected && e.key === 't') { $('#detail [data-triage="ticketed"]')?.click(); e.preventDefault(); return; }
     if (selected && e.key === 'u' && selected.triage) { triage(selected, null); return; }
     if (e.key === 'm' && selected && selected.engine === 'visual') { const i = MODES.findIndex(([k]) => k === mode); setMode(MODES[(i + 1) % MODES.length][0]); return; }
@@ -415,8 +505,23 @@ export async function render(root, params, { setCrumbs }) {
   // Deep link to an issue (from the command palette).
   const want = q && q.get('issue');
   paintList();
+  // Issues new since the last run get one soft tint the first time this run's
+  // list is opened, beside their lasting "New" badge (colour is never the
+  // only signal). Not again on revisits, and never more than a dozen rows.
+  if (data.previousRunId) {
+    const key = `ql.seenNew.${params.slug}/${params.runId}`;
+    let seen = false;
+    try { seen = sessionStorage.getItem(key) === '1'; sessionStorage.setItem(key, '1'); } catch (_) { /* no storage: show it */ }
+    if (!seen) {
+      root.querySelectorAll('.finding').forEach((el, n) => {
+        const i = issues.find((x) => x.fingerprint === el.dataset.fp);
+        if (n < 12 && i && (i.status === 'new' || i.status === 'regressed')) tint(el, { color: 'color-mix(in srgb, var(--accent) 12%, transparent)', dur: 1200 });
+      });
+    }
+  }
   if (want) { const hit = issues.find((i) => i.fingerprint === want); if (hit) { filter.triaged = true; $('#f-triaged').checked = true; paintList(); select(hit); } }
-  return () => { document.removeEventListener('keydown', onKey); clearInterval(blinkTimer); };
+  // Undo belongs to this list: it leaves with it.
+  return () => { disposed = true; document.removeEventListener('keydown', onKey); clearInterval(blinkTimer); undoToast?.dismiss(); };
 }
 
 function runLabel(runId) {

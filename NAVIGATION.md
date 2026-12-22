@@ -1,6 +1,6 @@
 # Finding your way around QualityLens
 
-QualityLens is one dashboard at `http://localhost:7894`. It is organised as
+QualityLens is one dashboard at `http://localhost:7891`. It is organised as
 **websites → runs → one run page with tabs**. Everything you can open is one
 of these places.
 

@@ -184,7 +184,7 @@ ${TOKENS_CSS}
     const leaks=[];
     (DATA.pages||[]).forEach(p=>(p.links||[]).forEach(l=>{if(l.category==='env-leak')leaks.push({page:p.pageUrl,href:l.href,finalUrl:l.finalUrl,detail:l.detail});}));
     el.innerHTML='<h2>'+n+' environment leak'+(n===1?'':'s')+' detected</h2><p>'+DESC['env-leak']+'</p><ul>'+leaks.map(k=>
-      '<li><a href="'+esc(k.href)+'" target="_blank" rel="noopener">'+esc(k.href)+'</a>'+(k.finalUrl&&k.finalUrl!==k.href?' <span class="src">&rarr; '+k.finalUrl+'</span>':'')+'<br><span class="src">on '+k.page+(k.detail?' &mdash; '+k.detail:'')+'</span></li>'
+      '<li><a href="'+esc(k.href)+'" target="_blank" rel="noopener">'+esc(k.href)+'</a>'+(k.finalUrl&&k.finalUrl!==k.href?' <span class="src">&rarr; '+esc(k.finalUrl)+'</span>':'')+'<br><span class="src">on '+esc(k.page)+(k.detail?' &mdash; '+esc(k.detail):'')+'</span></li>'
     ).join('')+'</ul>';
   }
 
@@ -214,10 +214,10 @@ ${TOKENS_CSS}
       const links=all.filter(l=>(activeFilter==='all'||l.category===activeFilter)&&(statusFilter==='all'||skey(l)===statusFilter)&&(deviceFilter==='all'||(l.devices||[]).includes(deviceFilter)));
       if(!links.length)return;
       const open=(activeFilter!=='all')||links.some(l=>CRITICAL.includes(l.category));
-      html+='<details class="page"'+(open?' open':'')+'><summary>'+(page.pageUrl?'<a href="'+esc(page.pageUrl)+'" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none" onclick="event.stopPropagation()">'+(page.pageLabel||page.pageUrl)+'</a>':(page.pageLabel||''))+' <span class="host">'+(page.pageHost||'')+' &middot; '+links.length+' link(s)</span><span class="pcount">'+pageMiniCounts(all)+'</span></summary>';
+      html+='<details class="page"'+(open?' open':'')+'><summary>'+(page.pageUrl?'<a href="'+esc(page.pageUrl)+'" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none" onclick="event.stopPropagation()">'+esc(page.pageLabel||page.pageUrl)+'</a>':esc(page.pageLabel||''))+' <span class="host">'+esc(page.pageHost||'')+' &middot; '+links.length+' link(s)</span><span class="pcount">'+pageMiniCounts(all)+'</span></summary>';
       html+='<table><thead><tr><th>Link text</th><th>Status</th><th>Target</th><th>Final URL</th><th>Locator</th></tr></thead><tbody>';
       links.forEach(l=>{
-        html+='<tr class="row-'+l.category+'"><td>'+esc(l.text||'(no text)')+tags(l)+'</td><td>'+catBadge(l.category)+'<br><span class="loc">'+(l.status!=null?('HTTP '+l.status):'&mdash;')+'</span>'+(l.detail?'<br><span class="detail">'+esc(l.detail)+'</span>':'')+'</td><td><a href="'+esc(l.href)+'" target="_blank" rel="noopener">'+esc(l.href)+'</a>'+(l.browserTitle?'<br><span class="loc" title="Page title fetched in-browser &mdash; confirms the page opened">&#128196; &ldquo;'+esc(l.browserTitle)+'&rdquo;</span>':'')+'</td><td><span class="loc">'+(l.finalUrl&&l.finalUrl!==l.href?esc(l.finalUrl):'&mdash;')+'</span></td><td><span class="loc">'+(l.section||'')+'<br>'+(l.selector||'')+'</span></td></tr>';
+        html+='<tr class="row-'+l.category+'"><td>'+esc(l.text||'(no text)')+tags(l)+'</td><td>'+catBadge(l.category)+'<br><span class="loc">'+(l.status!=null?('HTTP '+l.status):'&mdash;')+'</span>'+(l.detail?'<br><span class="detail">'+esc(l.detail)+'</span>':'')+'</td><td><a href="'+esc(l.href)+'" target="_blank" rel="noopener">'+esc(l.href)+'</a>'+(l.browserTitle?'<br><span class="loc" title="Page title fetched in-browser &mdash; confirms the page opened">&#128196; &ldquo;'+esc(l.browserTitle)+'&rdquo;</span>':'')+'</td><td><span class="loc">'+(l.finalUrl&&l.finalUrl!==l.href?esc(l.finalUrl):'&mdash;')+'</span></td><td><span class="loc">'+esc(l.section||'')+'<br>'+esc(l.selector||'')+'</span></td></tr>';
       });
       html+='</tbody></table></details>';
     });

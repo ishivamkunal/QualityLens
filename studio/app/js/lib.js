@@ -23,7 +23,35 @@ export async function api(path, options = {}) {
   return data;
 }
 
-export const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+// ── Motion preference ────────────────────────────────────────────────────
+// "system" (default) follows the OS reduce-motion switch; "reduced" and
+// "full" override it. The resolved state lives on <html data-motion>, which
+// the CSS reads, and reducedMotion() is the one check every script uses.
+const MOTION_KEY = 'ql.motion';
+const osReduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+const motionListeners = new Set();
+export function motionPref() {
+  try { const v = localStorage.getItem(MOTION_KEY); return v === 'reduced' || v === 'full' ? v : 'system'; } catch (_) { return 'system'; }
+}
+function applyMotion() {
+  const p = motionPref();
+  const reduced = p === 'reduced' || (p === 'system' && osReduce.matches);
+  const was = document.documentElement.dataset.motion;
+  document.documentElement.dataset.motion = reduced ? 'reduced' : 'full';
+  // Switching to reduced mid-animation lands every running animation on its end state.
+  if (reduced && was !== 'reduced' && document.getAnimations) {
+    for (const a of document.getAnimations()) { try { a.finish(); } catch (_) { /* infinite: leave it to CSS */ } }
+  }
+  for (const fn of motionListeners) { try { fn(reduced); } catch (_) { /* a listener must not break others */ } }
+}
+export function setMotionPref(value) {
+  try { if (value === 'reduced' || value === 'full') localStorage.setItem(MOTION_KEY, value); else localStorage.removeItem(MOTION_KEY); } catch (_) { /* session only */ }
+  applyMotion();
+}
+export function onMotionChange(fn) { motionListeners.add(fn); return () => motionListeners.delete(fn); }
+osReduce.addEventListener?.('change', applyMotion);
+applyMotion();
+export const reducedMotion = () => document.documentElement.dataset.motion === 'reduced';
 
 export function tone(score) {
   if (score == null) return 'muted';
@@ -86,6 +114,7 @@ const P = {
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
   play: '<path d="M7 4l13 8-13 8z"/>',
+  pause: '<path d="M8 5v14M16 5v14"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
   external: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
@@ -111,7 +140,40 @@ const P = {
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5h.01"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/>',
 };
+/**
+ * The folder a site or run is saved in, with Open folder and Copy path. Bind
+ * with bindFolder(root) after the markup is in the page.
+ */
+export function folderRow(site, run, label = 'Saved in') {
+  return `<div class="folder-row" data-folder-site="${esc(site || '')}" data-folder-run="${esc(run || '')}">
+    <span class="folder-label">${icon('folder')}${esc(label)}</span>
+    <code class="folder-path" title="Folder on this computer">…</code>
+    <span class="folder-actions"><button type="button" class="btn sm" data-folder-open>${icon('folder')}Open folder</button><button type="button" class="btn sm ghost" data-folder-copy aria-label="Copy folder path">${icon('copy')}</button></span>
+  </div>`;
+}
+export function bindFolder(root) {
+  root.querySelectorAll('.folder-row').forEach(async (row) => {
+    const site = row.dataset.folderSite || '';
+    const run = row.dataset.folderRun || '';
+    const pathEl = row.querySelector('.folder-path');
+    let where = '';
+    try {
+      const r = await api(`/api/storage?site=${encodeURIComponent(site)}&run=${encodeURIComponent(run)}`);
+      where = r.folder || r.sites;
+      pathEl.textContent = where;
+    } catch { pathEl.textContent = 'Unavailable'; }
+    row.querySelector('[data-folder-open]').addEventListener('click', async () => {
+      try { await api('/api/reveal', { method: 'POST', body: { site, run } }); toast('Opened in your file manager'); } catch (e) { toast(e.message, 'bad'); }
+    });
+    row.querySelector('[data-folder-copy]').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(where); toast('Folder path copied'); } catch { toast('Could not copy the path', 'bad'); }
+    });
+  });
+}
+
 export function icon(name, extra = '') {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${P[name] || ''}</svg>`;
 }
@@ -162,21 +224,67 @@ export async function waitForRun(id, onUpdate, { timeoutMs = 180000 } = {}) {
   }
 }
 
+export { outcomeLabel } from './pure.js';
+
 export const RUN_STATUS = {
   passed: ['good', 'Passed'], failed: ['bad', 'Failed'], error: ['bad', 'Error'],
   'needs-review': ['warn', 'Needs review'], queued: ['muted', 'Queued'], running: ['info', 'Running'],
 };
 
 // ── Toasts ────────────────────────────────────────────────────────────────
-export function toast(message, kind = '') {
+/**
+ * A short message in the corner. action: { label, run } adds a button (Undo).
+ * It stays while hovered or focused and while the window is hidden, so it is
+ * never missed; at most three show at once. Returns { dismiss }.
+ */
+const MAX_TOASTS = 3;
+export function toast(message, kind = '', { action = null, ms = 0 } = {}) {
   const host = $('#toasts');
-  if (!host) return;
+  if (!host) return { dismiss() {} };
   const el = document.createElement('div');
   el.className = `toast ${kind}`;
-  el.textContent = message;
+  if (kind === 'bad') el.setAttribute('role', 'alert');
+  const text = document.createElement('span');
+  text.textContent = message;
+  el.append(text);
+  let left = ms || (action ? 8000 : 4200);
+  let started = 0;
+  let timer = 0;
+  let gone = false;
+  const dismiss = () => {
+    if (gone) return;
+    gone = true;
+    clearTimeout(timer);
+    document.removeEventListener('visibilitychange', onVis);
+    el.classList.add('leaving');
+    const remove = () => el.remove();
+    el.addEventListener('animationend', remove, { once: true });
+    setTimeout(remove, 400);
+  };
+  const run = () => { if (gone) return; started = Date.now(); clearTimeout(timer); timer = setTimeout(dismiss, left); };
+  const hold = () => { if (gone || !started) return; clearTimeout(timer); left = Math.max(800, left - (Date.now() - started)); started = 0; };
+  const onVis = () => (document.hidden ? hold() : run());
+  if (action) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'toast-action';
+    b.textContent = action.label;
+    // Once only: a double click must not undo twice.
+    b.addEventListener('click', () => { if (gone) return; dismiss(); try { action.run(); } catch (_) { /* the action reports its own errors */ } });
+    el.append(b);
+  }
+  el.addEventListener('mouseenter', hold);
+  el.addEventListener('mouseleave', run);
+  el.addEventListener('focusin', hold);
+  el.addEventListener('focusout', run);
+  document.addEventListener('visibilitychange', onVis);
+  el._dismiss = dismiss;
   host.append(el);
-  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .4s'; }, 4200);
-  setTimeout(() => el.remove(), 4700);
+  // The oldest go first when more than three are showing.
+  const showing = [...host.querySelectorAll('.toast:not(.leaving)')];
+  for (const old of showing.slice(0, Math.max(0, showing.length - MAX_TOASTS))) old._dismiss?.();
+  if (!document.hidden) run();
+  return { dismiss };
 }
 
 // ── Live run store (one EventSource for the whole app) ────────────────────
@@ -310,6 +418,8 @@ export function ticketMarkdown(issue, f, ctx = {}) {
     `**${issue.title}** (${issue.severity}, ${ENGINES[issue.engine] ? ENGINES[issue.engine].name : issue.engine})`,
     '',
     f.detail ? `${f.detail}` : '',
+    '',
+    ctx.advice ? `**What to do:** ${ctx.advice}` : '',
     '',
     `- Site: ${ctx.site || ''}`,
     `- Pages affected: ${issue.pages.length}${issue.pages.length ? ` — ${issue.pages.slice(0, 10).join(', ')}${issue.pages.length > 10 ? ', …' : ''}` : ''}`,

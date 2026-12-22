@@ -1,6 +1,6 @@
 // Runs: the history list, and a run's detail page.
 
-import { api, esc, icon, safeUrl, tone, gradeLabel, when, duration, pathOnly } from '../lib.js';
+import { api, esc, icon, safeUrl, tone, gradeLabel, when, duration, pathOnly, folderRow, bindFolder } from '../lib.js';
 import { runsTable, bindRows, engineLedger } from './command.js';
 
 const REPORT_NAMES = { comparison: 'Visual comparison', link: 'Links', image: 'Images', console: 'Browser errors', consoleExcel: 'Errors (Excel)', layout: 'Layout', health: 'Health', audit: 'Lighthouse', a11y: 'Accessibility' };
@@ -12,8 +12,10 @@ export async function render(root, params, ctx) {
 async function renderList(root, { setCrumbs }) {
   setCrumbs(['Runs']);
   root.innerHTML = '<div class="panel skeleton" style="height:420px"></div>';
-  const runs = await api('/api/runs');
+  const [runs, siteList] = await Promise.all([api('/api/runs'), api('/api/sites').catch(() => [])]);
   const sites = [...new Map(runs.map((r) => [r.slug, r.siteName])).entries()];
+  // Each site's latest run has its issues counted, so its result reads the same as on Overview.
+  const counts = Object.fromEntries(siteList.filter((s) => s.issues && s.latest).map((s) => [`${s.slug}/${s.latest.runId}`, s.issues]));
   let site = '';
   let outcome = '';
   root.innerHTML = `
@@ -28,7 +30,7 @@ async function renderList(root, { setCrumbs }) {
     <section class="panel pad" id="r-table"></section>`;
   const paint = () => {
     const shown = runs.filter((r) => (!site || r.slug === site) && (!outcome || r.outcome === outcome));
-    root.querySelector('#r-table').innerHTML = shown.length ? runsTable(shown) : `<div class="empty"><h3>No runs here</h3><p>${runs.length ? 'No run matches these filters.' : 'Launch a scan to start the history.'}</p></div>`;
+    root.querySelector('#r-table').innerHTML = shown.length ? runsTable(shown, counts) : `<div class="empty"><h3>No runs here</h3><p>${runs.length ? 'No run matches these filters.' : 'Launch a scan to start the history.'}</p></div>`;
     bindRows(root);
   };
   root.querySelector('#r-site').addEventListener('change', (e) => { site = e.target.value; paint(); });
@@ -86,13 +88,26 @@ async function renderDetail(root, params, { setCrumbs }) {
         </figure>`;
       }).join('')}</div></section>` : ''}
 
-    <section class="run-section">
-      <div class="section-head"><h2>Full reports</h2><a class="btn sm primary" href="/api/runs/${esc(run.slug)}/${esc(run.runId)}/pack" download>${icon('shield')}Download evidence pack</a></div>
-      <div class="report-links">${reports.length ? reports.map(([k, url]) => `<a class="btn sm" href="${esc(safeUrl(url))}" target="_blank" rel="noopener">${esc(REPORT_NAMES[k] || k)} ${icon('external')}</a>`).join('') : '<span class="muted">This run produced no reports.</span>'}</div>
+    <section class="run-section" id="files">
+      <div class="section-head"><h2>Files and sharing</h2></div>
+      <p class="section-lede">Everything this run produced is saved on this computer. Nothing is uploaded.</p>
+      ${folderRow(run.slug, run.runId)}
+      <div class="share-grid">
+        <div class="share-item">
+          <strong>Evidence pack</strong>
+          <p>One HTML file with the score, every issue and the screenshots. It opens in any browser, so you can send it to a client or attach it to a ticket.</p>
+          <a class="btn sm primary" href="/api/runs/${esc(run.slug)}/${esc(run.runId)}/pack" download>${icon('save')}Download evidence pack</a>
+        </div>
+        <div class="share-item">
+          <strong>Report for each check</strong>
+          <p>The full detail from each check, as separate pages in the folder above. Use these when a developer needs every link or error, not only the issues.</p>
+          <div class="report-links">${reports.length ? reports.map(([k, url]) => `<a class="btn sm" href="${esc(safeUrl(url))}" target="_blank" rel="noopener">${esc(REPORT_NAMES[k] || k)} ${icon('external')}</a>`).join('') : '<span class="muted">This run produced no reports.</span>'}</div>
+        </div>
+      </div>
     </section>
 
     <section class="run-section evidence" id="evidence" aria-live="polite">
-      <div class="section-head"><h2>Evidence</h2><button class="btn sm" id="ev-verify">${icon('shield')}Verify again</button></div>
+      <div class="section-head"><h2>Proof nothing was changed</h2><button class="btn sm" id="ev-verify">${icon('shield')}Check again</button></div>
       <div id="ev-body"><span class="muted">Checking every file against the run's seal…</span></div>
     </section>`;
   const paintEvidence = async () => {
@@ -112,10 +127,11 @@ async function renderDetail(root, params, { setCrumbs }) {
           ${check(v.previousMatches, 'Linked to previous run')}
           ${check(v.signatureValid, 'Signature valid')}
           ${v.signed && v.signatureValid == null ? '<span class="badge muted">Signed · set QL_EVIDENCE_KEY to check</span>' : ''}</div>
-        <p class="muted" style="margin:10px 0 0;font-size:12.5px">Sealed ${esc(when(v.sealedAt))}. Every file's SHA-256 is recorded and chained to the site's previous run, so later edits show up here. Check from a terminal or CI with <span class="mono">qlens verify &lt;run folder&gt;</span>.</p>
+        <p class="muted" style="margin:10px 0 0;font-size:12.5px">Sealed ${esc(when(v.sealedAt))}. When the run finished, QualityLens recorded a fingerprint (SHA-256) of every file and linked it to this site's previous run. If a screenshot or report is edited later, this check shows which file changed. To check from a terminal or CI: <span class="mono">qlens verify &lt;run folder&gt;</span>.</p>
         <div class="ev-lists">${list('Changed', v.changed)}${list('Missing', v.missing)}${list('Added', v.added)}</div>`;
   };
   root.querySelector('#ev-verify')?.addEventListener('click', paintEvidence);
+  bindFolder(root);
   // Page × screen heatmap.
   api(`/api/runs/${params.slug}/${params.runId}/issues`).then((d) => {
     // Where each check lost: its most frequent problems, most severe first.
@@ -129,6 +145,15 @@ async function renderDetail(root, params, { setCrumbs }) {
       groups.set(f.title, g);
       byEngine.set(f.engine, groups);
     }
+    // Count each check in open issues, the unit the header and Issues tab use.
+    const openBy = {};
+    for (const i of d.issues || []) if (!i.triage || i.triage.state === 'fixing' || i.triage.state === 'ticketed') openBy[i.engine] = (openBy[i.engine] || 0) + 1;
+    root.querySelectorAll('.ledger-row[data-engine]').forEach((row) => {
+      const side = row.querySelector('.ledger-side');
+      if (!side || row.classList.contains('off')) return;
+      const n = openBy[row.dataset.engine] || 0;
+      side.innerHTML = `${n ? `${n} open issue${n === 1 ? '' : 's'}` : 'Open'}${icon('arrow')}`;
+    });
     for (const [engine, groups] of byEngine) {
       const el = root.querySelector(`[data-lost="${engine}"]`);
       if (!el) continue;

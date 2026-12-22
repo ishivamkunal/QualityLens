@@ -1,6 +1,6 @@
 // App shell: one sidebar for everything, routing, live status.
 
-import { $, esc, icon, live, connectLive, subscribe, refreshStatus, api, toast, when, duration, tone } from './lib.js';
+import { $, esc, icon, live, connectLive, subscribe, refreshStatus, api, toast, when, duration, tone, outcomeLabel } from './lib.js';
 import * as command from './views/command.js';
 import * as launch from './views/launch.js';
 import * as liveView from './views/live.js';
@@ -15,6 +15,7 @@ import * as replay from './views/replay.js';
 import * as siteView from './views/site.js';
 import * as monitorsView from './views/monitors.js';
 import { installPalette, openPalette, askStatus } from './palette.js';
+import { enter } from './motion.js';
 
 // The menu holds places, not tools: results live inside a run, reached from
 // Overview or Runs. Order follows the job: look, start a scan, look back.
@@ -70,50 +71,88 @@ const MOVED = [
   [new RegExp(`^/city/${RUN}$`), (m) => `#/map/${m[1]}/${m[2]}`],
 ];
 
-const OUTCOME = { completed: ['good', 'Passed'], 'issues-found': ['warn', 'Issues found'], failed: ['bad', 'Failed'], stopped: ['muted', 'Stopped'] };
 
 const ENGINE_NAMES = { health: 'Page health', links: 'Links', images: 'Images', console: 'Browser errors', layout: 'Layout', a11y: 'Accessibility', audit: 'Lighthouse', visual: 'Visual' };
 
-/** The run's result in one plain sentence, from its own numbers. */
-function verdict(run) {
+const SEV_RANK = { critical: 0, major: 1, minor: 2 };
+// Open as the server counts it (counts.active): untriaged, ticketed or being fixed.
+const isOpen = (i) => !i.triage || i.triage.state === 'fixing' || i.triage.state === 'ticketed';
+
+/**
+ * The run's result in one plain sentence, counted in the same unit as the
+ * Issues tab (open issues), and naming where to start: the check holding the
+ * most severe open issue, ties broken by that check's score.
+ */
+function verdict(run, issues) {
   if (run.outcome === 'failed') return 'This run failed before it finished.';
   if (run.outcome === 'stopped') return 'This run was stopped before it finished.';
-  const total = Object.values(run.findings || {}).reduce((a, b) => a + (b || 0), 0);
-  if (!total) return 'No findings. Every check that ran is clean.';
-  const scored = Object.entries(run.engineScores || {}).filter(([, v]) => typeof v === 'number').sort((a, b) => a[1] - b[1]);
-  const worst = scored[0] && scored[0][1] < 100 ? ` ${ENGINE_NAMES[scored[0][0]] || scored[0][0]} lost the most.` : '';
-  return `${total} finding${total === 1 ? '' : 's'} to review.${worst}`;
+  if (!issues) {
+    const total = Object.values(run.findings || {}).reduce((a, b) => a + (b || 0), 0);
+    return total ? `${total} finding${total === 1 ? '' : 's'} to review.` : 'No findings. Every check that ran is clean.';
+  }
+  const open = issues.filter(isOpen);
+  if (!open.length) return issues.length ? 'Nothing left open. Every issue is triaged.' : 'Nothing to fix. Every check that ran is clean.';
+  const critical = open.filter((i) => i.severity === 'critical').length;
+  // Only minor issues: say so calmly, and point at all of them rather than one check.
+  if (!critical && !open.some((i) => i.severity === 'major')) return { text: `Looks good: ${open.length} minor issue${open.length === 1 ? '' : 's'} left.`, start: null };
+  const scores = run.engineScores || {};
+  const first = [...open].sort((a, b) => (SEV_RANK[a.severity] ?? 3) - (SEV_RANK[b.severity] ?? 3) || (scores[a.engine] ?? 100) - (scores[b.engine] ?? 100))[0];
+  return { text: `${open.length} open issue${open.length === 1 ? '' : 's'}${critical ? `, ${critical} critical` : ''}.`, start: first.engine };
+}
+
+/** The verdict as heading HTML; "Start with X" opens the Issues tab on that check. */
+function verdictHtml(run, issues, slug, runId) {
+  const v = verdict(run, issues);
+  if (typeof v === 'string') return esc(v);
+  if (!v.start) return `${esc(v.text)} <a class="verdict-start" href="#/findings/${esc(slug)}/${esc(runId)}">Review them.</a>`;
+  return `${esc(v.text)} <a class="verdict-start" href="#/findings/${esc(slug)}/${esc(runId)}?engine=${esc(v.start)}">Start with ${esc(ENGINE_NAMES[v.start] || v.start)}.</a>`;
 }
 
 /** Header and tabs shared by every screen of one run; returns the body element. */
 async function runShell(view, slug, runId, tab) {
-  const [run, all] = await Promise.all([api(`/api/runs/${slug}/${runId}`), api('/api/runs').catch(() => [])]);
+  const [run, all, issueData] = await Promise.all([api(`/api/runs/${slug}/${runId}`), api('/api/runs').catch(() => []), api(`/api/runs/${slug}/${runId}/issues`).catch(() => null)]);
   const siblings = all.filter((r) => r.slug === slug).slice(0, 30);
-  const outcome = OUTCOME[run.outcome] || ['muted', run.outcome || 'Unknown'];
+  const counts = issueData && issueData.issues ? issueData.issues.filter(isOpen).reduce((c, i) => { c[i.severity] = (c[i.severity] || 0) + 1; return c; }, {}) : null;
+  const outcome = outcomeLabel(run.outcome, counts);
   const pages = ((run.plan && run.plan.pages) || []).length;
   const screens = ((run.plan && run.plan.viewports) || []).length;
   view.innerHTML = `
     <header class="run-head ${tab === 'run' ? '' : 'compact'}">
       <div class="run-title">
         <div class="run-site"><a href="#/site/${esc(slug)}">${esc(run.siteName)}</a><span aria-hidden="true">·</span><span>${esc(outcome[1])}</span></div>
-        <h1>${esc(verdict(run))}</h1>
-        <div class="run-meta"><span>${esc(when(run.finishedAt))}</span><span>${esc(duration(run.durationMs))}</span><span>${pages} page${pages === 1 ? '' : 's'} × ${screens} screen${screens === 1 ? '' : 's'}</span><span class="mono">${esc(run.runId)}</span></div>
+        <h1>${verdictHtml(run, issueData && issueData.issues, slug, runId)}</h1>
+        <div class="run-meta"><span>${esc(when(run.finishedAt))}</span><span>${esc(duration(run.durationMs))}</span><span>${pages} page${pages === 1 ? '' : 's'} × ${screens} screen${screens === 1 ? '' : 's'}</span><span class="mono" title="Run ID: the name of this run's folder">Run ${esc(run.runId)}</span></div>
       </div>
       ${typeof run.score === 'number' ? `<div class="run-score" title="Quality score: the checks that ran, weighed together"><b>${run.score}</b><span>score of 100</span></div>` : '<div></div>'}
       <div class="run-actions">
         ${siblings.length > 1 ? `<select class="input sm" id="run-switch" aria-label="Show another run of this site">${siblings.map((r) => `<option value="${esc(r.runId)}" ${r.runId === runId ? 'selected' : ''}>${esc(when(r.finishedAt))}${typeof r.score === 'number' ? ` · ${r.score}` : ''}</option>`).join('')}</select>` : ''}
+        <a class="btn sm primary" href="#/launch?again=${esc(slug)}/${esc(runId)}" title="Open a new scan with the same pages, screens and checks">${icon('refresh')}Run again</a>
         <a class="btn sm" href="#/site/${esc(slug)}">${icon('pulse')}History</a>
         <a class="btn sm" href="/api/runs/${esc(slug)}/${esc(runId)}/pack" download>${icon('shield')}Evidence pack</a>
       </div>
     </header>
     <nav class="tabs" aria-label="Run sections">${RUN_TABS.map(([id, label]) => `<a href="#/${id}/${esc(slug)}/${esc(runId)}" ${id === tab ? 'aria-current="page"' : ''}>${esc(label)}</a>`).join('')}</nav>
     <div class="run-body"></div>`;
+  // On a phone the tab strip scrolls; keep the tab you are on visible.
+  const currentTab = view.querySelector('.tabs [aria-current="page"]');
+  if (currentTab) currentTab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   view.querySelector('#run-switch')?.addEventListener('change', (e) => { location.hash = `#/${tab}/${slug}/${e.target.value}`; });
   return view.querySelector('.run-body');
 }
 
 let cleanup = null;
 let activeId = 'overview';
+// Moving between pages fades the content in (120ms, opacity only; the menu
+// and top bar stay still). Not for tabs inside one run, not for a page
+// re-rendering itself, and not when the move came from the keyboard: those
+// happen many times in a row and should feel instant. A View Transition was
+// considered, but views fetch their data inside the update, and a transition
+// freezes the page until that resolves.
+let lastPage = '';
+let routeGen = 0;
+let keyboardNav = false;
+window.addEventListener('keydown', (e) => { if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) keyboardNav = true; }, true);
+window.addEventListener('pointerdown', () => { keyboardNav = false; }, true);
 
 function renderNav() {
   $('#nav-links').innerHTML = NAV.map((n) => (n.group
@@ -161,24 +200,52 @@ async function route() {
   renderNav();
   document.body.classList.remove('nav-open');
   const view = $('#view');
-  view.innerHTML = '';
+  const page = match.tab ? `run:${match.params.slug}/${match.params.runId}` : `${match.id}:${match.params.slug || ''}`;
+  const fade = !!lastPage && page !== lastPage && !keyboardNav;
+  lastPage = page;
+  // Each navigation renders into its own container. If another starts while
+  // this one is still loading, this one keeps writing into a container that
+  // is no longer on the page, cannot set the title, and is cleaned up: a
+  // slow page can never paint over the page that replaced it.
+  const gen = ++routeGen;
+  const current = () => gen === routeGen;
+  const host = document.createElement('div');
+  host.className = 'route-host';
+  view.replaceChildren(host);
+  const crumbs = (parts) => { if (current()) setCrumbs(parts); };
   try {
-    const body = match.tab ? await runShell(view, match.params.slug, match.params.runId, match.tab) : view;
-    cleanup = await match.view(body, match.params, { setCrumbs, inRun: !!match.tab });
+    const body = match.tab ? await runShell(host, match.params.slug, match.params.runId, match.tab) : host;
+    if (!current()) return;
+    const done = await match.view(body, match.params, { setCrumbs: crumbs, inRun: !!match.tab });
+    if (!current()) { if (typeof done === 'function') done(); return; }
+    cleanup = done;
   } catch (e) {
-    view.innerHTML = `<div class="panel pad empty"><h2>This page could not load</h2><p>${esc(e.message)}</p><a class="btn" href="#/">Back to Overview</a></div>`;
+    if (!current()) return;
+    host.innerHTML = `<div class="panel pad empty"><h2>This page could not load</h2><p>${esc(e.message)}</p><a class="btn" href="#/">Back to Overview</a></div>`;
   }
   view.focus({ preventScroll: true });
   window.scrollTo({ top: 0 });
+  if (fade) enter(view, { dur: '--dur-fast' });
 }
 
+// The last scan's open issues by severity, fetched once per run for the chip.
+const chipCounts = { key: '', counts: null };
 function updateChip() {
   const chip = $('#live-chip');
   const text = $('#live-chip-text');
+  const key = live.plan && live.plan.slug && live.plan.runId ? `${live.plan.slug}/${live.plan.runId}` : '';
+  if (live.state === 'issues' && key && chipCounts.key !== key) {
+    chipCounts.key = key; chipCounts.counts = null;
+    api(`/api/runs/${key}/issues`).then((r) => {
+      chipCounts.counts = (r.issues || []).filter(isOpen).reduce((c, i) => { c[i.severity] = (c[i.severity] || 0) + 1; return c; }, {});
+      updateChip();
+    }).catch(() => {});
+  }
+  const calm = live.state === 'issues' && chipCounts.key === key && outcomeLabel('issues-found', chipCounts.counts)[0] === 'good';
   const map = {
     running: ['running', `Scan running · ${Math.round(live.sub && live.sub.pct > live.pct ? live.sub.pct : live.pct)}%`],
     success: ['good', 'Last scan: passed'],
-    issues: ['warn', 'Last scan: issues found'],
+    issues: calm ? ['good', `Last scan: ${outcomeLabel('issues-found', chipCounts.counts)[1].toLowerCase()}`] : ['warn', 'Last scan: issues found'],
     error: ['bad', 'Last scan failed'],
   };
   const entry = map[live.state];
@@ -186,6 +253,7 @@ function updateChip() {
   if (!entry) return;
   chip.className = `status-chip ${entry[0]}`;
   text.textContent = entry[1];
+  chip.title = entry[1];
 }
 
 $('#logo').innerHTML = `<span class="logo-mark">${icon('logo')}</span><span class="logo-word">QualityLens</span>`;
@@ -213,9 +281,21 @@ $('#theme-btn').addEventListener('click', () => {
   paintTheme();
 });
 paintTheme();
-$('#menu-btn').innerHTML = icon('menu');
-$('#menu-btn').addEventListener('click', () => document.body.classList.toggle('nav-open'));
-$('#scrim').addEventListener('click', () => document.body.classList.remove('nav-open'));
+const menuBtn = $('#menu-btn');
+menuBtn.innerHTML = icon('menu');
+const setNav = (open) => {
+  document.body.classList.toggle('nav-open', open);
+  menuBtn.setAttribute('aria-expanded', String(open));
+  menuBtn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+};
+menuBtn.addEventListener('click', () => setNav(!document.body.classList.contains('nav-open')));
+$('#scrim').addEventListener('click', () => setNav(false));
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && document.body.classList.contains('nav-open')) setNav(false);
+});
+// Choosing a destination closes the drawer, so the page it opens is usable.
+$('#nav-links').addEventListener('click', (e) => { if (e.target.closest('a')) setNav(false); });
+setNav(false);
 
 connectLive();
 subscribe((type, data) => {

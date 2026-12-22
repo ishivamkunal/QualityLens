@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 "use strict";
 const readline = require("node:readline");
-const base = new URL(process.env.QUALITYLENS_URL || "http://127.0.0.1:7894");
+const base = new URL(process.env.QUALITYLENS_URL || "http://127.0.0.1:7891");
 if (
   base.protocol !== "https:" &&
   !(

@@ -57,6 +57,22 @@ test('history: new, still open, fixed, regressed; triage follows the issue', () 
   }
 });
 
+test('a run of fewer pages does not mark issues on the pages it skipped as fixed', () => {
+  const site = fs.mkdtempSync(path.join(os.tmpdir(), 'ql-issues-'));
+  const plan = (dir, urls) => fs.writeFileSync(path.join(dir, 'run-plan.json'), JSON.stringify({ pages: urls.map((url) => ({ label: url, url })) }));
+  try {
+    plan(run(site, '20260101-000000', { 'https://s.test/a': ['https://x.test/1'], 'https://s.test/b': ['https://x.test/2'] }), ['https://s.test/a', 'https://s.test/b']);
+    // Only page a is checked again, and its broken link is gone.
+    const second = run(site, '20260102-000000', {});
+    plan(second, ['https://s.test/a']);
+    const r = buildIssues(second, '/x');
+    assert.equal(r.fixed.length, 1, `only page a's issue is fixed: ${JSON.stringify(r.fixed.map((i) => i.title))}`);
+    assert.equal(r.counts.notChecked, 1, "page b's issue is reported as not checked");
+  } finally {
+    fs.rmSync(site, { recursive: true, force: true });
+  }
+});
+
 test('an engine that did not run cannot mark its issues fixed', () => {
   const site = fs.mkdtempSync(path.join(os.tmpdir(), 'ql-issues-'));
   try {

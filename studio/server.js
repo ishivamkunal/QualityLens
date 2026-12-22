@@ -241,7 +241,7 @@ const { sealRun, verifyRun } = require("../engines/report/evidence");
 const { buildIssues, setTriage } = require("../engines/report/issues");
 const { pageReplay } = require("../engines/report/page-replay");
 const { siteTimeline } = require("../engines/report/timeline");
-const { readBudgets, writeBudgets, evaluateBudgets } = require("../engines/report/budgets");
+const { readBudgets, writeBudgets, evaluateBudgets, unevaluatedVerdict } = require("../engines/report/budgets");
 const { createMonitors } = require("./monitors");
 const { evidencePack } = require("../engines/report/evidence-pack");
 
@@ -858,6 +858,20 @@ function makeRunId() {
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
 
+// "https://www.shop.example.com/a" -> "shop.example.com": the name a person
+// would give a scan of that website.
+// How progress messages name the checks: words a site owner reads, not ids.
+const CHECK_WORDS = { links: "links", images: "images", console: "browser errors", layout: "layout", health: "page health", a11y: "accessibility" };
+function listInWords(items) {
+  return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
+function siteNameFromUrls(raw) {
+  const first = parseUrls(raw || "")[0];
+  if (!first) return "";
+  try { return new URL(first).hostname.replace(/^www\./i, ""); } catch { return ""; }
+}
+
 function slugify(str) {
   return String(str || "")
     .toLowerCase()
@@ -1344,10 +1358,9 @@ async function establishLoginSessions(formData) {
   const cookiePath = path.join(BACKSTOP_DATA, "cookies.json");
   const clearCookies = () => {
     try {
-      fs.writeFileSync(cookiePath, "[]", "utf8");
+      fs.writeFileSync(cookiePath, "[]", { encoding: "utf8", mode: 0o600 });
     } catch (_) {}
   };
-
   const groups = Array.isArray(formData.siteGroups) ? formData.siteGroups : [];
   const creds =
     formData.innerLoginCreds && typeof formData.innerLoginCreds === "object"
@@ -1538,6 +1551,10 @@ async function runPipeline(formData) {
   const runStartedAt = Date.now();
   const runId = makeRunId();
   const fromSavedConfig = !!formData.configSlug;
+  // An unnamed scan is named after its website, so it reads as that site in
+  // every list and its folder is findable; "adhoc" stays a last resort.
+  if (!fromSavedConfig && !String(formData.siteName || "").trim())
+    formData.siteName = siteNameFromUrls(formData.urlsRaw) || "";
   let slug = slugify(formData.configSlug || formData.siteName || "") || "adhoc";
   if (
     !fromSavedConfig &&
@@ -1825,7 +1842,7 @@ async function runPipeline(formData) {
     // ── 3. Scan runner: one visit per page × screen for every other check ───
     if (scanChecks.length) {
       assertNotCancelled();
-      stage(55, "scan", `Scanning pages for ${scanChecks.join(", ")}…`);
+      stage(55, "scan", `Visiting each page to check ${listInWords(scanChecks.map((c) => CHECK_WORDS[c] || c))}…`);
       sseSend("log", {
         line: `[QA] Scanning ${(scan.pages || []).length * (scan.viewports || []).length} page × screen combination(s) in a real browser…`,
       });
@@ -1997,14 +2014,18 @@ async function runPipeline(formData) {
   // Quality budgets: judged before sealing, so the verdict is evidence too.
   runState.budget = null;
   try {
-    if (OUT && OUT.runDir && fs.existsSync(OUT.runDir) && !cancelled && !failure) {
+    if (OUT && OUT.runDir && fs.existsSync(OUT.runDir)) {
       const siteDir = path.dirname(path.dirname(OUT.runDir));
       const budgets = readBudgets(siteDir);
       if (Object.keys(budgets).length) {
-        const verdict = evaluateBudgets(OUT.runDir, budgets, { score: quality ? quality.score : null, issues: buildIssues(OUT.runDir, toServeUrl(OUT.runDir)), visualRan: !!checks.visual });
+        // A failed or stopped run did not produce trustworthy evidence, so it
+        // gets an explicit failing verdict rather than passing by omission.
+        const verdict = (!cancelled && !failure)
+          ? evaluateBudgets(OUT.runDir, budgets, { score: quality ? quality.score : null, issues: buildIssues(OUT.runDir, toServeUrl(OUT.runDir)), visualRan: !!checks.visual })
+          : unevaluatedVerdict(budgets, cancelled ? "run was stopped before budgets could be judged" : "run failed before budgets could be judged");
         fs.writeFileSync(path.join(OUT.runDir, "budget-results.json"), JSON.stringify(verdict, null, 2));
         runState.budget = verdict;
-        logger[verdict.passed ? "info" : "warn"](`Budgets ${verdict.passed ? "met" : "broken"}: ${verdict.checks.filter((c) => !c.passed).map((c) => c.label).join(", ") || "all within limits"}`);
+        logger[verdict.passed ? "info" : "warn"](`Budgets ${verdict.passed ? "met" : "broken"}: ${verdict.checks.filter((c) => !c.passed).map((c) => c.label).join(", ") || verdict.reason || "all within limits"}`);
       }
     }
   } catch (e) {
@@ -2064,7 +2085,7 @@ async function runPipeline(formData) {
   // Session cookies captured for this run's sign-in are not kept at rest
   // (threat model: plaintext session cookies readable by any local process).
   try {
-    fs.writeFileSync(path.join(BACKSTOP_DATA, "cookies.json"), "[]", "utf8");
+    fs.writeFileSync(path.join(BACKSTOP_DATA, "cookies.json"), "[]", { encoding: "utf8", mode: 0o600 });
   } catch (_) {}
   try {
     monitors.completed(formData, OUT && OUT.runDir, cancelled ? "stopped" : failure ? "failed" : outcome);
@@ -2230,6 +2251,22 @@ function readBody(req) {
   });
 }
 
+// Opens a folder in the system file manager. No shell: the path is one argument.
+function openFolder(target) {
+  const cmd = process.platform === "win32" ? "explorer.exe" : process.platform === "darwin" ? "open" : "xdg-open";
+  execFile(cmd, [target], () => {}); // explorer.exe exits 1 even when it opened the folder
+}
+
+// The folder for the whole results area, one site, or one run. Site and run
+// come from the dashboard, so only plain names are accepted.
+function resultsFolder(site, run) {
+  const plain = (v) => typeof v === "string" && /^[A-Za-z0-9._-]{1,120}$/.test(v) && !/^\.+$/.test(v);
+  if (site == null || site === "") return { path: PROJECTS_DIR, exists: fs.existsSync(PROJECTS_DIR) };
+  if (!plain(site) || (run != null && run !== "" && !plain(run))) return null;
+  const p = run ? path.join(PROJECTS_DIR, site, "runs", run) : path.join(PROJECTS_DIR, site);
+  return { path: p, exists: fs.existsSync(p) };
+}
+
 function openInBrowser(target) {
   if (process.platform === "win32")
     execFile("cmd", ["/c", "start", '""', target], () => {});
@@ -2256,6 +2293,13 @@ const MIME = {
 function serveStaticUnder(rootDir, prefix, req, res, pathname) {
   const rel = decodeURIComponent(pathname.slice(prefix.length));
   const target = path.join(rootDir, rel);
+  // Session cookies are written here during an authenticated run. They must
+  // never be downloadable, even though the folder is served.
+  if (path.basename(target).toLowerCase() === "cookies.json") {
+    res.writeHead(404);
+    res.end("Not found");
+    return;
+  }
   const relative = path.relative(rootDir, target);
   if (
     relative === ".." ||
@@ -2396,6 +2440,31 @@ async function handleRequest(req, res) {
   }
 
   // Which engines this installation runs (shown in Settings).
+  // Where results live on this computer, and a way to open that folder, so a
+  // person can find, send or back up the files a run wrote.
+  if (req.method === "GET" && pathname === "/api/storage") {
+    const folder = resultsFolder(url.searchParams.get("site"), url.searchParams.get("run"));
+    sendJson(res, 200, {
+      results: BACKSTOP_DATA,
+      sites: PROJECTS_DIR,
+      setups: SAVED_CONFIGS_DIR,
+      folder: folder && folder.path,
+      exists: !!(folder && folder.exists),
+    });
+    return;
+  }
+  if (req.method === "POST" && pathname === "/api/reveal") {
+    const body = await readBody(req).catch(() => ({}));
+    const folder = resultsFolder(body.site, body.run);
+    if (!folder) { sendJson(res, 400, { error: "Unknown site or run." }); return; }
+    // The nearest folder that exists: a run deleted by retention opens its site.
+    let target = folder.path;
+    while (!fs.existsSync(target) && target.startsWith(BACKSTOP_DATA) && target !== BACKSTOP_DATA) target = path.dirname(target);
+    fs.mkdirSync(target, { recursive: true });
+    openFolder(target);
+    sendJson(res, 200, { opened: target });
+    return;
+  }
   if (req.method === "GET" && pathname === "/api/engine") {
     const { nativeBinary } = require("../engines/native/qlens");
     let bin = null;
@@ -2563,10 +2632,23 @@ async function handleRequest(req, res) {
         sites.set(run.slug, { slug: run.slug, siteName: run.siteName, latest: run, trend: [] });
       if (typeof run.score === "number") sites.get(run.slug).trend.push({ runId: run.runId, score: run.score, at: run.finishedAt });
     }
+    // Open issues of each site's latest run, in the unit the run page and the
+    // Issues tab use, so every screen gives the same number.
+    const openIssues = (s) => {
+      try {
+        const runDir = path.join(PROJECTS_DIR, s.slug, "runs", s.latest.runId);
+        if (!runDir.startsWith(PROJECTS_DIR + path.sep) || !fs.existsSync(runDir)) return null;
+        // Open as counts.active defines it: untriaged, ticketed or being fixed.
+        const open = buildIssues(runDir, toServeUrl(runDir)).issues.filter((i) => !i.triage || i.triage.state === "fixing" || i.triage.state === "ticketed");
+        const by = { critical: 0, major: 0, minor: 0 };
+        for (const i of open) if (i.severity in by) by[i.severity] += 1;
+        return { open: open.length, ...by };
+      } catch (_) { return null; }
+    };
     sendJson(
       res,
       200,
-      [...sites.values()].map((s) => ({ ...s, trend: s.trend.slice(0, 20).reverse() })),
+      [...sites.values()].map((s) => ({ ...s, issues: openIssues(s), trend: s.trend.slice(0, 20).reverse() })),
     );
     return;
   }
@@ -2944,7 +3026,9 @@ async function handleRequest(req, res) {
       if (fs.existsSync(file)) fs.unlinkSync(file);
       let purged = false;
       if (/(?:\?|&)purge=1(?:&|$)/.test(req.url || "")) {
-        const safe = String(slug).replace(/[^a-z0-9-]/gi, "");
+        // Project folders are named with underscores (config-generator.js);
+        // the saved-setup slug uses hyphens, so convert before looking it up.
+        const safe = String(slug).toLowerCase().replace(/[^a-z0-9]+/g, "_");
         const dir = safe ? path.join(PROJECTS_DIR, safe) : "";
         if (
           dir &&

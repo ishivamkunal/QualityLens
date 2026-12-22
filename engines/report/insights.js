@@ -130,6 +130,18 @@ function groupVisualChanges(visualFindings) {
   return visualFindings;
 }
 
+/**
+ * One readable sentence from axe's rule description and node summary. The
+ * summary lists every way the element could have passed ("Fix any of the
+ * following: …"); any one fixes it, so only the first is named.
+ */
+function a11yDetail(description, summary) {
+  const desc = String(description || '').trim().replace(/([^.])$/, '$1.');
+  const lines = String(summary || '').split('\n').slice(1).map((l) => l.trim()).filter(Boolean);
+  if (!lines.length) return desc;
+  return `${desc} Found: ${lines[0].replace(/\.$/, '')}.`;
+}
+
 function buildFindings(runDir, serveBase) {
   const ctx = runContext(runDir, serveBase);
   const findings = [];
@@ -141,7 +153,16 @@ function buildFindings(runDir, serveBase) {
   for (const page of (health && health.pages) || []) {
     if (page.verdict === 'healthy') continue;
     const bad = page.checks.filter((c) => c.verdict !== 'healthy');
-    const reasons = [...new Set(bad.flatMap((c) => c.reasons || []))];
+    // One line per reason across screens: "4 errors" on desktop and "2 errors"
+    // on phone read as two problems, so counted reasons keep the highest count.
+    const byTail = new Map();
+    for (const r of bad.flatMap((c) => c.reasons || [])) {
+      const m = /^(\d+) (.*)$/.exec(r);
+      const key = m ? m[2] : r;
+      const prev = byTail.get(key);
+      if (!prev || (m && prev.n < Number(m[1]))) byTail.set(key, { text: r, n: m ? Number(m[1]) : 0 });
+    }
+    const reasons = [...byTail.values()].map((v) => v.text);
     add({
       engine: 'health',
       severity: page.verdict === 'down' || page.verdict === 'untested' ? 'critical' : 'major',
@@ -276,7 +297,7 @@ function buildFindings(runDir, serveBase) {
         engine: 'a11y',
         severity: A11Y_SEVERITY[rule.impact] || 'minor',
         title: rule.help,
-        detail: `${rule.description}${node && node.summary ? ` — ${node.summary.split('\n').slice(1).join(' ').trim()}` : ''}`,
+        detail: a11yDetail(rule.description, node && node.summary),
         page: page.pageUrl,
         pageLabel: page.pageLabel,
         devices: page.devices || [],

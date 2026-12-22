@@ -206,13 +206,50 @@ Small, quiet radii: 4px for thumbnails, status squares and code; 8px for control
 - **Tabs:** text only, rust 2px underline on the current tab.
 
 ### Ledger Row (signature)
-A measured value (Geist Mono, 34px; critical red under 70, major amber under 90), the check or issue name (16px, 500), then a "Where it lost" line in Geist naming its worst problems with severity and page counts, and a right-aligned count with an arrow icon. Rows are sorted worst first and settle in with a 40ms stagger on load (off under reduced motion).
+A measured value (Geist Mono, 34px; critical red under 70, major amber under 90), the check or issue name (16px, 500), then a "Where it lost" line in Geist naming its worst problems with severity and page counts, and a right-aligned count with an arrow icon. Rows are sorted worst first and appear at once: the ledger is read on every visit, so it has no entrance.
 
 ### Run Field (signature)
 The site name and outcome in small light text, the verdict as one display sentence written from the run's own numbers ("44 findings to review. Accessibility lost the most."), meta in a single line, the score in 64px mono on the right, and the run's actions below.
 
 ### Status Label
 A 7–9px square in the status colour followed by the word (Critical, Issues found, Not tested). Never a filled pill.
+
+## Motion
+
+Motion is productive, not expressive: it confirms that something happened and where it went, and the best of it goes unnoticed. Things people do many times a day stay instant.
+
+### Tokens (app.css)
+| Token | Value | Use |
+|---|---|---|
+| `--dur-press` | 80ms | press feedback, hover colour |
+| `--dur-fast` | 120ms | fades, exits, page fade, toast exit |
+| `--dur-base` | 180ms | rows, tiles, panes entering; list closing a gap |
+| `--dur-slow` | 240ms | dialog and toast entering |
+| `--dur-ring` | 350ms | progress ring retargeting |
+| `--dur-draw` | 600ms | a history line drawn once per session |
+| `--ease-standard` | cubic-bezier(0.2, 0, 0.38, 0.9) | things that stay on screen |
+| `--ease-enter` | cubic-bezier(0, 0, 0.38, 0.9) | things arriving |
+| `--ease-exit` | cubic-bezier(0.2, 0, 1, 0.9) | things leaving for good |
+| `--move` | 1 (0 reduced) | multiplies every translate and scale |
+| `--loader-delay` | 200ms | loads faster than this show no placeholder |
+
+Curves are IBM Carbon's productive set. Exits are one step faster than entrances. Only transform and opacity move. Script motion goes through `studio/app/js/motion.js`, which never rejects, does nothing on a hidden window, and lands any animation a stalled window could not finish.
+
+### Where motion is used
+- **Live view:** the progress ring retargets (350ms); a finished tile's screenshot fades in as it decodes, in the order pages finish; a counter swaps its number at once and its cell tints for 700ms; the log follows only while you are at its end and otherwise offers "Jump to latest".
+- **Completion dialog:** the scrim fades (120ms), the card rises 4px from 98% (240ms), the score counts up once (400ms), and it leaves in 120ms.
+- **Triage:** with the pointer, the row fades (120ms) and the list closes the gap (180ms, FLIP); focus is already on the next issue. From the keyboard there is no animation. Undo is in the toast and on Ctrl+Z.
+- **Toasts:** rise 8px and fade in (240ms), fade out (120ms), stay while hovered, focused or hidden, at most three.
+- **New issues:** one soft tint (1.2s) the first time a run's list is opened, beside the lasting New badge.
+- **Pages:** a 120ms fade of the content only when you move to a different page with the pointer; never between tabs of one run or from the keyboard.
+- **History charts:** lines draw once per session and run count; afterwards they are simply there.
+- **Press:** buttons give 2% under the pointer, never under the keyboard.
+
+### Never animated
+Keyboard actions and navigation, the search palette, focus rings, the run page's score and ledger, hover on dense rows, tab switches inside a run, loading placeholders (they are still, and only appear after 200ms).
+
+### Reduced motion
+Reduce, don't remove. `data-motion` on `<html>` is set before first paint from the in-app setting (Settings → Motion: follow system, reduced, full) and the system preference. Under reduced, `--move` is 0 so movement becomes a short fade, the ring and chart lines jump to their value, the counter tint and new-issue tint are off, and nothing loops. Switching to reduced lands running animations on their end state. The Live view can always be paused (WCAG 2.2.2): the scan keeps running and Resume paints the latest state at once.
 
 ## Do's and Don'ts
 
@@ -225,6 +262,7 @@ A 7–9px square in the status colour followed by the word (Critical, Issues fou
 ### Don't:
 - **Don't** colour icons or rows by check type; the rainbow of engines was removed on purpose.
 - **Don't** add glow, gradient text, pulsing dots, looping animations, or striped fills.
+- **Don't** animate anything done from the keyboard, count up a number people came to read, stagger a list on every visit, or use bounce, blur or a slide across the page.
 - **Don't** put a bar down one side of a box to mark severity; use the status label.
 - **Don't** set prose or labels in mono, or use weights above 500.
 - **Don't** place a small uppercase label above a heading.

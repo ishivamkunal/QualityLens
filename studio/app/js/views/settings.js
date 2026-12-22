@@ -1,6 +1,6 @@
 // Settings and the in-app guide.
 
-import { api, esc, icon, toast } from '../lib.js';
+import { api, esc, icon, toast, folderRow, bindFolder, motionPref, setMotionPref } from '../lib.js';
 
 export async function settings(root, _params, { setCrumbs }) {
   setCrumbs(['Settings']);
@@ -27,7 +27,9 @@ export async function settings(root, _params, { setCrumbs }) {
         <div class="panel-head"><h2>Instance</h2></div>
         ${row('Version', 'QualityLens', `<span class="badge info">${esc(health.version || '3.x')}</span>`)}
         ${row('Where checks run', 'On this computer, in real Chromium, Firefox and WebKit browsers. Nothing is uploaded.', `<span class="badge good">${esc(health.mode || 'local')}</span>`)}
-        ${row('Where results are kept', 'Reports, screenshots and history are in the app\'s results folder (<span class="mono">backstop_data/projects/</span> within it). On Windows that folder is under <span class="mono">%APPDATA%\\com.qualitylens.desktop</span> and survives uninstall. Tool runs: <span class="mono">qualitylens-data/</span>.', '')}
+        <div style="padding:14px 0 4px;border-top:1px solid var(--line)"><strong>Where results are kept</strong><div class="muted" style="font-size:13px;max-width:62ch">Each website has its own folder, with one folder per run inside it, holding the screenshots, reports and evidence. Uninstalling or updating QualityLens leaves these folders alone.</div></div>
+        ${folderRow('', '', 'Results')}
+        ${row('Motion', 'How much the interface moves. Reduced keeps every change visible but swaps movement for short fades. Follow system uses your computer’s reduce-motion setting.', `<div class="segmented" role="group" aria-label="Motion">${[['system', 'Follow system'], ['reduced', 'Reduced'], ['full', 'Full']].map(([v, l]) => `<button type="button" data-motion-pref="${v}" aria-pressed="${motionPref() === v}">${l}</button>`).join('')}</div>`)}
         ${row('Passwords', 'Site passwords and sign-in details are used for one run and never written to disk.', `<span class="badge good">${icon('shield', 'style="width:12px;height:12px"')}Not stored</span>`)}
         ${row('AI summaries (optional)', esc(ai.message || ai.reason || 'Set QL_AI_ENDPOINT to a local model server to enable summaries. Every check works without it.'), `<span class="badge ${ai.available || ai.connected ? 'good' : 'muted'}">${ai.available || ai.connected ? 'Connected' : 'Off'}</span>`)}
         ${row('Ask your runs (experimental)', askState.enabled ? 'Questions ending with “?” in the search box (Ctrl K) are answered by your local model from your run results. Answers can be wrong: check the linked issues.' : 'Off by default. To try it, run a local model server (for example Ollama) and start QualityLens with <span class="mono">QL_ASK=1</span>.', `<span class="badge ${askState.enabled ? 'good' : 'muted'}">${askState.enabled ? 'On' : 'Off'}</span>`)}
@@ -59,6 +61,12 @@ node cli.js audit     # Lighthouse                  (exit 1 on issues)
 qlens verify backstop_data/projects/&lt;site&gt;/runs/&lt;run&gt;   # evidence untouched (exit 1 if changed)</pre>
       </section>
     </div>`;
+  bindFolder(root);
+  root.querySelectorAll('[data-motion-pref]').forEach((b) => b.addEventListener('click', () => {
+    setMotionPref(b.dataset.motionPref);
+    root.querySelectorAll('[data-motion-pref]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    toast(b.dataset.motionPref === 'reduced' ? 'Motion reduced: changes now fade instead of moving.' : b.dataset.motionPref === 'full' ? 'Full motion on.' : 'Motion follows your system setting.', 'good');
+  }));
   root.querySelectorAll('[data-delete]').forEach((b) => b.addEventListener('click', async () => {
     if (!confirm('Delete this saved setup? Its run history is kept.')) return;
     try { await api(`/api/configs/${encodeURIComponent(b.dataset.delete)}`, { method: 'DELETE' }); b.closest('[data-config]').remove(); toast('Setup deleted.', ''); }
@@ -78,9 +86,9 @@ qlens verify backstop_data/projects/&lt;site&gt;/runs/&lt;run&gt;   # evidence u
 }
 
 const GUIDE = [
-  ['rocket', 'New scan', '#/launch', 'List the pages of a website (or import its sitemap), choose the checks and screen sizes, then start the scan. Cookie banners, confirmation gates and sign-in are set up under Access.'],
-  ['pulse', 'Watch it run', '#/live', 'A running scan shows its progress page by page. Open it from the status chip in the top bar or the banner on Overview. Stop ends the whole run and keeps what finished.'],
-  ['list', 'Read the results', '#/runs', 'Every run has one page with tabs: Summary (score, checks, screenshots, Core Web Vitals, reports, evidence), Issues (every problem, worst first), Visual changes, Accessibility and Links.'],
+  ['rocket', 'New scan', '#/launch', 'Paste the pages to check (example.com is enough), or paste the home page and press Discover to find the rest. Choose the checks and screen sizes, then launch. Cookie banners, confirmation gates and sign-in are set up under Access.'],
+  ['pulse', 'Watch it run', '#/live', 'A running scan shows its progress page by page. Open it from the status chip in the top bar or the banner on Overview. Pause updates freezes the screen while you read; the scan keeps going. Stop ends the whole run and keeps what finished.'],
+  ['list', 'Read the results', '#/runs', 'Every run has one page with tabs: Summary (score, checks, screenshots, files), Issues (every problem, worst first, each with what to do about it; Ignore and Accept can be undone with Ctrl Z), Visual changes, Accessibility and Links.'],
   ['radar', 'Overview', '#/', 'Every website you check, the ones that need attention first, with the latest result, score and trend. Click a website to open its latest issues.'],
   ['clock', 'Runs', '#/runs', 'The full history. History on a run page shows that site’s scores over time and its quality budgets.'],
   ['bell', 'Monitors', '#/monitors', 'Run a saved setup on a schedule and get an alert when something breaks.'],
@@ -98,6 +106,15 @@ export async function help(root, _params, { setCrumbs }) {
         <div class="row"><div class="ico" style="color:var(--cyan)">${icon(ic)}</div><div class="name">${i < 3 ? `<span class="mono muted">${i + 1}.</span> ` : ''}${esc(name)}</div></div>
         <div class="muted" style="font-size:13px">${esc(text)}</div></a>`).join('')}
     </div>
+    <section class="panel pad" style="margin-top:22px">
+      <div class="panel-head"><h2>Where your results are saved</h2></div>
+      <p class="muted" style="margin:0 0 12px;max-width:72ch">Everything stays on this computer. Each website gets a folder, with one folder per run inside it holding that run's screenshots, reports and proof file. Uninstalling or updating QualityLens leaves them alone.</p>
+      ${folderRow('', '', 'Results')}
+      <div class="grid cols-2" style="gap:10px 28px;font-size:13.5px;margin-top:14px">
+        <div><strong>Evidence pack</strong> <span class="muted">— one HTML file per run with the score, issues and screenshots. Send it to a client or attach it to a ticket; it opens in any browser.</span></div>
+        <div><strong>Report for each check</strong> <span class="muted">— the full detail behind each check (every link, every error), for when a developer needs more than the issues.</span></div>
+      </div>
+    </section>
     <section class="panel pad" style="margin-top:22px">
       <div class="panel-head"><h2>What each check finds</h2></div>
       <div class="grid cols-2" style="gap:10px 28px;font-size:13.5px">
@@ -124,7 +141,8 @@ export async function help(root, _params, { setCrumbs }) {
         <tr><td>Images</td><td class="mono">1.5</td><td class="muted">100 − 500 × broken ÷ images − 60 × missing alt ÷ images</td></tr>
         <tr><td>Layout</td><td class="mono">1</td><td class="muted">100 − (12 critical, 6 high, 2 medium, 0.5 low issues) ÷ page × screen</td></tr>
       </tbody></table>
-      <p class="muted" style="font-size:12.5px;margin:12px 0 0">Each check is clamped to 0–100; the overall score is their weighted mean. 90+ Excellent, 75+ Good, 50+ Needs work, below 50 Critical. Defined in <span class="mono">engines/report/insights.js</span>.</p>
+      <p class="muted" style="font-size:12.5px;margin:12px 0 0">Each check is clamped to 0–100; the overall score is their weighted mean. 90+ Excellent, 75+ Good, 50+ Needs work, below 50 Critical.</p>
     </section>`;
+  bindFolder(root);
   return null;
 }

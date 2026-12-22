@@ -57,7 +57,14 @@ function evaluateBudgets(runDir, budgets, facts) {
     const limit = budgets[key];
     const def = LIMITS[key];
     if (actual === null || actual === undefined || Number.isNaN(actual)) {
-      checks.push({ key, label: def.label, limit, actual: null, passed: true, note: 'not measured in this run' });
+      // "Not set" and "not measured" are different: a budget the site asked
+      // for but this run did not measure has not been met. The one honest
+      // exception is maxNewIssues on a first run: there is nothing to compare.
+      const firstRun = key === 'maxNewIssues' && !issues.previousRunId;
+      checks.push({
+        key, label: def.label, limit, actual: null, passed: !!firstRun,
+        note: firstRun ? 'first run: no earlier run to compare' : 'not measured in this run',
+      });
       return;
     }
     const passed = def.cmp === 'min' ? actual >= limit : actual <= limit;
@@ -88,4 +95,19 @@ function evaluateBudgets(runDir, budgets, facts) {
   return { evaluatedAt: new Date().toISOString(), budgets, passed: checks.every((c) => c.passed), checks };
 }
 
-module.exports = { readBudgets, writeBudgets, evaluateBudgets, LIMITS };
+/**
+ * A verdict for a run that failed or was stopped before budgets could be
+ * judged. It is written on purpose: a run that produced no evidence must not
+ * look like a run that met its budgets.
+ */
+function unevaluatedVerdict(budgets, reason) {
+  const checks = Object.keys(LIMITS)
+    .filter((key) => key in budgets)
+    .map((key) => ({
+      key, label: LIMITS[key].label, limit: budgets[key], actual: null,
+      unit: LIMITS[key].unit, passed: false, note: reason,
+    }));
+  return { evaluatedAt: new Date().toISOString(), budgets, passed: false, reason, checks };
+}
+
+module.exports = { readBudgets, writeBudgets, evaluateBudgets, unevaluatedVerdict, LIMITS };

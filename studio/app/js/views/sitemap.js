@@ -311,7 +311,7 @@ export async function render(root, params, { setCrumbs }) {
     if (reducedMotion()) draw();
   }, { passive: false });
 
-  const paintSide = () => {
+  const paintSide = (focusSel) => {
     if (!selected) {
       const worst = nodes.filter((n) => ['broken', 'env-leak', 'blocked'].includes(n.status));
       side.innerHTML = `<p class="eyebrow">Overview</p><h2 style="margin:6px 0 12px;font-size:17px">${worst.length ? `${worst.length} problem destination${worst.length === 1 ? '' : 's'}` : 'Every link destination is healthy'}</h2>
@@ -329,9 +329,13 @@ export async function render(root, params, { setCrumbs }) {
         <div class="counters" style="margin:14px 0"><div class="counter"><div class="n">${inbound.length}</div><div class="l">pages link here</div></div><div class="counter"><div class="n">${outbound.length}</div><div class="l">links out</div></div></div>
         ${inbound.length ? `<p class="eyebrow">Linked from</p>${inbound.slice(0, 12).map((e) => `<button class="filter-option" data-node="${esc(e.s.id)}"><span class="sev-dot" style="background:${(STATUS[e.category] || STATUS.ok).color}"></span>${esc(e.s.label)}</button>`).join('')}` : ''}
         ${selected.scanned ? `<a class="btn sm" style="margin-top:12px" href="#/findings/${esc(params.slug)}/${esc(params.runId)}">${icon('list')}Findings</a>` : ''}`;
-      side.querySelector('#side-back').addEventListener('click', () => { selected = null; paintSide(); if (reducedMotion()) draw(); });
+      side.querySelector('#side-back').addEventListener('click', () => { selected = null; paintSide('[data-node]'); if (reducedMotion()) draw(); });
     }
-    side.querySelectorAll('[data-node]').forEach((b) => b.addEventListener('click', () => { selected = byId.get(b.dataset.node); paintSide(); if (reducedMotion()) draw(); }));
+    side.querySelectorAll('[data-node]').forEach((b) => b.addEventListener('click', () => { selected = byId.get(b.dataset.node); paintSide('#side-back'); if (reducedMotion()) draw(); }));
+    // The panel is replaced on every selection, so the button that had focus
+    // no longer exists. Move focus to the new panel's first control instead of
+    // dropping it to <body> (which would restart Tab at the top of the page).
+    if (focusSel) side.querySelector(focusSel)?.focus();
   };
   paintSide();
 

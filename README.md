@@ -40,7 +40,8 @@ headless shell; the result is in `desktop/target/release/bundle/nsis/`).
 
 ### From source
 
-Requires Node.js 20 or later. Rust is optional (for the native engine).
+Requires Node.js 22.19 or later (Lighthouse 13.6 needs it). Rust is optional
+(for the native engine).
 
 ```powershell
 npm install

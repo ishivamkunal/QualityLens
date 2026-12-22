@@ -41,12 +41,37 @@ const log = require("./utils/logger");
 const command = process.argv[2] || "studio";
 
 function readConfig() {
+  const file = require("./src/utils/project-paths").runtimeConfigPath();
+  let text;
   try {
-    return JSON.parse(
-      fs.readFileSync(require("./src/utils/project-paths").runtimeConfigPath(), "utf8"),
-    );
+    text = fs.readFileSync(file, "utf8");
+  } catch (e) {
+    // A standalone invocation with no studio config is fine: the fallback
+    // output folders apply. Anything else (permissions, EISDIR) is not.
+    if (e.code === "ENOENT") return { output: {} };
+    log.error(`Could not read ${file}: ${e.message}`);
+    process.exit(1);
+  }
+  try {
+    // Windows editors often add a UTF-8 BOM; JSON.parse would reject it and
+    // send the command to another run's global folder.
+    return JSON.parse(text.replace(/^\uFEFF/, ""));
+  } catch (e) {
+    log.error(`runtime-config.json is not valid JSON: ${file}\n  ${e.message}`);
+    process.exit(1);
+  }
+}
+
+/**
+ * How many JSON evidence files a data folder holds. A folder that was never
+ * written, or was emptied, means the check did not run - which is not the
+ * same as running and finding nothing.
+ */
+function evidenceCount(dir) {
+  try {
+    return fs.readdirSync(dir).filter((f) => f.endsWith(".json")).length;
   } catch (_) {
-    return { output: {} };
+    return 0;
   }
 }
 
@@ -151,6 +176,13 @@ async function main() {
       const reportPath = outPath(cfg, "linkReport", "link-report.html");
 
       log.info("Validating links from: " + linkDataDir);
+      // An empty data folder means the scan never collected link evidence.
+      // Reporting "0 broken links" from it would be a clean pass for a check
+      // that did not run.
+      if (!evidenceCount(linkDataDir)) {
+        log.error(`No link data was collected in ${linkDataDir}. The check did not run, so it cannot pass.`);
+        process.exit(1);
+      }
       const auth = shieldAuthorization(cfg);
       let results = null;
       // Rust engine first (bounded per-host concurrency, cancellation-safe
@@ -221,6 +253,10 @@ async function main() {
       const reportPath = outPath(cfg, "imageReport", "image-report.html");
 
       log.info("Verifying images from: " + imageDataDir);
+      if (!evidenceCount(imageDataDir)) {
+        log.error(`No image data was collected in ${imageDataDir}. The check did not run, so it cannot pass.`);
+        process.exit(1);
+      }
       const results = await analyzeImages(imageDataDir, shieldAuthorization(cfg));
       writeImageReport(results, {
         outputPath: reportPath,
@@ -261,6 +297,10 @@ async function main() {
       }
 
       log.info(`Reading browser errors for ${pages.length} page × screen record(s)...`);
+      if (!pages.length) {
+        log.error(`No browser-error data was collected in ${consoleDataDir}. The check did not run, so it cannot pass.`);
+        process.exit(1);
+      }
       const reportDir = path.dirname(htmlPath);
       const report = writeConsoleReport(pages, {
         siteName: cfg.siteName || "",
@@ -313,7 +353,7 @@ async function main() {
       }
       log.success("Layout report: " + reportPath);
       log.info(`Summary: ${issues} layout issue(s).`);
-      process.exit(0);
+      process.exit(issues > 0 ? 1 : 0);
     }
 
     // ── health ─────────────────────────────────────────────────────────────
@@ -329,7 +369,10 @@ async function main() {
       log.success("Health report: " + report.htmlPath);
       log.info("Summary: " + JSON.stringify(report.summary));
       // A page the site refused is a page that was never tested: it cannot pass.
-  process.exit(report.summary.down > 0 || report.summary.untested > 0 ? 1 : 0);
+      // No pages at all means the health check never ran, which also fails.
+      process.exit(
+        report.summary.pages === 0 || report.summary.down > 0 || report.summary.untested > 0 ? 1 : 0,
+      );
     }
 
     // ── a11y ───────────────────────────────────────────────────────────────
@@ -344,7 +387,9 @@ async function main() {
       });
       log.success("Accessibility report: " + report.htmlPath);
       log.info("Summary: " + JSON.stringify(report.summary));
-      process.exit(report.summary.critical + report.summary.serious > 0 ? 1 : 0);
+      process.exit(
+        report.summary.pages === 0 || report.summary.critical + report.summary.serious > 0 ? 1 : 0,
+      );
     }
 
     // ── audit ──────────────────────────────────────────────────────────────
@@ -435,14 +480,58 @@ async function main() {
 
     // ── gate: exit 1 when a run broke its quality budgets ────────────────
     case "gate": {
-      const runDir = path.resolve(process.argv[3] || process.env.QL_RUNTIME_DIR || "");
-      const verdict = (() => { try { return JSON.parse(fs.readFileSync(path.join(runDir, "budget-results.json"), "utf8")); } catch (_) { return null; } })();
-      if (!verdict) {
-        log.warn(`No budget verdict in ${runDir}. Set budgets for the site (Timeline -> Quality budgets) and run again.`);
+      const arg = process.argv[3] || process.env.QL_RUNTIME_DIR || "";
+      if (!arg) {
+        log.error("Usage: node cli.js gate <run folder>");
+        process.exit(1);
+      }
+      const runDir = path.resolve(arg);
+      if (!fs.existsSync(runDir)) {
+        log.error(`Run folder not found: ${runDir}`);
+        process.exit(1);
+      }
+
+      // A run folder without a verdict is only acceptable when the site has no
+      // budgets at all. A failed/stopped run with budgets configured must not
+      // pass silently.
+      const verdictPath = path.join(runDir, "budget-results.json");
+      if (!fs.existsSync(verdictPath)) {
+        const siteDir = path.dirname(path.dirname(runDir));
+        let budgets = {};
+        try {
+          budgets = JSON.parse(fs.readFileSync(path.join(siteDir, "budgets.json"), "utf8")) || {};
+        } catch (e) {
+          if (e.code !== "ENOENT") {
+            log.error(`Could not read ${path.join(siteDir, "budgets.json")}: ${e.message}`);
+            process.exit(1);
+          }
+        }
+        if (Object.keys(budgets).length) {
+          log.error(`No budget verdict in ${runDir}, but this site has quality budgets. The run failed or was interrupted; refusing to report success.`);
+          process.exit(1);
+        }
+        log.warn(`No quality budgets are set for this site, so there is nothing to enforce.`);
         process.exit(0);
       }
-      for (const c of verdict.checks) console.log(`${c.passed ? "  ok " : "  FAIL"}  ${c.label}: ${c.actual == null ? "not measured" : c.actual}${c.unit || ""} (limit ${c.limit}${c.unit || ""})`);
-      if (!verdict.passed) { log.error("Quality budgets broken."); process.exit(1); }
+
+      let verdict;
+      try {
+        verdict = JSON.parse(fs.readFileSync(verdictPath, "utf8"));
+      } catch (e) {
+        log.error(`Budget verdict is not valid JSON: ${e.message}`);
+        process.exit(1);
+      }
+      if (!verdict || !Array.isArray(verdict.checks)) {
+        log.error("Budget verdict is malformed (no checks).");
+        process.exit(1);
+      }
+      for (const c of verdict.checks) console.log(`${c.passed ? "  ok " : "  FAIL"}  ${c.label}: ${c.actual == null ? (c.note || "not measured") : c.actual}${c.unit || ""} (limit ${c.limit}${c.unit || ""})`);
+      // Trust the checks, not only the summary flag: a verdict that says it
+      // passed while carrying a failed check must still fail.
+      if (verdict.passed !== true || verdict.checks.some((c) => !c.passed)) {
+        log.error("Quality budgets broken.");
+        process.exit(1);
+      }
       log.success("Quality budgets met.");
       break;
     }

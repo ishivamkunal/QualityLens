@@ -6,7 +6,7 @@ async function main() {
   if (!file)
     throw new Error("Usage: node scripts/qualitylens-ci.cjs <run-config.json>");
   const config = JSON.parse(await fs.readFile(file, "utf8"));
-  const base = new URL(process.env.QUALITYLENS_URL || "http://127.0.0.1:7894");
+  const base = new URL(process.env.QUALITYLENS_URL || "http://127.0.0.1:7891");
   if (
     base.protocol !== "https:" &&
     !(

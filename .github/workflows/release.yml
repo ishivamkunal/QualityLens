@@ -48,10 +48,13 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    # Secrets are given only to the steps that sign, never to the job: npm ci
-    # and the build run third-party install scripts that must not see them.
+    # id-token is needed for Azure OIDC login. npm ci runs with --ignore-scripts
+    # below so a dependency's install script cannot mint a token; the remaining
+    # build steps run only this repository's code and the pinned toolchain.
     # SIGNING_MODE (repository variable): 'azure' (recommended), 'pfx'
-    # (legacy/internal certificates only) or unset (unsigned build).
+    # (legacy/internal certificates only) or unset (refused: see the guard).
+    outputs:
+      signed: ${{ steps.signature.outputs.signed }}
     env:
       SIGNING_MODE: ${{ vars.SIGNING_MODE || '' }}
       # Everything that ends up on a user's disk and runs: the app, the native
@@ -69,7 +72,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npx playwright install chromium --only-shell
       - name: Stage the app and build the executable (no installer yet)
         run: |
@@ -151,9 +154,17 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "signature verification failed for $f" }
             if ((Get-AuthenticodeSignature $f.Trim()).TimeStamperCertificate -eq $null) { throw "no RFC 3161 timestamp on $f" }
           }
-      - name: Mark an unsigned build
-        if: env.SIGNING_MODE != 'azure' && env.SIGNING_MODE != 'pfx'
-        run: echo "::warning::SIGNING_MODE is not set; this installer is UNSIGNED and must not be published as a release."
+      - name: Refuse to publish an unsigned installer
+        id: signature
+        shell: bash
+        run: |
+          if [ "$SIGNING_MODE" = "azure" ] || [ "$SIGNING_MODE" = "pfx" ]; then
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::error::SIGNING_MODE is not set; an unsigned installer must not be released."
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-installer
@@ -162,6 +173,7 @@ jobs:
 
   publish:
     needs: [native, desktop]
+    if: needs.desktop.outputs.signed == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write

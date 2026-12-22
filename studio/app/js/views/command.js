@@ -1,20 +1,20 @@
 // Overview: every website, worst first, and the most recent runs.
 
-import { api, esc, icon, tone, when, duration, ENGINES, ENGINE_ORDER, live, subscribe } from '../lib.js';
+import { api, esc, icon, tone, when, duration, ENGINES, ENGINE_ORDER, live, subscribe, outcomeLabel } from '../lib.js';
 
-const OUTCOME = { completed: ['good', 'Passed'], 'issues-found': ['warn', 'Issues found'], failed: ['bad', 'Failed'], stopped: ['muted', 'Stopped'] };
 
-export function runsTable(runs) {
+/** counts (optional): "slug/runId" -> { critical, major, minor } for runs whose issues are known. */
+export function runsTable(runs, counts = {}) {
   if (!runs.length) return '<div class="empty">No runs yet.</div>';
   return `<table class="runs-table"><thead><tr><th>Score</th><th>Website</th><th>Checks</th><th>Result</th><th>Duration</th><th>Finished</th></tr></thead><tbody>
     ${runs.map((r) => {
-      const [t, label] = OUTCOME[r.outcome] || ['muted', r.outcome || '—'];
+      const [t, label] = outcomeLabel(r.outcome, counts[`${r.slug}/${r.runId}`]);
       const checks = Object.entries(r.checks || {}).filter(([, on]) => on).map(([k]) => k);
       const names = checks.filter((c) => ENGINES[c]).map((c) => ENGINES[c].name);
       return `<tr data-href="#/run/${esc(r.slug)}/${esc(r.runId)}" tabindex="0">
         <td><span class="score-pill ${tone(r.score)}">${r.score ?? '—'}</span></td>
-        <td><strong>${esc(r.siteName)}</strong><span class="sub mono">${esc(r.runId)}</span></td>
-        <td>${names.length ? `<span class="check-icons" role="img" title="${esc(names.join(', '))}" aria-label="Checks: ${esc(names.join(', '))}">${checks.map((c) => (ENGINES[c] ? icon(ENGINES[c].icon) : '')).join('')}</span>` : '<span class="muted">Baseline</span>'}</td>
+        <td><strong>${esc(r.siteName)}</strong><span class="sub">${r.pages ? `${r.pages} page${r.pages === 1 ? '' : 's'} · ${esc((r.viewports || []).join(', ') || '—')}` : 'No pages recorded'}</span></td>
+        <td>${names.length ? `<span class="check-names" title="${esc(names.join(', '))}">${esc(names.length > 3 ? `${names.slice(0, 3).join(', ')} +${names.length - 3}` : names.join(', '))}</span>` : '<span class="muted">Baseline</span>'}</td>
         <td><span class="badge ${t}"><span class="pip"></span>${esc(label)}</span></td>
         <td class="mono muted">${duration(r.durationMs)}</td>
         <td class="muted">${esc(when(r.finishedAt))}</td>
@@ -84,8 +84,8 @@ export async function render(root, _params, { setCrumbs }) {
     root.innerHTML = `
       <div class="page-head"><div><h1>Nothing checked yet</h1><p>Your websites and their results will be listed here.</p></div></div>
       <section class="empty" style="text-align:left;padding:0">
-        <p style="margin:0 0 20px">QualityLens opens each page in a real browser and checks links, images, browser errors, layout, accessibility, performance and visual changes. Everything runs on this computer.</p>
-        <a class="btn primary" href="#/launch">${icon('rocket')}Check a website</a>
+        <p style="margin:0 0 20px">QualityLens opens each page in a real browser and checks links, images, browser errors, layout, accessibility, performance and visual changes. Everything runs on this computer, and the results are saved here too, in a folder you can open from any run.</p>
+        <div class="row wrap"><a class="btn primary" href="#/launch">${icon('rocket')}Check a website</a><a class="btn ghost" href="#/help">${icon('help')}How it works</a></div>
       </section>`;
     return null;
   }
@@ -96,31 +96,50 @@ export async function render(root, _params, { setCrumbs }) {
       const latest = siteRuns[0];
       const scored = siteRuns.filter((r) => typeof r.score === 'number');
       const delta = scored.length > 1 ? scored[0].score - scored[1].score : null;
-      const open = Object.values((latest && latest.findings) || {}).reduce((a, b) => a + (b || 0), 0);
-      return { site, latest, delta, open, trend: [...scored].reverse().map((r) => r.score) };
+      // Open issues as the run page counts them; older servers send findings only.
+      const issues = site.issues || null;
+      const open = issues ? issues.open : Object.values((latest && latest.findings) || {}).reduce((a, b) => a + (b || 0), 0);
+      return { site, latest, delta, open, critical: issues ? issues.critical : 0, major: issues ? issues.major : 0, trend: [...scored].reverse().map((r) => r.score) };
     }).filter((r) => r.latest);
-    // What needs attention first: failed, then most issues, then lowest score.
-    const rank = { failed: 0, 'issues-found': 1, stopped: 2, completed: 3 };
-    rows.sort((a, b) => (rank[a.latest.outcome] ?? 4) - (rank[b.latest.outcome] ?? 4) || b.open - a.open || (a.latest.score ?? 101) - (b.latest.score ?? 101));
-    const attention = rows.filter((r) => r.latest.outcome === 'failed' || r.open).length;
-    const headline = attention
-      ? `${rows.length} website${rows.length === 1 ? '' : 's'}, ${attention === rows.length ? (rows.length === 1 ? 'it needs' : 'all need') : `${attention} need${attention === 1 ? 's' : ''}`} attention`
-      : `${rows.length} website${rows.length === 1 ? '' : 's'}, all passing`;
+    // What needs you first: failed runs, then critical, then major issues, then
+    // the lowest score. Minor issues alone never make a site urgent; an older
+    // server that sends no severities counts every open issue.
+    rows.sort((a, b) => (a.latest.outcome === 'failed' ? 0 : 1) - (b.latest.outcome === 'failed' ? 0 : 1)
+      || b.critical - a.critical || b.major - a.major || (a.latest.score ?? 101) - (b.latest.score ?? 101) || b.open - a.open);
+    const serious = (r) => (r.site.issues ? r.critical + r.major : r.open);
+    const attention = rows.filter((r) => r.latest.outcome === 'failed' || serious(r));
+    const minorOnly = rows.filter((r) => r.latest.outcome !== 'failed' && !serious(r) && r.open);
+    const first = attention[0];
+    const n = rows.length;
+    const minorTotal = minorOnly.reduce((a, r) => a + r.open, 0);
+    const headline = first
+      ? (first.latest.outcome === 'failed' ? `${first.site.siteName}: the last run failed` : `Start with ${first.site.siteName}`)
+      : minorOnly.length ? `${n === 1 ? `${rows[0].site.siteName} looks` : `All ${n} websites look`} good`
+        : `${n === 1 ? 'Your website is' : `All ${n} websites are`} clean`;
+    const why = first
+      ? (first.latest.outcome === 'failed' ? 'It stopped before finishing, so its results are incomplete.'
+        : `${[first.critical && `${first.critical} critical`, first.major && `${first.major} major`].filter(Boolean).join(' and ') || first.open} issue${(first.critical + first.major || first.open) === 1 ? '' : 's'} to fix, score ${first.latest.score ?? '—'}.`)
+      : minorOnly.length ? `Nothing urgent: ${minorTotal} minor issue${minorTotal === 1 ? '' : 's'} to tidy up when you have time.`
+        : 'Every check that ran passed.';
+    const others = attention.length - (first ? 1 : 0);
+    const reviewTarget = first || minorOnly[0];
+    const showTrend = rows.some((r) => r.trend.filter((v) => typeof v === 'number').length > 1);
     root.innerHTML = `
       <div class="page-head">
-        <div><h1>${esc(headline)}</h1><p>Last run ${esc(when(runs[0].finishedAt))}. Worst first. Everything stays on this computer.</p></div>
+        <div><h1>${esc(headline)}</h1><p>${esc(why)} ${n > 1 && first ? `${others ? `${others} other website${others === 1 ? ' needs' : 's need'} attention too.` : 'The others have nothing urgent.'} ` : ''}Last run ${esc(when(runs[0].finishedAt))}.</p></div>
+        ${reviewTarget && reviewTarget.latest.outcome !== 'failed' ? `<a class="btn ${first ? 'primary' : ''}" href="#/findings/${esc(reviewTarget.latest.slug)}/${esc(reviewTarget.latest.runId)}">${icon('list')}${first ? 'Review its issues' : 'See the minor issues'}</a>` : ''}
       </div>
       <div id="live-mini"></div>
       <table class="runs-table sites-table">
-        <thead><tr><th>Website</th><th>Score</th><th>Open findings</th><th>Last result</th><th>Trend</th><th>Last run</th></tr></thead>
-        <tbody>${rows.map(({ site, latest, delta, open, trend }) => {
-          const [t, label] = OUTCOME[latest.outcome] || ['muted', latest.outcome || '—'];
+        <thead><tr><th>Website</th><th>Score</th><th>Open issues</th><th>Last result</th>${showTrend ? '<th>Trend</th>' : ''}<th>Last run</th></tr></thead>
+        <tbody>${rows.map(({ site, latest, delta, open, critical, trend }) => {
+          const [t, label] = outcomeLabel(latest.outcome, site.issues);
           return `<tr data-href="#/run/${esc(latest.slug)}/${esc(latest.runId)}" tabindex="0" aria-label="${esc(site.siteName)}: ${esc(label)}, open its latest run">
             <td><strong>${esc(site.siteName)}</strong><span class="sub">${latest.pages || '—'} page${latest.pages === 1 ? '' : 's'} · ${esc((latest.viewports || []).join(', '))}</span></td>
             <td><span class="score-pill ${tone(latest.score)}">${latest.score ?? '—'}</span>${delta ? ` <span class="delta ${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : '−'}${Math.abs(delta)}</span>` : ''}</td>
-            <td class="mono">${open || '<span class="muted">0</span>'}</td>
+            <td><span class="mono">${open || '<span class="muted">0</span>'}</span>${critical ? ` <span class="crit-note">${critical} critical</span>` : ''}</td>
             <td><span class="badge ${t}"><span class="pip"></span>${esc(label)}</span></td>
-            <td class="trend-cell">${miniTrend(trend)}</td>
+            ${showTrend ? `<td class="trend-cell">${miniTrend(trend)}</td>` : ''}
             <td class="muted">${esc(when(latest.finishedAt))}</td>
           </tr>`;
         }).join('')}</tbody>
@@ -128,7 +147,7 @@ export async function render(root, _params, { setCrumbs }) {
 
       <section class="run-section">
         <div class="section-head"><h2>Recent runs</h2><a class="btn sm" href="#/runs">All runs</a></div>
-        <div class="panel">${runsTable(runs.slice(0, 8))}</div>
+        <div class="panel">${runsTable(runs.slice(0, 8), Object.fromEntries(sites.filter((s) => s.issues && s.latest).map((s) => [`${s.slug}/${s.latest.runId}`, s.issues])))}</div>
       </section>`;
     bindRows(root);
     paintLive();
