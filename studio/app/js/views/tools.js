@@ -45,7 +45,7 @@ export async function journeys(root, _params, { setCrumbs }) {
 
   root.innerHTML = `
     <div style="margin-bottom:20px"><h1 class="title">Browser journeys</h1>
-      <p class="lede">Script what a user does — click, type, check — and replay it in Chromium, Firefox or WebKit. Every run keeps a screenshot, a video and a Playwright trace.</p></div>
+      <p class="lede">Script what a user does — click, type, check — and replay it in a real browser. Every run keeps a screenshot, a video and a Playwright trace.</p></div>
     <div class="grid cols-2" style="align-items:start">
       <form class="panel pad stack" id="j-form" novalidate>
         <label class="field"><span>Start page</span><input class="input" name="url" type="url" required placeholder="https://example.com/login"></label>
@@ -114,6 +114,10 @@ export async function journeys(root, _params, { setCrumbs }) {
     button.disabled = false;
   });
   paintSteps();
+  // A browser this copy does not carry is shown, but cannot be chosen.
+  api('/api/v3/browsers').then(({ installed }) => {
+    for (const o of root.querySelectorAll('#j-form [name=browser] option')) if (!installed.includes(o.value)) { o.disabled = true; o.textContent += ' · not in this copy'; }
+  }).catch(() => {});
   paintHistory().catch(() => { root.querySelector('#j-history').innerHTML = '<p class="muted">History is unavailable.</p>'; });
   return null;
 }

@@ -37,7 +37,7 @@ export function bindRows(root) {
  * and a line saying where it lost points. `lost` maps an engine to that line;
  * rows without one say what the check measured.
  */
-export function engineLedger(engineScores, findings, slug, runId, lost = {}) {
+export function engineLedger(engineScores, findings, slug, runId, { lost = {}, checks = null, incomplete = {} } = {}) {
   const rows = ENGINE_ORDER.map((key) => {
     const meta = ENGINES[key];
     const score = engineScores ? engineScores[key] : undefined;
@@ -50,15 +50,16 @@ export function engineLedger(engineScores, findings, slug, runId, lost = {}) {
   return `<div class="ledger" id="ledger">${rows.map(({ key, meta, score, ran, count }) => {
     const valueTone = !ran ? 'none' : score < 70 ? 'bad' : score < 90 ? 'warn' : '';
     const line = !ran
-      ? 'Not run in this setup.'
+      ? (checks && checks[key] ? '<span class="ledger-warn">Could not run, so nothing is known about it.</span>' : 'Not part of this scan.')
       : lost[key]
         ? `<b>Where it lost</b>${lost[key]}`
-        : count ? `${count} finding${count === 1 ? '' : 's'}.` : `Clean. ${esc(meta.desc)}`;
+        : count ? `${count} finding${count === 1 ? '' : 's'}.` : `Clean. ${esc(meta.clean)}`;
+    const gap = ran && incomplete[key] ? `<span class="ledger-warn" style="display:block">Could not run on ${incomplete[key].failed} of ${incomplete[key].total} page views, so there may be more.</span>` : '';
     const side = !ran ? '' : `${count ? `${count} finding${count === 1 ? '' : 's'}` : 'Open'}${icon('arrow')}`;
     const tag = ran ? 'a' : 'div';
-    return `<${tag} class="ledger-row ${ran ? '' : 'off'}" data-engine="${key}" ${ran ? `href="#/findings/${esc(slug)}/${esc(runId)}?engine=${key}"` : ''} aria-label="${esc(meta.name)}: ${ran ? `${score} out of 100, ${count} finding${count === 1 ? '' : 's'}` : 'not run'}">
+    return `<${tag} class="ledger-row ${ran ? '' : 'off'}" data-engine="${key}" ${ran ? `href="#/findings/${esc(slug)}/${esc(runId)}?engine=${key}"` : ''} aria-label="${esc(meta.name)}: ${ran ? `${score} out of 100, ${count} finding${count === 1 ? '' : 's'}` : checks && checks[key] ? 'could not run' : 'not part of this scan'}">
       <span class="ledger-value ${valueTone}">${ran ? score : '—'}</span>
-      <span><span class="ledger-name">${esc(meta.name)}</span><span class="ledger-lost" data-lost="${key}" style="display:block">${line}</span></span>
+      <span><span class="ledger-name">${esc(meta.name)}</span><span class="ledger-lost" data-lost="${key}" style="display:block">${line}</span>${gap}</span>
       <span class="ledger-side">${side}</span>
     </${tag}>`;
   }).join('')}</div>`;
@@ -133,7 +134,7 @@ export async function render(root, _params, { setCrumbs }) {
     const showTrend = rows.some((r) => r.trend.filter((v) => typeof v === 'number').length > 1);
     root.innerHTML = `
       <div class="page-head">
-        <div><h1>${esc(headline)}</h1><p>${esc(why)} ${n > 1 && first ? `${others ? `${others} other website${others === 1 ? ' needs' : 's need'} attention too.` : 'The others have nothing urgent.'} ` : ''}Last run ${esc(when(runs[0].finishedAt))}.</p></div>
+        <div><h1>${esc(headline)}</h1><p>${esc(why)} ${n > 1 && first ? `${others ? `${others} other website${others === 1 ? ' needs' : 's need'} attention too.` : 'The others have nothing urgent.'} ` : ''}Newest run: ${esc(runs[0].siteName || runs[0].slug)}, ${esc(when(runs[0].finishedAt))}.</p></div>
         ${reviewTarget && reviewTarget.latest.outcome !== 'failed' ? `<a class="btn ${first ? 'primary' : ''}" href="#/findings/${esc(reviewTarget.latest.slug)}/${esc(reviewTarget.latest.runId)}">${icon('list')}${first ? 'Review its issues' : 'See the minor issues'}</a>` : ''}
       </div>
       <div id="live-mini"></div>

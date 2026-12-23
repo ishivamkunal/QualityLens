@@ -29,8 +29,8 @@ export async function render(root, params, { setCrumbs }) {
 
   root.innerHTML = `
     <div class="view-head">
-      <div><h2>${tiles.length} changed region${tiles.length === 1 ? '' : 's'}</h2>
-        <span class="muted">${visual.length} screenshot${visual.length === 1 ? '' : 's'} differ from the baseline${sitewide.length ? ` · ${sitewide.length} change${sitewide.length === 1 ? '' : 's'} repeat across pages` : ''}</span></div>
+      <div><h2>${tiles.length || !detail.checks || detail.checks.visual ? `${tiles.length} changed region${tiles.length === 1 ? '' : 's'}` : 'Visual changes'}</h2>
+        <span class="muted">${!tiles.length && detail.checks && !detail.checks.visual ? 'Not part of this run' : `${visual.length} screenshot${visual.length === 1 ? ' differs' : 's differ'} from the baseline`}${sitewide.length ? ` · ${sitewide.length} change${sitewide.length === 1 ? '' : 's'} repeat across pages` : ''}</span></div>
       <div class="row wrap">
         <div class="seg" role="group" aria-label="Show">${[['both', 'Before + after'], ['after', 'After only'], ['diff', 'Difference']].map(([k, l]) => `<button class="mode ${show === k ? 'on' : ''}" data-show="${k}">${l}</button>`).join('')}</div>
         ${shiftedCount ? `<label class="row" style="gap:8px;font-size:13px"><span class="switch"><input type="checkbox" id="hide-shifted" checked><i></i></span>Hide ${shiftedCount} moved, masked or unstable</label>` : ''}
@@ -40,7 +40,7 @@ export async function render(root, params, { setCrumbs }) {
     ${sitewide.length ? `<section class="panel pad" style="margin-bottom:18px"><div class="panel-head"><h2>${icon('layers')}Changes that repeat across pages</h2></div>
       <div class="stack" style="gap:10px">${sitewide.map((g, gi) => `<div class="group-row"><div><strong>${groupTitle(g[0])}</strong><br><span class="muted">${g.length} screenshots · ${esc([...new Set(g.map((f) => pathOnly(f.page)))].slice(0, 6).join(', '))}${g.length > 6 ? '…' : ''}</span></div>
         ${g.some((f) => f.approveFile) ? `<button class="btn sm primary" data-approve-group="${gi}">${icon('check')}Approve on all ${g.length}</button>` : ''}</div>`).join('')}</div></section>` : ''}
-    ${tiles.length ? '<div class="sheet" id="sheet"></div>' : `<section class="panel pad empty"><h3>No visual changes</h3><p>Every screenshot in this run matches its baseline.</p></section>`}`;
+    ${tiles.length ? '<div class="sheet" id="sheet"></div>' : `<section class="panel pad empty">${detail.checks && detail.checks.visual ? '<h3>No visual changes</h3><p>Every screenshot in this run matches its baseline.</p>' : '<h3>Screenshots were not compared</h3><p>This run did not include the Visual check, so nothing is known about how the pages look. Choose Full on New scan to include it.</p>'}</section>`}`;
 
   const imageSize = new Map();
   const loadSize = (url) => imageSize.get(url) || imageSize.set(url, new Promise((resolve) => { const im = new Image(); im.onload = () => resolve([im.naturalWidth, im.naturalHeight]); im.onerror = () => resolve([1280, 800]); im.src = url; })).get(url);

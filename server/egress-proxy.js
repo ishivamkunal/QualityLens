@@ -128,7 +128,7 @@ function createEgressProxy(options = {}) {
     let address;
     try { address = await policy.resolve(m[1], m[2]); } catch (e) {
       refuse(req.url, e.message);
-      client.end(`HTTP/1.1 ${e.status || 403} Refused\r\nX-QualityLens-Egress: refused\r\n\r\n`);
+      client.end(`HTTP/1.1 ${e.status || 403} Refused\r\nX-QualityLens-Egress: refused\r\nX-QualityLens-Reason: ${e.message}\r\n\r\n`);
       return;
     }
     if (client.destroyed) return;

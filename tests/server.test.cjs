@@ -45,6 +45,32 @@ test('rebinding: the address that was checked is the address connected to', asyn
   await assert.rejects(p.resolve('evil.test', 80));
 });
 
+test('a refused website is explained before the scan starts', async () => {
+  const { egressRefusal, incompleteChecks, whyIncomplete } = require('../studio/server');
+  const lookup = async (name) => { if (name === 'nowhere.test') throw new Error('ENOTFOUND'); return [{ address: name === 'inside.test' ? '10.0.0.5' : '93.184.216.34', family: 4 }]; };
+  // resolve() is all the preflight needs; nothing here connects anywhere.
+  const proxy = createEgressProxy({ policy: createPolicy({ lookup }) });
+  const env = { QL_EGRESS_PROXY: `http://127.0.0.1:${await listen(proxy)}` };
+  try {
+    assert.match(await egressRefusal({ urlsRaw: 'https://inside.test/a' }, env), /cannot open inside\.test: private or reserved address.*QL_ALLOW_NETWORKS/);
+    assert.match(await egressRefusal({ urlsRaw: 'http://127.0.0.1:8080/' }, env), /cannot open 127\.0\.0\.1:8080/);
+    assert.match(await egressRefusal({ urlsRaw: 'https://ok.test:9999/' }, env), /port 9999 is not allowed/);
+    assert.match(await egressRefusal({ urlsRaw: 'https://nowhere.test/' }, env), /could not be found/);
+    assert.equal(await egressRefusal({ urlsRaw: '' }, env), null);
+    assert.equal(await egressRefusal({ urlsRaw: 'http://127.0.0.1/' }, {}), null, 'your own computer asks nobody');
+  } finally { proxy.closeAllConnections(); proxy.close(); }
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ql-incomplete-'));
+  try {
+    assert.deepEqual(incompleteChecks(dir), {});
+    fs.writeFileSync(path.join(dir, 'scan-summary.json'), JSON.stringify({ results: [{ ok: true, failedChecks: { a11y: 'Cannot find module' } }, { ok: true }] }));
+    assert.deepEqual(incompleteChecks(dir), { a11y: { failed: 1, total: 2, reason: 'Cannot find module' } });
+    assert.equal(whyIncomplete(dir), 'Cannot find module.');
+    fs.writeFileSync(path.join(dir, 'scan-summary.json'), JSON.stringify({ results: [{ ok: false, error: 'HTTP 403' }] }));
+    assert.equal(whyIncomplete(dir), 'No page could be opened (HTTP 403).');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('the proxy forwards plain and tunnelled requests, and refuses before connecting', async () => {
   let hits = 0;
   const site = http.createServer((q, s) => { hits += 1; s.end(`${q.method} ${q.url} ${q.headers.host}`); });

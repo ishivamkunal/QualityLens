@@ -202,6 +202,8 @@ async function route() {
   activeId = match.id;
   renderNav();
   document.body.classList.remove('nav-open');
+  // New scan has its own Launch button; two primaries would compete.
+  $('#top-launch').hidden = match.id === 'launch';
   const view = $('#view');
   const page = match.tab ? `run:${match.params.slug}/${match.params.runId}` : `${match.id}:${match.params.slug || ''}`;
   const fade = !!lastPage && page !== lastPage && !keyboardNav;

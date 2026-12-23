@@ -644,7 +644,7 @@ test('a real scan: named after its site, can be paused, finishes in an accessibl
 });
 
 test('no sideways scrolling at phone width, and axe finds nothing, light and dark', { timeout: 180000 }, async () => {
-  const screens = ['#/', '#/launch', '#/settings', '#/help', '#/runs', '#/live', '#/run/busy-site/20261203-100000', '#/findings/busy-site/20261203-100000', '#/accessibility/busy-site/20261203-100000', '#/site/busy-site', '#/run/calm-site/20261201-100000'];
+  const screens = ['#/', '#/launch', '#/settings', '#/help', '#/runs', '#/live', '#/run/busy-site/20261203-100000', '#/findings/busy-site/20261203-100000', '#/accessibility/busy-site/20261203-100000', '#/changes/busy-site/20261203-100000', '#/map/busy-site/20261203-100000', '#/monitors', '#/journeys', '#/api', '#/site/busy-site', '#/run/calm-site/20261201-100000'];
   const phone = await open('#/', { width: 375 });
   for (const hash of screens) {
     await phone.page.goto(`${base}/${hash}`);

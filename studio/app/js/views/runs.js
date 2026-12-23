@@ -2,6 +2,7 @@
 
 import { api, esc, icon, safeUrl, tone, gradeLabel, when, duration, pathOnly, folderRow, bindFolder, place, edition, askConfirm, toast, canEdit } from '../lib.js';
 import { runsTable, bindRows, engineLedger } from './command.js';
+import { splitShared } from '../pure.js';
 
 const REPORT_NAMES = { comparison: 'Visual comparison', link: 'Links', image: 'Images', console: 'Browser errors', consoleExcel: 'Errors (Excel)', layout: 'Layout', health: 'Health', audit: 'Lighthouse', a11y: 'Accessibility' };
 
@@ -39,6 +40,7 @@ async function renderList(root, { setCrumbs }) {
   return null;
 }
 
+const THUMBS_FIRST = 8;
 async function renderDetail(root, params, { setCrumbs }) {
   root.innerHTML = '<div class="panel skeleton" style="height:260px"></div>';
   const run = await api(`/api/runs/${params.slug}/${params.runId}`);
@@ -60,13 +62,13 @@ async function renderDetail(root, params, { setCrumbs }) {
 
     <section aria-labelledby="checks-h">
       <h2 class="sr-only" id="checks-h">Checks, worst first</h2>
-      ${engineLedger(run.engineScores, run.findings, run.slug, run.runId)}
+      ${engineLedger(run.engineScores, run.findings, run.slug, run.runId, { checks: run.checks, incomplete: run.incompleteChecks || {} })}
     </section>
 
     ${run.budget ? `<section class="run-section budget-banner ${run.budget.passed ? 'ok' : 'broken'}"><div class="section-head"><h2>Quality budgets ${run.budget.passed ? 'met' : 'broken'}</h2><a class="btn sm ghost" href="#/site/${esc(run.slug)}">Edit budgets</a></div>
       <div class="budget-grid">${run.budget.checks.map((c) => `<div class="budget ${c.passed ? 'ok' : 'bad'}"><span>${esc(c.label)}</span><b>${c.actual == null ? '—' : esc(c.actual)}${esc(c.unit || '')}</b><small>limit ${esc(c.limit)}${esc(c.unit || '')}${c.note ? ` · ${esc(c.note)}` : ''}</small></div>`).join('')}</div></section>` : ''}
 
-    <section class="run-section" id="heat-panel" hidden><div class="section-head"><h2>Every page on every screen</h2><span class="muted">Findings per page and screen, coloured by the worst one. Open a cell for the page replay.</span></div><div id="heat"></div></section>
+    <section class="run-section" id="heat-panel" hidden><div class="section-head"><h2>Page by page</h2><span class="muted" id="heat-note"></span></div><div id="heat-shared"></div><div id="heat"></div></section>
 
     ${run.vitals.length ? `<section class="run-section">
       <div class="section-head"><h2>Core Web Vitals</h2><span class="muted">Lab average across ${run.vitals.length} page${run.vitals.length === 1 ? '' : 's'}</span></div>
@@ -80,13 +82,13 @@ async function renderDetail(root, params, { setCrumbs }) {
 
     ${run.thumbs.length ? `<section class="run-section">
       <div class="section-head"><h2>What the browser saw</h2><span class="muted">${run.thumbs.filter((t) => t.thumb).length} screenshots</span></div>
-      <div class="thumbs">${run.thumbs.map((t) => {
+      <div class="thumbs" id="thumbs">${run.thumbs.map((t, i) => {
         const v = { healthy: ['good', 'Healthy'], 'needs-review': ['warn', 'Review'], down: ['bad', 'Down'] }[t.verdict];
-        return `<figure class="thumb-card" style="margin:0">
+        return `<figure class="thumb-card" style="margin:0" ${i >= THUMBS_FIRST && run.thumbs.length > THUMBS_FIRST + 4 ? 'hidden' : ''}>
           <div class="img">${t.thumb ? `<a href="${esc(safeUrl(t.thumb))}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(safeUrl(t.thumb))}" alt="${esc(pathOnly(t.url))} on ${esc(t.viewport)}"></a>` : ''}</div>
           <figcaption class="cap"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><strong>${esc(pathOnly(t.url))}</strong> <span class="muted">${esc(t.viewport)}</span></span>${v ? `<span class="badge ${v[0]}">${v[1]}</span>` : ''}</figcaption>
         </figure>`;
-      }).join('')}</div></section>` : ''}
+      }).join('')}</div>${run.thumbs.length > THUMBS_FIRST + 4 ? `<button class="btn sm" type="button" id="thumbs-all" style="margin-top:16px">Show all ${run.thumbs.length}</button>` : ''}</section>` : ''}
 
     <section class="run-section" id="files">
       <div class="section-head"><h2>Files and sharing</h2></div>
@@ -102,6 +104,11 @@ async function renderDetail(root, params, { setCrumbs }) {
           <strong>Report for each check</strong>
           <p>The full detail from each check, as separate pages. Use these when a developer needs every link or error, not only the issues.</p>
           <div class="report-links">${reports.length ? reports.map(([k, url]) => `<a class="btn sm" href="${esc(safeUrl(url))}" target="_blank" rel="noopener">${esc(REPORT_NAMES[k] || k)} ${icon('external')}</a>`).join('') : '<span class="muted">This run produced no reports.</span>'}</div>
+        </div>
+        <div class="share-item">
+          <strong>For other tools</strong>
+          <p>The issue list as a file: JUnit for a CI test view, SARIF for code scanning, CSV for a spreadsheet.</p>
+          <div class="report-links">${[['junit', 'JUnit'], ['sarif', 'SARIF'], ['csv', 'CSV']].map(([f, l]) => `<a class="btn sm" href="/api/runs/${esc(run.slug)}/${esc(run.runId)}/export/${f}" download>${l}</a>`).join('')}</div>
         </div>
       </div>
     </section>
@@ -133,6 +140,12 @@ async function renderDetail(root, params, { setCrumbs }) {
   };
   root.querySelector('#ev-verify')?.addEventListener('click', paintEvidence);
   bindFolder(root);
+  root.querySelector('#thumbs-all')?.addEventListener('click', (e) => {
+    const rest = root.querySelectorAll('#thumbs [hidden]');
+    rest.forEach((el) => { el.hidden = false; });
+    e.currentTarget.remove();
+    rest[0]?.querySelector('a')?.focus({ preventScroll: true });
+  });
   root.querySelector('#delete-run')?.addEventListener('click', async () => {
     if (!await askConfirm('Delete this run?', `The results, screenshots and reports of ${run.siteName} from ${when(run.finishedAt)} are removed for good. Other runs, the baseline and your triage stay.`, 'Delete run', { danger: true })) return;
     try {
@@ -174,9 +187,19 @@ async function renderDetail(root, params, { setCrumbs }) {
     const screens = (run.plan.viewports || []).map((v) => v.label);
     if (!pages.length || !screens.length) return;
     const norm = (u) => String(u || '').replace(/[?#].*$/, '').replace(/\/$/, '');
+    // A problem in the header or footer is on every page. Listed once above
+    // the grid, it stops every cell from looking equally bad, and the numbers
+    // left over say which pages have problems of their own.
+    const { shared, own } = splitShared(d.issues || [], pages.length);
+    const ownIds = new Set(own.flatMap((i) => i.occurrences));
+    root.querySelector('#heat-note').textContent = shared.length ? 'Numbers count only a page\u2019s own problems.' : 'Findings per page and screen, coloured by the worst one.';
+    root.querySelector('#heat-shared').innerHTML = shared.length ? `<div class="shared"><p><strong>${shared.length} problem${shared.length === 1 ? ' is' : 's are'} on nearly every page.</strong> ${shared.length === 1 ? 'It is' : 'They are'} probably in a part the pages share, such as the header or footer: fix ${shared.length === 1 ? 'it' : 'each one'} once.</p>
+      <ul>${shared.slice(0, 5).map((i) => `<li><span class="sev-dot ${esc(i.severity)}"></span><a href="#/findings/${esc(params.slug)}/${esc(params.runId)}?issue=${esc(i.fingerprint)}">${esc(i.title)}</a> <span class="muted">${i.pages.length} of ${pages.length} pages</span></li>`).join('')}</ul>
+      ${shared.length > 5 ? `<a class="more" href="#/findings/${esc(params.slug)}/${esc(params.runId)}">${shared.length - 5} more in Issues</a>` : ''}</div>` : '';
     const cell = new Map();
     const rank = { critical: 3, major: 2, minor: 1 };
     for (const f of d.findings) {
+      if (shared.length && !ownIds.has(f.id)) continue;
       const devs = (f.devices || []).length ? f.devices : screens;
       for (const dv of devs) {
         const k = `${norm(f.page)}|${dv}`;
@@ -189,7 +212,7 @@ async function renderDetail(root, params, { setCrumbs }) {
     const host = root.querySelector('#heat');
     host.innerHTML = `<div class="heat" style="grid-template-columns:minmax(160px,1.4fr) repeat(${screens.length}, minmax(70px, 1fr))">
       <div></div>${screens.map((sc) => `<div class="heat-h">${esc(sc)}</div>`).join('')}
-      ${pages.map((p) => `<div class="heat-p" title="${esc(p)}">${esc(pathOnly(p) || '/')}</div>${screens.map((sc) => { const c = cell.get(`${norm(p)}|${sc}`); return `<a class="heat-c ${c ? c.worst : 'clean'}" href="#/page/${esc(params.slug)}/${esc(params.runId)}?url=${encodeURIComponent(p)}" title="${esc(pathOnly(p))} on ${esc(sc)}: ${c ? `${c.n} finding${c.n === 1 ? '' : 's'}, worst ${c.worst}` : 'clean'}">${c ? c.n : ''}</a>`; }).join('')}`).join('')}</div>`;
+      ${pages.map((p) => `<div class="heat-p" title="${esc(p)}">${esc(pathOnly(p) || '/')}</div>${screens.map((sc) => { const c = cell.get(`${norm(p)}|${sc}`); return `<a class="heat-c ${c ? c.worst : 'clean'}" href="#/page/${esc(params.slug)}/${esc(params.runId)}?url=${encodeURIComponent(p)}" title="${esc(pathOnly(p))} on ${esc(sc)}: ${c ? `${c.n} finding${c.n === 1 ? '' : 's'}, worst ${c.worst}` : shared.length ? 'only the shared problems above' : 'clean'}">${c ? c.n : ''}</a>`; }).join('')}`).join('')}</div>`;
     root.querySelector('#heat-panel').hidden = false;
   }).catch(() => {});
   paintEvidence();

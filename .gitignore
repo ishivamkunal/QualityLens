@@ -29,3 +29,7 @@ native/target/
 /validation/out/shots/
 /validation/out/*.log
 /validation/out/*.png
+
+# Server edition: local data and settings
+/server-data/
+/deploy/.env

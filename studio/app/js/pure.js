@@ -23,7 +23,11 @@ export function withSchemes(raw) {
 export function isPrivateAddress(address) {
   let host;
   try { host = new URL(withScheme(address)).hostname.toLowerCase().replace(/^\[|\]$/g, ''); } catch (_) { return false; }
-  return /^(localhost$|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[0-1]\d|12[0-7])\.|::1$|(?:fc|fd|fe[89ab])[0-9a-f]*:)/.test(host) || host.endsWith('.localhost');
+  if (host === 'localhost' || host.endsWith('.localhost')) return true;
+  if (host.includes(':')) return /^(::1$|(?:fc|fd|fe[89ab])[0-9a-f]*:)/.test(host);
+  // Whole addresses only: "10.example.com" is an ordinary public name.
+  if (!/^\d+\.\d+\.\d+\.\d+$/.test(host)) return false;
+  return /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[0-1]\d|12[0-7])\.)/.test(host);
 }
 
 // How thorough a scan is. One choice instead of eleven switches; the switches
@@ -77,4 +81,15 @@ export function durationMs(raw) {
   if (s.endsWith('ms')) return n;
   if (s.endsWith('s')) return n * 1000;
   return n;
+}
+
+/**
+ * Issues on nearly every page (a header, a footer, a template) apart from the
+ * pages' own. Below four pages "nearly every" means nothing, so none are shared.
+ */
+export function splitShared(issues, pageCount) {
+  const open = issues.filter((i) => !(i.triage && ['ignored', 'accepted'].includes(i.triage.state)));
+  if (pageCount < 4) return { shared: [], own: open };
+  const isShared = (i) => i.pages.length >= pageCount * 0.8;
+  return { shared: open.filter(isShared), own: open.filter((i) => !isShared(i)) };
 }

@@ -274,14 +274,14 @@ export function themeColor(name) {
 // check). It is never used to decorate icons or rows: status colour belongs
 // to severity alone.
 export const ENGINES = {
-  health:  { name: 'Page health', icon: 'heart',    color: '#1F6B3A', desc: 'Every page loads, with a heading and content.' },
-  links:   { name: 'Links',       icon: 'link',     color: '#3E5C76', desc: 'Dead links and links to staging or test sites.' },
-  images:  { name: 'Images',      icon: 'image',    color: '#7D8F9F', desc: 'Broken images, soft 404s and missing alt text.' },
-  console: { name: 'Browser errors', icon: 'terminal', color: '#8C3B5E', desc: 'JavaScript exceptions and failed requests.' },
-  layout:  { name: 'Layout',      icon: 'layout',   color: '#8A5A00', desc: 'Overlaps, clipped text and elements off screen.' },
-  a11y:    { name: 'Accessibility', icon: 'access', color: '#2F6E6B', desc: 'WCAG 2.2 A/AA failures, mapped to success criteria.' },
-  audit:   { name: 'Lighthouse',  icon: 'gauge',    color: '#5E5287', desc: 'Performance, accessibility, best practices and SEO.' },
-  visual:  { name: 'Visual',      icon: 'eye',      color: '#B8571A', desc: 'Pixel changes against a baseline or another site.' },
+  health:  { name: 'Page health', icon: 'heart',    color: '#1F6B3A', desc: 'Every page loads, with a heading and content.', clean: 'Every page loads, with a heading and content.' },
+  links:   { name: 'Links',       icon: 'link',     color: '#3E5C76', desc: 'Dead links and links to staging or test sites.', clean: 'No dead links, and none to staging or test sites.' },
+  images:  { name: 'Images',      icon: 'image',    color: '#7D8F9F', desc: 'Broken images, soft 404s and missing alt text.', clean: 'Every image loads and has alt text.' },
+  console: { name: 'Browser errors', icon: 'terminal', color: '#8C3B5E', desc: 'JavaScript exceptions and failed requests.', clean: 'No JavaScript exceptions or failed requests.' },
+  layout:  { name: 'Layout',      icon: 'layout',   color: '#8A5A00', desc: 'Overlaps, clipped text and elements off screen.', clean: 'No overlaps, clipped text or elements off screen.' },
+  a11y:    { name: 'Accessibility', icon: 'access', color: '#2F6E6B', desc: 'WCAG 2.2 A/AA failures, mapped to success criteria.', clean: 'No WCAG 2.2 A/AA failures that a tool can detect.' },
+  audit:   { name: 'Lighthouse',  icon: 'gauge',    color: '#5E5287', desc: 'Performance, accessibility, best practices and SEO.', clean: 'Performance, accessibility, best practices and SEO pass.' },
+  visual:  { name: 'Visual',      icon: 'eye',      color: '#B8571A', desc: 'Pixel changes against a baseline or another site.', clean: 'Every screenshot matches its baseline.' },
 };
 /** Severity colours for charts and canvas, matching the CSS tokens. */
 export const SEVERITY_COLORS = { critical: '#B42318', major: '#B07A10', minor: '#3E5C76', clean: '#1F6B3A' };

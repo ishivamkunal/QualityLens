@@ -169,6 +169,10 @@ function createPlatform({
       await ready;
       const route = url.pathname.slice(8).split("/").filter(Boolean);
       const [kind, id, action, name] = route;
+      if (req.method === "GET" && kind === "browsers") {
+        send(res, 200, { installed: require("./runner").installedBrowsers() });
+        return true;
+      }
       if (req.method === "GET" && kind === "devices") {
         send(res, 200, {
           devices: Object.entries(require("playwright").devices).map(

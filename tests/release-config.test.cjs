@@ -20,7 +20,7 @@ test('package.json, both crates and tauri.conf.json carry one version', () => {
 
 test('the release workflow signs inner binaries before packing and never exposes secrets to the build', () => {
   const yml = read('.github/workflows/release.yml');
-  const desktop = yml.slice(yml.indexOf('  desktop:'), yml.indexOf('  publish:'));
+  const desktop = yml.slice(yml.indexOf('  desktop:'), yml.indexOf('  mac:'));
   const jobEnv = desktop.slice(desktop.indexOf('    env:'), desktop.indexOf('    steps:'));
   assert.doesNotMatch(jobEnv, /secrets\./, 'job-level env must not carry secrets (npm ci runs install scripts)');
 
@@ -36,8 +36,48 @@ test('the release workflow signs inner binaries before packing and never exposes
 
   // Checksums are computed in the publish job, from the uploaded signed files.
   const publish = yml.slice(yml.indexOf('  publish:'));
-  assert.match(publish, /needs: \[native, desktop\]/);
+  assert.match(publish, /needs: \[native, desktop, mac\]/);
+  // !cancelled() switches off GitHub's own "every job succeeded" rule, so each
+  // job has to be named here or a failed one would be released.
+  assert.match(publish, /needs\.native\.result == 'success' && needs\.desktop\.outputs\.signed == 'true'/);
+  assert.match(publish, /needs\.mac\.result == 'success' \|\| needs\.mac\.result == 'skipped'/);
   assert.match(publish, /sha256sum/);
+});
+
+test('the Mac release signs inner programs first, notarizes app and disk image, and proves the app runs', () => {
+  const yml = read('.github/workflows/release.yml');
+  const mac = yml.slice(yml.indexOf('  mac:'), yml.indexOf('  publish:'));
+  assert.doesNotMatch(mac.slice(0, mac.indexOf('    steps:')), /secrets\./);
+  assert.match(mac, /npm ci --ignore-scripts/);
+  const order = ['desktop:stage', 'mac-sign-stage.sh', 'tauri build', 'notarytool submit', 'stapler staple', 'spctl --assess', 'mac-smoke.sh', 'Remove the keys', 'upload-artifact'];
+  const at = order.map((s) => mac.indexOf(s));
+  assert.ok(at.every((i) => i >= 0), `missing step: ${order[at.indexOf(-1)]}`);
+  assert.deepEqual([...at].sort((a, b) => a - b), at, 'steps out of order');
+  // Only what compiles JavaScript may do so; nothing may load foreign code.
+  const jit = read('desktop/jit.entitlements').match(/<key>([^<]+)<\/key>/g);
+  assert.deepEqual(jit, ['<key>com.apple.security.cs.allow-jit</key>']);
+  const conf = JSON.parse(read('desktop/tauri.macos.conf.json')).bundle;
+  assert.deepEqual(conf.targets, ['app', 'dmg']);
+  assert.equal(conf.macOS.hardenedRuntime, true);
+});
+
+test('the server keeps its promises in the files people deploy', () => {
+  const compose = read('deploy/compose.yaml').replace(/\r/g, '');
+  const app = compose.slice(compose.indexOf('\n  app:'), compose.indexOf('\n  egress:'));
+  assert.match(app, /networks: \[front, sealed\]/, 'the app must have no way out except the filter');
+  assert.doesNotMatch(app, /ports:/, 'the app is never published to the host');
+  for (const net of ['front', 'sealed']) assert.match(compose, new RegExp(`\\n  ${net}: \\{ internal: true \\}`));
+  assert.match(app, /read_only: true/);
+  assert.match(app, /cap_drop: \[ALL\]/);
+  assert.match(app, /cap_add: \[SYS_CHROOT\]/, 'without it Chromium cannot start in its sandbox; nothing else may be added');
+  assert.match(app, /no-new-privileges:true/);
+  assert.match(app, /seccomp=\.\/seccomp-chromium\.json/);
+  const docker = read('deploy/Dockerfile');
+  assert.match(docker, /\nUSER ql\r?\n/);
+  assert.match(docker, /QL_BROWSER_SANDBOX=1/);
+  assert.match(read('.dockerignore'), /^\*$/m, 'nothing enters the image unless it is listed');
+  // Loopback is only ever exempt for Lighthouse's own browser.
+  assert.doesNotMatch(read('server/engines.js'), /NO_PROXY/);
 });
 
 test('the PFX helper always timestamps and removes the certificate file', () => {
@@ -54,6 +94,28 @@ test('the installer packs every folder the desktop app looks for, including the 
   const main = read('desktop/src/main.rs');
   assert.match(main, /resource_dir\(\)[\s\S]{0,80}join\("browsers"\)/);
   assert.match(read('scripts/desktop-stage.cjs'), /'browsers'/);
+});
+
+test('every module the shipped code loads is a declared dependency', () => {
+  // axe-core once came along only with a test tool. The development checkout
+  // worked; the installed app had no accessibility check at all.
+  const { builtinModules } = require('node:module');
+  const declared = new Set(Object.keys(JSON.parse(read('package.json')).dependencies));
+  const missing = new Set();
+  const visit = (dir) => {
+    for (const e of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
+      const p = `${dir}/${e.name}`;
+      if (e.isDirectory()) { if (!['node_modules', 'saved-configs', 'app', 'public'].includes(e.name)) visit(p); continue; }
+      if (!/\.c?js$/.test(e.name) || /\.test\./.test(e.name)) continue;
+      for (const m of read(p).matchAll(/\brequire(?:\.resolve)?\(\s*['"]([^'"./][^'"]*)['"]/g)) {
+        const name = m[1].replace(/^node:/, '').split('/').slice(0, m[1].startsWith('@') ? 2 : 1).join('/');
+        // playwright-core is part of playwright: the same release, always.
+        if (!builtinModules.includes(name) && name !== 'playwright-core' && !declared.has(name)) missing.add(`${name} in ${p}`);
+      }
+    }
+  };
+  for (const d of ['studio', 'engines', 'utils', 'src', 'platform', 'server']) visit(d);
+  assert.deepEqual([...missing], []);
 });
 
 test('no user-visible text names the old app identifier', () => {

@@ -44,11 +44,12 @@ function createEngines({ dataDir, egressProxy = "", idleMs = 15 * 60 * 1000, sta
     });
     if (egressProxy) {
       // Browsers get the proxy as a launch option (utils/browser-profile.js);
-      // Node's fetch and the native engine read these.
+      // Node's fetch and the native engine read these. There is no exception
+      // for loopback: only Lighthouse gets one (studio/server.js), to talk to
+      // its own browser.
       Object.assign(env, {
         QL_EGRESS_PROXY: egressProxy, NODE_USE_ENV_PROXY: "1",
         HTTP_PROXY: egressProxy, HTTPS_PROXY: egressProxy, http_proxy: egressProxy, https_proxy: egressProxy,
-        NO_PROXY: "127.0.0.1,localhost", no_proxy: "127.0.0.1,localhost",
       });
     }
     const child = spawn(process.execPath, [path.join(ROOT, "cli.js"), "studio"], { cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });

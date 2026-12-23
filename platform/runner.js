@@ -12,6 +12,23 @@ const launchSettings = name => name === 'chromium'
   // carry only the headless shell every other engine uses.
   ? browserProfile.launchOptions({})
   : browserProfile.underServerPolicy({headless:true});
+/** Start a browser, or say in plain words that this copy does not have it. */
+async function launch(playwright, name) {
+  try { return await playwright[name].launch(launchSettings(name)); } catch (error) {
+    if (!/Executable doesn't exist/i.test(error.message)) throw error;
+    throw new Error(`${BROWSER_NAMES[name]} is not part of this copy of QualityLens. Choose ${name === 'chromium' ? 'another browser' : 'Chromium'}${process.env.PLAYWRIGHT_BROWSERS_PATH ? '' : `, or run: npx playwright install ${name}`}.`);
+  }
+}
+const BROWSER_NAMES = { chromium: 'Chromium', firefox: 'Firefox', webkit: 'WebKit' };
+/** The browsers journeys can use here. Chromium counts with the headless shell. */
+function installedBrowsers() {
+  const playwright = require('playwright');
+  const { existsSync } = require('fs');
+  return Object.keys(BROWSER_NAMES).filter((name) => {
+    if (name === 'chromium') return true;
+    try { return existsSync(playwright[name].executablePath()); } catch (_) { return false; }
+  });
+}
 const hash = (value) =>
   crypto
     .createHash("sha256")
@@ -137,7 +154,7 @@ async function execute(run, project, options) {
         );
       let browser, context;
       try {
-        browser = await playwright[browserName].launch(launchSettings(browserName));
+        browser = await launch(playwright, browserName);
         const device = {
           ...descriptor,
           colorScheme: run.spec.colorScheme || "light",
@@ -197,10 +214,9 @@ async function execute(run, project, options) {
     }
   } else {
     const playwright = require("playwright");
-    const browserType = playwright[run.browser];
     let browser, context;
     try {
-      browser = await browserType.launch(launchSettings(run.browser));
+      browser = await launch(playwright, run.browser);
       run.browserVersion = browser.version();
       context = await browser.newContext({
         ...(run.browser === 'chromium' ? browserProfile.contextOptions() : {}),
@@ -502,4 +518,4 @@ async function execute(run, project, options) {
   run.summary = `${run.findings.length} findings; quality gate ${run.status}.`;
   return run;
 }
-module.exports = { execute, gate, hash };
+module.exports = { execute, gate, hash, installedBrowsers };

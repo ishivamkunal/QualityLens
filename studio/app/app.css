@@ -611,7 +611,7 @@ details.disclosure > .body { padding: 0 4px 18px; }
 .searchbox .input { padding-left: 36px; }
 
 /* ── Site map ───────────────────────────────────────────────────────── */
-.map-stage { position: relative; height: calc(100vh - 260px); min-height: 520px; overflow: hidden; padding: 0; background: var(--panel); }
+.map-stage { position: relative; height: 560px; overflow: hidden; padding: 0; background: var(--panel); }
 .map-stage canvas { width: 100%; height: 100%; display: block; cursor: grab; }
 .map-stage canvas:active { cursor: grabbing; }
 .map-overlay { position: absolute; top: 16px; left: 16px; display: flex; flex-direction: column; gap: 10px; z-index: 2; max-width: 300px; }
@@ -650,7 +650,7 @@ details.disclosure > .body { padding: 0 4px 18px; }
 .folder-label svg { width: 14px; height: 14px; }
 .folder-path { flex: 1 1 320px; min-width: 0; font-size: var(--fs-sm); overflow-wrap: anywhere; user-select: all; color: var(--text); }
 .folder-actions { display: inline-flex; gap: 6px; }
-.share-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; margin-top: 4px; }
+.share-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 32px; margin-top: 4px; }
 .share-item { padding: 16px 0; border-bottom: 1px solid var(--line); }
 .share-item p { margin: 4px 0 12px; color: var(--muted); font-size: var(--fs-sm); max-width: 56ch; }
 @media (max-width: 720px) {
@@ -998,3 +998,46 @@ dialog.ask .field { margin-top: 12px; }
 .handover { margin-top: 20px; padding: 16px 18px; background: var(--bg-2); border-radius: var(--r-md); }
 .handover p { margin: 0 0 10px; }
 .handover code { font-size: var(--fs-lg); user-select: all; }
+
+/* ── Settings: name and purpose left, control right ─────────────────── */
+.settings { max-width: 1040px; }
+.set-section { display: grid; grid-template-columns: minmax(180px, 240px) minmax(0, 1fr); gap: 8px 40px; padding: 22px 0 34px; border-top: 1px solid var(--text); }
+.set-section > header h2 { margin: 0; font-size: var(--fs-lg); }
+.set-section > header p { margin: 6px 0 0; color: var(--muted); font-size: var(--fs-sm); max-width: 26ch; }
+.set-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 24px; padding: 14px 0; border-top: 1px solid var(--line); }
+.set-section > div > .set-row:first-child, .set-section > div > div > .set-row:first-child { border-top: 0; padding-top: 0; }
+.set-row h3 { margin: 0; font-size: var(--fs-md); font-weight: 500; letter-spacing: 0; }
+.set-row p { margin: 3px 0 0; color: var(--muted); font-size: var(--fs-sm); max-width: 58ch; }
+.set-side { flex: none; display: flex; align-items: center; gap: 8px; }
+.set-field { flex: 0 1 380px; }
+.set-section .folder-row { border-top: 0; padding-top: 0; }
+.set-list { margin: 0; }
+.set-list > div { display: flex; justify-content: space-between; gap: 24px; padding: 9px 0; border-top: 1px solid var(--line); font-size: var(--fs-sm); }
+.set-list dt { color: var(--text); } .set-list dd { margin: 0; color: var(--muted); text-align: right; }
+@media (max-width: 760px) {
+  .set-section { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .set-section > header p { max-width: none; }
+  .set-row { flex-wrap: wrap; } .set-field { flex: 1 1 100%; }
+}
+
+/* ── Problems every page shares, above the page grid ────────────────── */
+.shared { border-top: 1px solid var(--text); padding: 14px 0 18px; margin-bottom: 8px; }
+.shared p { margin: 0; max-width: 78ch; color: var(--muted); }
+.shared p strong { color: var(--text); font-weight: 500; }
+.shared ul { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 7px; }
+.shared li { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.shared li .muted { font-size: var(--fs-sm); white-space: nowrap; }
+.shared .more { display: inline-block; margin-top: 10px; font-size: var(--fs-sm); }
+
+/* ── Links to look at ───────────────────────────────────────────────── */
+.link-fixes tbody tr { cursor: default; }
+.link-fixes td { overflow-wrap: anywhere; }
+.link-fixes td:nth-child(2) { white-space: nowrap; }
+.link-fixes .sev-dot { display: inline-block; margin-right: 9px; }
+@media (max-width: 640px) {
+  .link-fixes thead { display: none; }
+  .link-fixes tr { display: block; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .link-fixes td { display: block; border: 0; padding: 2px 0; }
+}
+
+.ledger-warn { color: var(--warn); }

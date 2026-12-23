@@ -408,7 +408,13 @@ async function main() {
       log.section("Accessibility (WCAG)");
       const { writeA11yReport } = require("./engines/a11y/a11y-reporter");
       const cfg = readConfig();
-      const report = writeA11yReport(outPath(cfg, "a11yDataDir", "a11y-data"), {
+      const a11yDataDir = outPath(cfg, "a11yDataDir", "a11y-data");
+      // Zero pages checked is not zero problems (see links above).
+      if (!evidenceCount(a11yDataDir)) {
+        log.error(`No accessibility data was collected in ${a11yDataDir}. The check did not run, so it cannot pass.`);
+        process.exit(1);
+      }
+      const report = writeA11yReport(a11yDataDir, {
         htmlPath: outPath(cfg, "a11yReport", "a11y-report.html"),
         jsonPath: outPath(cfg, "a11yResults", "a11y-results.json"),
         siteName: cfg.siteName || "",
@@ -576,6 +582,24 @@ async function main() {
       break;
     }
 
+    // ── export: a run for other tools (JUnit, SARIF, CSV) ────────────────
+    case "export": {
+      const { FORMATS } = require("./engines/report/export");
+      const opt = (name) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : undefined; };
+      const format = FORMATS[opt("format") || "junit"];
+      const failOn = opt("fail-on") || "major";
+      if (!process.argv[3] || process.argv[3].startsWith("--") || !format || !["critical", "major", "minor"].includes(failOn)) {
+        log.error("Usage: node cli.js export <run folder> --format junit|sarif|csv [--out file] [--fail-on critical|major|minor]");
+        process.exit(1);
+      }
+      try {
+        const text = format.make(path.resolve(process.argv[3]), { failOn });
+        if (opt("out")) { fs.writeFileSync(opt("out"), text); log.success(`Wrote ${opt("out")}`); }
+        else process.stdout.write(text);
+      } catch (e) { log.error(e.message); process.exit(1); }
+      break;
+    }
+
     default:
       log.error(`Unknown command: "${command}"`);
       console.log("");
@@ -589,6 +613,8 @@ async function main() {
       console.log("  node cli.js audit     Run Lighthouse and write the report");
       console.log("  node cli.js gate <run folder>         Exit 1 when the run broke its quality budgets");
       console.log("  node cli.js pr-comment <run folder>   Markdown summary for a pull request (--out file)");
+      console.log("  node cli.js export <run folder> --format junit|sarif|csv   The run for other tools (--out file)");
+      console.log("  node cli.js serve     Run QualityLens for a team, in the browser (deploy/README.md)");
       console.log("  node cli.js <cmd> --debug   Verbose output");
       console.log("");
       process.exit(1);

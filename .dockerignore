@@ -1,0 +1,26 @@
+# Only what deploy/Dockerfile needs. Results, secrets and build output never enter an image.
+*
+!package.json
+!package-lock.json
+!cli.js
+!LICENSE
+!THIRD_PARTY_NOTICES.md
+!README.md
+!SECURITY.md
+!PRIVACY.md
+!studio
+!engines
+!src
+!utils
+!platform
+!server
+!scripts
+!native
+!forks
+native/target
+studio/saved-configs
+forks/backstopjs/node_modules
+forks/backstopjs/test
+forks/backstopjs/examples
+**/.env
+**/*.log

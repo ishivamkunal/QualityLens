@@ -3,12 +3,15 @@
 //! Starts the QualityLens Node server on a port the OS chooses, shows a
 //! splash screen until it answers, then loads the dashboard in the window.
 //! The server and everything it starts (browsers, Lighthouse, the native
-//! engine) live in a Windows Job Object, so closing or crashing the app can
-//! never leave processes behind.
+//! engine) never outlive the app. On Windows they live in a Job Object. On
+//! macOS and Linux they share a process group this app ends when it quits,
+//! and the server watches for its parent disappearing (QL_WATCH_PARENT), which
+//! covers a crash.
 //!
 //! Layout of an installed copy (resource directory):
 //!   app/       the QualityLens project (package.json, cli.js, node_modules…)
-//!   runtime/   node.exe
+//!   runtime/   node.exe, or node
+//!   browsers/  the pinned headless Chromium
 //! In development the repository itself is used, with `node` from PATH.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -103,7 +106,60 @@ fn command(node: &Path, app_dir: &Path, args: &[&str]) -> Command {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        cmd.process_group(0);
+        // Apps started from the Finder get a bare PATH.
+        let path = std::env::var("PATH").unwrap_or_default();
+        cmd.env("PATH", format!("{path}:/usr/local/bin:/opt/homebrew/bin"));
+    }
     cmd
+}
+
+/// End the server and everything it started.
+fn stop_server(child: &mut Child) {
+    #[cfg(unix)]
+    {
+        let group = child.id() as i32;
+        // SAFETY: plain signals to the process group this app created.
+        unsafe { libc::kill(-group, libc::SIGTERM) };
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while Instant::now() < deadline {
+            if let Ok(Some(_)) = child.try_wait() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        unsafe { libc::kill(-group, libc::SIGKILL) };
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+/// A web address in the person's own browser. Only http(s): the argument
+/// comes from a page, and other schemes can start programs.
+fn open_in_browser(url: &tauri::Url) {
+    if !matches!(url.scheme(), "http" | "https") {
+        return;
+    }
+    #[cfg(windows)]
+    let (program, first) = ("rundll32.exe", Some("url.dll,FileProtocolHandler"));
+    #[cfg(target_os = "macos")]
+    let (program, first) = ("open", None::<&str>);
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let (program, first) = ("xdg-open", None::<&str>);
+    let _ = Command::new(program).args(first).arg(url.as_str()).spawn();
+}
+
+/// "report.html", then "report (2).html": a download never replaces a file.
+fn free_name(wanted: &Path) -> PathBuf {
+    if !wanted.exists() {
+        return wanted.to_path_buf();
+    }
+    let stem = wanted.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    let ext = wanted.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+    (2..1000).map(|n| wanted.with_file_name(format!("{stem} ({n}){ext}"))).find(|p| !p.exists()).unwrap_or_else(|| wanted.to_path_buf())
 }
 
 fn say(window: &WebviewWindow, js_fn: &str, text: &str) {
@@ -116,7 +172,7 @@ fn ensure_browser(node: &Path, app_dir: &Path, window: &WebviewWindow) -> Result
     // A bundled headless shell is enough: every engine in this app runs
     // headless. Checking for it avoids a first-run download on installed
     // copies, while the check below still works in development.
-    let probe = command(node, app_dir, &["-e", "const fs=require('fs'),path=require('path');const root=process.env.PLAYWRIGHT_BROWSERS_PATH||path.join(process.env.LOCALAPPDATA||'', 'ms-playwright');const exe=require('playwright').chromium.executablePath();const shell=fs.existsSync(root)&&fs.readdirSync(root).some(n=>n.startsWith('chromium_headless_shell-'));process.exit((fs.existsSync(exe)||shell)?0:3)"])
+    let probe = command(node, app_dir, &["-e", "const fs=require('fs'),path=require('path');const home=require('os').homedir();const root=process.env.PLAYWRIGHT_BROWSERS_PATH||path.join({win32:process.env.LOCALAPPDATA||'',darwin:path.join(home,'Library','Caches')}[process.platform]||path.join(home,'.cache'),'ms-playwright');const exe=require('playwright').chromium.executablePath();const shell=fs.existsSync(root)&&fs.readdirSync(root).some(n=>n.startsWith('chromium_headless_shell-'));process.exit((fs.existsSync(exe)||shell)?0:3)"])
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status()
@@ -241,6 +297,9 @@ fn start_server(app: &tauri::AppHandle, window: &WebviewWindow, adopt: &dyn Fn(&
     std::fs::create_dir_all(&setups).map_err(|e| e.to_string())?;
     let mut cmd = command(&node, &app_dir, &["cli.js", "studio"]);
     cmd.env("STUDIO_PORT", "0");
+    if cfg!(unix) {
+        cmd.env("QL_WATCH_PARENT", "1");
+    }
     // Installed copies only; a debug build shares the repository's setups.
     if !cfg!(debug_assertions) {
         cmd.env("QL_SAVED_CONFIGS_DIR", &setups);
@@ -300,13 +359,13 @@ fn start_server(app: &tauri::AppHandle, window: &WebviewWindow, adopt: &dyn Fn(&
             return Err(format!("The local engine stopped ({status}). Details: {}", log_path.display()));
         }
         if started.elapsed() > START_TIMEOUT {
-            let _ = child.kill();
+            stop_server(&mut child);
             return Err(format!("The local engine did not start within {} s. Details: {}", START_TIMEOUT.as_secs(), log_path.display()));
         }
     };
     while !answers(port) {
         if started.elapsed() > START_TIMEOUT {
-            let _ = child.kill();
+            stop_server(&mut child);
             return Err(format!("The local engine is not answering. Details: {}", log_path.display()));
         }
         std::thread::sleep(Duration::from_millis(200));
@@ -316,12 +375,29 @@ fn start_server(app: &tauri::AppHandle, window: &WebviewWindow, adopt: &dyn Fn(&
 
 fn main() {
     let app = tauri::Builder::default()
+        // First: a second start shows the window that is already open. Two
+        // copies would write to the same results.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
+        // The window opens where, and as large as, it was left.
+        .plugin(tauri_plugin_window_state::Builder::default().with_state_flags(tauri_plugin_window_state::StateFlags::SIZE | tauri_plugin_window_state::StateFlags::POSITION | tauri_plugin_window_state::StateFlags::MAXIMIZED).build())
         .setup(|app| {
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("QualityLens")
                 .inner_size(1440.0, 920.0)
                 .min_inner_size(960.0, 640.0)
                 .center()
+                // Reports, tested pages and tickets open in the person's own
+                // browser, where they can print, inspect and keep them.
+                .on_new_window(|url, _features| {
+                    open_in_browser(&url);
+                    tauri::webview::NewWindowResponse::Deny
+                })
+                .on_download(|_webview, event| {
+                    if let tauri::webview::DownloadEvent::Requested { destination, .. } = event {
+                        *destination = free_name(destination);
+                    }
+                    true
+                })
                 .build()?;
 
             #[cfg(windows)]
@@ -403,22 +479,29 @@ fn main() {
                 if has_monitors {
                     api.prevent_close();
                     let _ = window.hide();
-                    let _ = app.notification().builder().title("QualityLens is still running").body("Monitors keep running in the background. Open or quit it from the tray icon.").show();
+                    let _ = app.notification().builder().title("QualityLens is still running").body(if cfg!(target_os = "macos") { "Monitors keep running in the background. Open or quit it from the menu bar icon." } else { "Monitors keep running in the background. Open or quit it from the tray icon." }).show();
+                } else if cfg!(target_os = "macos") {
+                    // Mac apps stay open when their window closes; ⌘Q quits.
+                    api.prevent_close();
+                    let _ = window.hide();
                 }
             }
         })
         .build(tauri::generate_context!())
         .expect("QualityLens could not start");
 
-    app.run(|handle, event| {
-        if let RunEvent::Exit = event {
+    app.run(|handle, event| match event {
+        RunEvent::Exit => {
             if let Some(state) = handle.try_state::<Arc<Server>>() {
                 if let Some(mut child) = state.child.lock().unwrap().take() {
-                    let _ = child.kill();
-                    let _ = child.wait();
+                    stop_server(&mut child);
                 }
             }
         }
+        // The Dock icon, clicked while the window is hidden.
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen { .. } => show_main(handle),
+        _ => {}
     });
 }
 
@@ -480,8 +563,46 @@ mod job {
 
 #[cfg(test)]
 mod tests {
-    use super::migrate_legacy;
+    use super::{free_name, migrate_legacy};
     use std::fs;
+
+    #[test]
+    fn a_download_never_replaces_a_file() {
+        let dir = std::env::temp_dir().join(format!("ql-names-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let wanted = dir.join("pack.v1.html");
+        assert_eq!(free_name(&wanted), wanted);
+        fs::write(&wanted, "1").unwrap();
+        assert_eq!(free_name(&wanted), dir.join("pack.v1 (2).html"));
+        fs::write(dir.join("pack.v1 (2).html"), "2").unwrap();
+        assert_eq!(free_name(&wanted), dir.join("pack.v1 (3).html"));
+        fs::write(dir.join("noext"), "").unwrap();
+        assert_eq!(free_name(&dir.join("noext")), dir.join("noext (2)"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    // The unix half of "never outlives the app": the whole group ends.
+    #[cfg(unix)]
+    #[test]
+    fn stopping_the_server_ends_what_it_started() {
+        use std::io::Read;
+        let mut child = super::command(std::path::Path::new("sh"), std::path::Path::new("/"), &["-c", "sleep 300 & echo $!; wait"])
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut out = child.stdout.take().unwrap();
+        let mut text = String::new();
+        let mut byte = [0u8; 1];
+        while out.read(&mut byte).unwrap() == 1 && byte[0] != b'\n' {
+            text.push(byte[0] as char);
+        }
+        let grandchild: i32 = text.trim().parse().unwrap();
+        assert_eq!(unsafe { libc::kill(grandchild, 0) }, 0, "started");
+        super::stop_server(&mut child);
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        let gone = unsafe { libc::kill(grandchild, 0) } != 0 || fs::read_to_string(format!("/proc/{grandchild}/stat")).map(|s| s.contains(") Z ")).unwrap_or(false);
+        assert!(gone, "the grandchild is gone too");
+    }
 
     #[test]
     fn legacy_setups_and_runs_come_forward_without_overwriting() {

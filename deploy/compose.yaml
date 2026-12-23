@@ -1,0 +1,85 @@
+# QualityLens on your own domain. Setup and explanations: deploy/README.md
+#
+#   visitor ──https──▶ caddy ──▶ app ──▶ egress ──▶ the websites being tested
+#
+# The app has no route to the internet or to this machine's network. Its only
+# way out is the egress filter, which refuses private addresses.
+name: qualitylens
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in deploy/.env, for example qa.example.com}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    networks: [internet, front]
+    depends_on: [app]
+
+  app:
+    image: qualitylens-server
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    environment:
+      QL_PUBLIC_URL: ${PUBLIC_URL:-https://${DOMAIN}}
+      QL_ADMIN_EMAIL: ${ADMIN_EMAIL:?Set ADMIN_EMAIL in deploy/.env}
+      QL_WORKSPACE_NAME: ${WORKSPACE_NAME:-Main}
+      QL_EGRESS_PROXY: http://egress:3128
+      QL_MAX_SCANS: ${MAX_SCANS:-2}
+      QL_MAX_PAGES: ${MAX_PAGES:-200}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - data:/data
+    networks: [front, sealed]
+    depends_on: [egress]
+    init: true
+    read_only: true
+    tmpfs: ["/tmp:size=2g,mode=1777", "/home/ql:size=256m,uid=10001,gid=10001"]
+    shm_size: 1gb
+    mem_limit: ${APP_MEMORY:-4g}
+    pids_limit: 2048
+    cap_drop: [ALL]
+    # Chromium locks its own processes into an empty folder with chroot, and
+    # Docker only lets that call through when this capability is listed. The
+    # app does not hold it: it is not root and cannot gain privileges.
+    cap_add: [SYS_CHROOT]
+    security_opt:
+      - no-new-privileges:true
+      # Docker's default profile plus the calls Chromium's sandbox needs
+      # (from Playwright, Apache-2.0).
+      - seccomp=./seccomp-chromium.json
+
+  egress:
+    image: qualitylens-server
+    restart: unless-stopped
+    command: ["node", "server/egress-proxy.js"]
+    environment:
+      QL_ALLOW_NETWORKS: ${ALLOW_NETWORKS:-}
+      QL_EGRESS_PORTS: ${EGRESS_PORTS:-80,443,8080,8443}
+    networks: [sealed, internet]
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('net').connect(3128,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+    init: true
+    read_only: true
+    mem_limit: 256m
+    pids_limit: 128
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+networks:
+  internet: {}
+  front: { internal: true }
+  sealed: { internal: true }
+
+volumes:
+  data: {}
+  caddy: {}

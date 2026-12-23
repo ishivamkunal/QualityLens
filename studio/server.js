@@ -425,6 +425,7 @@ function runDetail(slug, runId, runDir, serveBase) {
     budget: readJsonSafe(path.join(runDir, "budget-results.json")),
     evidenceChain: (readJsonSafe(path.join(runDir, "evidence.json")) || {}).chain || null,
     findings: summary.findings || {},
+    incompleteChecks: summary.incompleteChecks || {},
     reports: summary.reports || {},
     plan,
     thumbs,
@@ -1806,7 +1807,10 @@ async function runPipeline(formData) {
     // the end together with every other check.
     const reportStep = async (kind, subcommand, reportPath, messages) => {
       assertNotCancelled();
-      const { code } = await runCli(subcommand, shieldEnv);
+      // Lighthouse drives its own browser over a local port; on a server that
+      // one connection must not go through the egress filter.
+      const direct = kind === "audit" && process.env.QL_EGRESS_PROXY ? { NO_PROXY: "127.0.0.1", no_proxy: "127.0.0.1" } : {};
+      const { code } = await runCli(subcommand, { ...shieldEnv, ...direct });
       assertNotCancelled();
       if (reportPath && fs.existsSync(reportPath)) {
         runState[REPORT_KEYS[kind]] = reportPath;
@@ -1980,7 +1984,7 @@ async function runPipeline(formData) {
       .map(([, , name]) => name);
     if (missing.length)
       throw new Error(
-        `These checks did not produce a report: ${missing.join(", ")}. Open Activity for the cause.`,
+        `${missing.length === 1 ? "One check" : "Some checks"} could not run: ${missing.join(", ")}. ${whyIncomplete(OUT.runDir) || "The log of this run says why."}`,
       );
   } catch (err) {
     // Keep the first reason (for example an incomplete capture) rather than
@@ -2025,6 +2029,7 @@ async function runPipeline(formData) {
             partialChunks: runState.partialChunks || 0,
             checks,
             findings,
+            incompleteChecks: incompleteChecks(OUT.runDir),
             score: quality ? quality.score : null,
             engineScores: quality ? quality.engines : {},
             pages: runState.plan ? runState.plan.pages.length : 0,
@@ -2306,6 +2311,55 @@ function openFolder(target) {
  * null after taking out what only makes sense on your own computer. Reaching
  * private addresses is stopped by the egress proxy, not here.
  */
+/** Checks that could not run on some pages: { a11y: { failed, total, reason } }. */
+function incompleteChecks(runDir) {
+  const scan = readJsonSafe(path.join(runDir, "scan-summary.json"));
+  const results = (scan && scan.results) || [];
+  const out = {};
+  for (const r of results)
+    for (const [check, reason] of Object.entries(r.failedChecks || {})) {
+      out[check] = out[check] || { failed: 0, total: results.length, reason };
+      out[check].failed += 1;
+    }
+  return out;
+}
+
+/** The first concrete reason a scan gave, for the run's error message. */
+function whyIncomplete(runDir) {
+  const scan = readJsonSafe(path.join(runDir, "scan-summary.json"));
+  const results = (scan && scan.results) || [];
+  const page = results.find((r) => r.error);
+  if (page && !results.some((r) => r.ok)) return `No page could be opened (${page.error}).`;
+  const [check] = Object.values(incompleteChecks(runDir));
+  return check ? `${check.reason}.`.replace(/\.\.$/, ".") : "";
+}
+
+/**
+ * On a server, ask the egress filter about each website before a scan starts,
+ * so a refused address is explained on the form and not as a failed run.
+ */
+async function egressRefusal(formData, env = process.env) {
+  if (!env.QL_EGRESS_PROXY) return null;
+  const proxy = new URL(env.QL_EGRESS_PROXY);
+  const targets = new Map();
+  for (const raw of parseUrls((formData && formData.urlsRaw) || "")) {
+    try { const u = new URL(raw); targets.set(`${u.hostname}:${u.port || (u.protocol === "http:" ? 80 : 443)}`, u.host); } catch (_) { /* validateRun reports it */ }
+  }
+  const ask = ([target, host]) => new Promise((resolve) => {
+    const req = http.request({ host: proxy.hostname, port: proxy.port, method: "CONNECT", path: target, timeout: 6000 });
+    // Unreachable or slow is the scan's business; only a refusal is ours.
+    const done = (reason) => { req.destroy(); resolve(reason ? { host, reason } : null); };
+    req.on("connect", (res) => done(res.headers["x-qualitylens-egress"] === "refused" ? res.headers["x-qualitylens-reason"] || "refused" : null));
+    req.on("timeout", () => done(null));
+    req.on("error", () => done(null));
+    req.end();
+  });
+  const refused = (await Promise.all([...targets].slice(0, 20).map(ask))).find(Boolean);
+  if (!refused) return null;
+  if (/resolve/.test(refused.reason)) return `${refused.host} could not be found. Check the address for typing mistakes.`;
+  return `This server cannot open ${refused.host}: ${refused.reason}. It checks public websites; an administrator can allow a private network (QL_ALLOW_NETWORKS) or port (QL_EGRESS_PORTS).`;
+}
+
 function serverRunPolicy(formData, env = process.env) {
   const max = Math.max(1, Number(env.QL_MAX_PAGES) || 200);
   const pages = parseUrls(formData.urlsRaw || "").length;
@@ -2764,6 +2818,21 @@ async function handleRequest(req, res) {
       return;
     }
   }
+  // The run for other tools: test dashboards, code scanning, spreadsheets.
+  {
+    const m = pathname.match(/^\/api\/runs\/([a-z0-9_-]{1,120})\/([0-9]{8}-[0-9]{6})\/export\/(junit|sarif|csv)$/i);
+    if (req.method === "GET" && m) {
+      const runDir = path.join(PROJECTS_DIR, m[1], "runs", m[2]);
+      if (!runDir.startsWith(PROJECTS_DIR + path.sep) || !fs.existsSync(runDir)) { sendJson(res, 404, { error: "Run not found" }); return; }
+      const format = require("../engines/report/export").FORMATS[m[3].toLowerCase()];
+      try {
+        const text = format.make(runDir);
+        res.writeHead(200, { "Content-Type": format.type, "Content-Disposition": `attachment; filename="qualitylens-${m[1]}-${m[2]}.${format.file}"`, "Cache-Control": "no-store" });
+        res.end(text);
+      } catch (e) { sendJson(res, 500, { error: `Could not export this run: ${e.message}` }); }
+      return;
+    }
+  }
   // Ask your runs: the local model answers from a digest of your results.
   if (req.method === "GET" && pathname === "/api/ask/status") {
     sendJson(res, 200, { enabled: require("../engines/report/ask").askEnabled() });
@@ -2995,7 +3064,7 @@ async function handleRequest(req, res) {
 
   if (req.method === "POST" && pathname === "/api/run") {
     const formData = await readBody(req);
-    const error = startRun(formData);
+    const error = (runState.state !== "running" && (await egressRefusal(formData))) || startRun(formData);
     if (error) {
       sendJson(res, error === "A run is already in progress." ? 409 : 400, { error });
       return;
@@ -3188,4 +3257,4 @@ function start() {
   });
 }
 
-module.exports = { start, handleRequest, prewarm, approveBaseline, toServeUrl, serverRunPolicy };
+module.exports = { start, handleRequest, prewarm, approveBaseline, toServeUrl, serverRunPolicy, incompleteChecks, whyIncomplete, egressRefusal };

@@ -52,3 +52,49 @@ jobs:
       - run: npm run test:visual-engine
       - name: Installer staging still works
         run: npm run desktop:stage
+
+  # The real Mac app, built and used on a Mac: it starts, runs a scan with its
+  # own browser, and leaves nothing running after Quit or Force Quit.
+  mac-app:
+    name: Mac app
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            native
+            desktop
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install chromium --only-shell
+      - run: npm run desktop:stage
+      - run: bash scripts/mac-sign-stage.sh -
+      - name: Build the app
+        env:
+          APPLE_SIGNING_IDENTITY: '-'
+        run: cd desktop && npx --no-install tauri build --bundles app
+      - run: bash scripts/mac-smoke.sh
+
+  # The server edition: the image builds and keeps its promises.
+  server-image:
+    name: Server image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOMAIN: localhost
+      ADMIN_EMAIL: ci@example.com
+    steps:
+      - uses: actions/checkout@v4
+      # Ubuntu 24.04 blocks unprivileged user namespaces, which Chromium's
+      # sandbox is made of (deploy/README.md, "Ubuntu").
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: docker compose -f deploy/compose.yaml up -d --build --wait --wait-timeout 120
+      - run: docker compose -f deploy/compose.yaml exec -T app node server/selfcheck.js
+      - if: failure()
+        run: docker compose -f deploy/compose.yaml logs

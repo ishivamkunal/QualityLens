@@ -2,10 +2,17 @@
 'use strict';
 
 /**
- * desktop-stage.cjs — assemble what the Windows installer ships.
+ * desktop-stage.cjs — assemble what is shipped, on the system it is shipped for.
  *
- *   desktop/stage/app/      the QualityLens project, runtime files only
- *   desktop/stage/runtime/  node.exe (the Node.js running this script)
+ *   desktop/stage/app/       the QualityLens project, runtime files only
+ *   desktop/stage/runtime/   Node.js itself (the one running this script)
+ *   desktop/stage/browsers/  the pinned headless Chromium
+ *
+ * Run it on Windows for the Windows installer and on a Mac for the Mac app:
+ * Node.js, the browser and the native engine are that system's own.
+ *
+ *   --server <folder>   stage the server edition instead (deploy/Dockerfile):
+ *                       adds server/, leaves Node.js to the image
  *
  * Saved setups, run results, tests, benchmarks, docs and development
  * dependencies are left out. The vendored BackstopJS fork is copied into
@@ -18,7 +25,8 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const STAGE = path.join(ROOT, 'desktop', 'stage');
+const SERVER = process.argv.includes('--server');
+const STAGE = SERVER ? path.resolve(process.argv[process.argv.indexOf('--server') + 1] || 'server-stage') : path.join(ROOT, 'desktop', 'stage');
 const APP = path.join(STAGE, 'app');
 const RUNTIME = path.join(STAGE, 'runtime');
 const EXE = process.platform === 'win32' ? 'qlens.exe' : 'qlens';
@@ -31,7 +39,7 @@ const FILES = [
   // review", and the MIT licence in LICENSE is the operative grant until the
   // commercial terms are reviewed and signed off.
 ];
-const DIRS = ['studio', 'engines', 'src', 'utils', 'platform'];
+const DIRS = ['studio', 'engines', 'src', 'utils', 'platform', ...(SERVER ? ['server'] : [])];
 // Parts of the fork that are not needed to run it.
 const SKIP_FORK = new Set(['test', 'test-results', 'docker', 'examples', 'old_splash_page_v2.0', '.git', '.github']);
 
@@ -95,8 +103,36 @@ function productionClosure() {
   return seen;
 }
 
+/**
+ * Load-test the package: every module the shipped code names must resolve from
+ * the file that names it, inside the staged folder. A development checkout
+ * hides a missing one, because a test tool happens to bring it along; that is
+ * how axe-core was once left out and the accessibility check with it.
+ */
+function verifyModules() {
+  const { createRequire, builtinModules } = require('module');
+  const missing = new Set();
+  const visit = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) { if (e.name !== 'node_modules' && p !== path.join(APP, 'studio', 'app')) visit(p); continue; }
+      if (!/\.c?js$/.test(e.name)) continue;
+      const load = createRequire(p);
+      for (const m of fs.readFileSync(p, 'utf8').matchAll(/\brequire(?:\.resolve)?\(\s*['"]([^'"]+)['"]/g)) {
+        if (builtinModules.includes(m[1].replace(/^node:/, ''))) continue;
+        let found = null;
+        try { found = load.resolve(m[1]); } catch (_) { /* reported below */ }
+        // Resolving upwards into the development checkout does not count.
+        if (!found || !fs.realpathSync(found).startsWith(fs.realpathSync(APP) + path.sep)) missing.add(`${m[1]} (needed by ${path.relative(APP, p)})`);
+      }
+    }
+  };
+  for (const d of DIRS) visit(path.join(APP, d));
+  if (missing.size) throw new Error(`The package is incomplete. Missing:\n  ${[...missing].join('\n  ')}\nAdd them to "dependencies" in package.json.`);
+  console.log('every module the shipped code loads is in the package');
+}
+
 function main() {
-  if (process.platform !== 'win32') console.warn('Staging on a non-Windows host: the installer target is Windows.');
   fs.rmSync(STAGE, { recursive: true, force: true });
   fs.mkdirSync(APP, { recursive: true });
   fs.mkdirSync(RUNTIME, { recursive: true });
@@ -138,11 +174,16 @@ function main() {
   });
   console.log(`${packages.size} production packages`);
 
+  verifyModules();
+
   // Bundle the one browser binary every engine uses. Only the pinned
   // headless shell is copied (about 270 MB, not the full 700 MB browser).
   const revision = headlessShellRevision();
-  const cache = process.env.PLAYWRIGHT_BROWSERS_PATH
-    || path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'ms-playwright');
+  // Where Playwright keeps browsers on each system.
+  const cache = process.env.PLAYWRIGHT_BROWSERS_PATH || path.join({
+    win32: process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'),
+    darwin: path.join(os.homedir(), 'Library', 'Caches'),
+  }[process.platform] || process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache'), 'ms-playwright');
   const shell = revision && path.join(cache, `chromium_headless_shell-${revision}`);
   if (shell && fs.existsSync(shell)) {
     copy(shell, path.join(STAGE, 'browsers', path.basename(shell)));
@@ -158,10 +199,10 @@ function main() {
   }
 
   // Node.js itself.
-  copy(process.execPath, path.join(RUNTIME, path.basename(process.execPath)));
+  if (!SERVER) copy(process.execPath, path.join(RUNTIME, path.basename(process.execPath)));
 
   console.log(`staged ${files.toLocaleString()} files, ${(bytes / 1048576).toFixed(0)} MB → ${path.relative(ROOT, STAGE)}`);
-  console.log(`node ${process.version} bundled as runtime/${path.basename(process.execPath)}`);
+  if (!SERVER) console.log(`node ${process.version} bundled as runtime/${path.basename(process.execPath)}`);
 }
 
 main();

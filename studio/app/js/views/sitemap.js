@@ -1,4 +1,4 @@
-// Site map: a live force-directed graph of pages and the links between them.
+// Links: the destinations to fix, then a map of how the pages connect.
 
 import { api, esc, icon, safeUrl, reducedMotion, themeColor } from '../lib.js';
 
@@ -32,13 +32,32 @@ export async function render(root, params, { setCrumbs }) {
     return null;
   }
 
-  const problems = graph.nodes.filter((n) => ['broken', 'env-leak', 'blocked'].includes(n.status)).length;
+  // What to fix comes first, as a list; the map below shows how pages connect.
+  const ORDER = ['broken', 'env-leak', 'blocked'];
+  const worstFirst = graph.nodes.filter((n) => ORDER.includes(n.status)).sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || b.inbound - a.inbound);
+  const problems = worstFirst.length;
+  const scannedCount = graph.nodes.filter((n) => n.scanned).length;
+  const labelOf = new Map(graph.nodes.map((n) => [n.id, n.label]));
+  const sourcesOf = (n) => [...new Set(graph.edges.filter((e) => e.target === n.id).map((e) => e.source))];
+  const NOTE = { broken: ['critical', 'Broken'], 'env-leak': ['critical', 'Not the live site'], blocked: ['minor', 'Could not check'] };
+  const fixList = problems ? `<table class="runs-table link-fixes"><thead><tr><th>Destination</th><th>Problem</th><th>Linked from</th></tr></thead><tbody>${worstFirst.slice(0, 50).map((n) => {
+    const from = sourcesOf(n);
+    const url = safeUrl(n.url);
+    return `<tr><td>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(n.url)}</a>` : esc(n.label)}</td><td><span class="sev-dot ${NOTE[n.status][0]}"></span>${NOTE[n.status][1]}</td>
+      <td>${from.length >= 4 && from.length >= scannedCount * 0.8 ? `Nearly every page (${from.length})` : `${from.slice(0, 3).map((id) => esc(labelOf.get(id) || id)).join(', ')}${from.length > 3 ? ` and ${from.length - 3} more` : ''}`}</td></tr>`;
+  }).join('')}</tbody></table>${problems > 50 ? `<p class="muted">${problems - 50} more in Issues.</p>` : ''}` : '<div class="empty"><h3>Every link destination works</h3><p>No dead links, and none to staging or test sites.</p></div>';
   root.innerHTML = `
     <div class="view-head">
-      <div><h2>Links between pages</h2>
-        <span class="muted">${graph.totals.nodes} destinations · ${graph.totals.edges} links${problems ? ` · <span style="color:var(--bad)">${problems} problem target${problems === 1 ? '' : 's'}</span>` : ''}${graph.totals.shownNodes < graph.totals.nodes ? ` · showing the ${graph.totals.shownNodes} most connected` : ''}</span></div>
+      <div><h2>${problems ? `${problems} destination${problems === 1 ? '' : 's'} to look at` : 'Links'}</h2>
+        <span class="muted">${graph.totals.edges} links to ${graph.totals.nodes} destinations were checked</span></div>
+      ${problems ? `<a class="btn sm" href="#/findings/${esc(params.slug)}/${esc(params.runId)}?engine=links">${icon('list')}Open in Issues</a>` : ''}
+    </div>
+    ${fixList}
+    <div class="view-head" style="margin-top:44px">
+      <div><h2>How the pages connect</h2>
+        <span class="muted">Drag to move, scroll to zoom, choose a dot for details${graph.totals.shownNodes < graph.totals.nodes ? ` · showing the ${graph.totals.shownNodes} most connected` : ''}</span></div>
       <div class="row wrap">
-        <button class="chip" id="t-external" aria-pressed="true">External sites</button>
+        <button class="chip" id="t-external" aria-pressed="${graph.nodes.length <= 40}">External sites</button>
         <button class="chip" id="t-problems" aria-pressed="false">Only problems</button>
         <button class="btn sm" id="t-fit">${icon('refresh')}Re-center</button>
       </div>
@@ -47,7 +66,7 @@ export async function render(root, params, { setCrumbs }) {
       <canvas id="map" role="img" aria-label="Graph of ${graph.nodes.length} pages and their links. Use the list in the side panel for details."></canvas>
       <div class="map-overlay"><div class="panel legend">
         ${['ok', 'redirect', 'external', 'broken', 'env-leak', 'blocked'].map((k) => `<span><i style="background:${STATUS[k].color}"></i>${STATUS[k].label}</span>`).join('')}
-        <span><i style="background:transparent;border:2px solid #1F6B3A"></i>Scanned page (ring = health)</span>
+        <span><i style="background:transparent;border:2px solid #1F6B3A"></i>Scanned page, ringed by its health</span>
       </div></div>
       <div class="map-tip" id="tip" hidden></div>
       <aside class="panel map-side" id="side"></aside>
@@ -57,7 +76,11 @@ export async function render(root, params, { setCrumbs }) {
   const ctx = canvas.getContext('2d');
   const side = root.querySelector('#side');
   const tip = root.querySelector('#tip');
-  const show = { external: true, problems: false };
+  const show = { external: graph.nodes.length <= 40, problems: false };
+  // The same run always draws the same map: positions come from a fixed seed.
+  let seed = 7;
+  const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const ink = (name, a) => { ctx.globalAlpha = a; return themeColor(name); };
 
   // Sections: the first path segment of internal pages, the host of
   // external ones. Nodes start near their section and are pulled toward it,
@@ -74,13 +97,13 @@ export async function render(root, params, { setCrumbs }) {
   const byId = new Map();
   const nodes = graph.nodes.map((n) => {
     const section = sectionOf(n);
-    const a = sectionAngle.get(section) + (Math.random() - 0.5) * 0.5;
-    const r = (n.kind === 'external' ? 320 : 170) + Math.random() * 60;
+    const a = sectionAngle.get(section) + (random() - 0.5) * 0.5;
+    const r = (n.kind === 'external' ? 320 : 170) + random() * 60;
     const node = { ...n, section, x: Math.cos(a) * r, y: Math.sin(a) * r, vx: 0, vy: 0, radius: n.scanned ? 11 + Math.min(10, Math.sqrt(n.outbound)) : 4 + Math.min(8, Math.sqrt(n.inbound) * 1.6) };
     byId.set(n.id, node);
     return node;
   });
-  const edges = graph.edges.map((e) => ({ ...e, s: byId.get(e.source), t: byId.get(e.target), phase: Math.random() }));
+  const edges = graph.edges.map((e) => ({ ...e, s: byId.get(e.source), t: byId.get(e.target), phase: random() }));
   const visible = (n) => (show.external || n.kind !== 'external') && (!show.problems || n.scanned || ['broken', 'env-leak', 'blocked'].includes(n.status));
 
   let view = { x: 0, y: 0, k: 1 };
@@ -164,12 +187,14 @@ export async function render(root, params, { setCrumbs }) {
       const [x1, y1] = toScreen(e.s); const [x2, y2] = toScreen(e.t);
       const bad = e.category === 'broken' || e.category === 'env-leak';
       const lit = focus && (e.s === focus || e.t === focus);
-      ctx.strokeStyle = bad ? STATUS[e.category].color : lit ? 'rgba(59,120,231,0.8)' : 'rgba(138,147,158,0.13)';
-      ctx.globalAlpha = focus && !lit ? 0.25 : bad ? 0.75 : 1;
-      ctx.lineWidth = (bad || lit ? 1.6 : 1) * dpr;
+      // Links between healthy pages stay faint: they are texture until a page
+      // is chosen, and then only that page's links come forward.
+      ctx.strokeStyle = bad ? STATUS[e.category].color : themeColor('--text');
+      ctx.globalAlpha = lit ? (bad ? 0.9 : 0.55) : focus ? 0.03 : bad ? 0.28 : 0.06;
+      ctx.lineWidth = (lit ? 1.4 : 1) * dpr;
       ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
       // Pulses travel along problem links.
-      if (bad && !reducedMotion()) {
+      if (bad && lit && !reducedMotion()) {
         const p = (t * 0.5 + e.phase) % 1;
         ctx.fillStyle = STATUS[e.category].color;
         ctx.beginPath(); ctx.arc(x1 + (x2 - x1) * p, y1 + (y2 - y1) * p, 2.4 * dpr, 0, Math.PI * 2); ctx.fill();
@@ -187,13 +212,20 @@ export async function render(root, params, { setCrumbs }) {
       groups.set(n.section, g);
     }
     ctx.textAlign = 'center';
+    const titles = [];
     for (const [name, g] of groups) {
       if (g.n < 3) continue;
-      ctx.fillStyle = name.startsWith('↗') ? 'rgba(122,92,207,0.35)' : 'rgba(59,120,231,0.32)';
-      ctx.font = `700 ${13 * dpr}px "Segoe UI", system-ui, sans-serif`;
-      ctx.fillText(`${name} · ${g.n}`, g.x / g.n, g.minY - 22 * dpr);
+      ctx.fillStyle = ink('--muted', focus ? 0.3 : 1);
+      ctx.font = `500 ${12 * dpr}px Geist, system-ui, sans-serif`;
+      const text = `${name}  ${g.n}`; const w = ctx.measureText(text).width;
+      const box = { x: g.x / g.n - w / 2, y: g.minY - 34 * dpr, w, h: 16 * dpr };
+      // Two sections in one place: the first name stands, the second is on its pages.
+      if (titles.some((p) => box.x < p.x + p.w && box.x + box.w > p.x && box.y < p.y + p.h && box.y + box.h > p.y)) continue;
+      titles.push(box);
+      ctx.fillText(text, g.x / g.n, g.minY - 22 * dpr);
     }
     ctx.textAlign = 'start';
+    ctx.globalAlpha = 1;
     const labels = [];
     for (const n of nodes) {
       if (!visible(n)) continue;
@@ -202,8 +234,6 @@ export async function render(root, params, { setCrumbs }) {
       const color = n.scanned ? themeColor('--text') : (STATUS[n.status] || STATUS.ok).color;
       const dim = focus && n !== focus && !linked.has(n);
       ctx.globalAlpha = dim ? 0.25 : 1;
-      if (['broken', 'env-leak'].includes(n.status) || n === focus) {
-      }
       ctx.fillStyle = n.scanned ? themeColor('--panel') : color;
       ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
       ctx.shadowBlur = 0;
@@ -221,11 +251,11 @@ export async function render(root, params, { setCrumbs }) {
       ctx.globalAlpha = 1;
     }
     // Labels last, most important first, never on top of each other.
-    const placed = [];
+    const placed = [...titles];
     labels.sort((a, b) => b.priority - a.priority);
     for (const l of labels) {
       const text = String(l.n.label).slice(0, 34);
-      ctx.font = `${(l.n.scanned ? 12 : 11) * dpr}px "Segoe UI", system-ui, sans-serif`;
+      ctx.font = `${(l.n.scanned ? 12 : 11) * dpr}px Geist, system-ui, sans-serif`;
       const w = ctx.measureText(text).width;
       const h = 14 * dpr;
       const box = { x: l.x - 2, y: l.y - h + 2, w: w + 4, h };
@@ -313,10 +343,10 @@ export async function render(root, params, { setCrumbs }) {
 
   const paintSide = (focusSel) => {
     if (!selected) {
-      const worst = nodes.filter((n) => ['broken', 'env-leak', 'blocked'].includes(n.status));
-      side.innerHTML = `<p class="eyebrow">Overview</p><h2 style="margin:6px 0 12px;font-size:17px">${worst.length ? `${worst.length} problem destination${worst.length === 1 ? '' : 's'}` : 'Every link destination is healthy'}</h2>
-        <div class="stack" style="gap:8px">${(worst.length ? worst : nodes.filter((n) => n.scanned)).slice(0, 30).map((n) => `<button class="filter-option" data-node="${esc(n.id)}"><span class="sev-dot" style="background:${n.scanned ? (VERDICT[n.verdict] || '#8A8D92') : STATUS[n.status].color}"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(n.label)}</span><span class="c">${n.inbound}</span></button>`).join('')}</div>
-        <p class="muted" style="font-size:12px;margin-top:14px">Drag to move, scroll to zoom, click a dot for details.</p>`;
+      const scanned = nodes.filter((n) => n.scanned).sort((a, b) => b.inbound - a.inbound);
+      side.innerHTML = `<h2 style="margin:0 0 4px;font-size:17px">Scanned pages</h2><p class="muted" style="margin:0 0 12px;font-size:12.5px">With the number of pages linking to each</p>
+        <div class="stack" style="gap:8px">${scanned.slice(0, 60).map((n) => `<button class="filter-option" data-node="${esc(n.id)}"><span class="sev-dot" style="background:${n.scanned ? (VERDICT[n.verdict] || '#8A8D92') : STATUS[n.status].color}"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(n.label)}</span><span class="c">${n.inbound}</span></button>`).join('')}</div>
+        `;
     } else {
       const inbound = edges.filter((e) => e.t === selected);
       const outbound = edges.filter((e) => e.s === selected);

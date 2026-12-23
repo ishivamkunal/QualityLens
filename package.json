@@ -2,7 +2,7 @@
   "name": "qualitylens",
   "version": "3.0.0",
   "license": "MIT",
-  "description": "QualityLens \u2014 a local website quality suite for visual regression, links, console errors, images, layout, and Lighthouse audits",
+  "description": "QualityLens — a local website quality suite for visual regression, links, console errors, images, layout, and Lighthouse audits",
   "private": false,
   "scripts": {
     "studio": "node cli.js studio",
@@ -24,12 +24,15 @@
     "test:visual-engine": "node --test forks/backstopjs/test/qualitylens/*.test.cjs"
   },
   "dependencies": {
+    "axe-core": "^4.14.0",
     "backstopjs": "file:forks/backstopjs",
     "chalk": "^4.1.2",
     "dotenv": "^16.4.5",
     "exceljs": "^4.4.0",
     "lighthouse": "^13.6.0",
-    "playwright": "^1.42.0"
+    "pixelmatch": "^4.0.2",
+    "playwright": "^1.42.0",
+    "pngjs": "^7.0.0"
   },
   "engines": {
     "node": ">=22.19.0"

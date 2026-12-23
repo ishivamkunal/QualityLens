@@ -24,6 +24,7 @@ const ENGINE_CSP =
 
 function start(options = {}) {
   const env = options.env || process.env;
+  if (env.QL_WATCH_PARENT === "1" && process.platform !== "win32") watchParent();
   const access = createAccessControl(env);
   // Behind a QualityLens server (server/engines.js) this port answers only the
   // gateway. The key leaves the environment at once, so no browser or child
@@ -81,7 +82,7 @@ function start(options = {}) {
       return;
     }
     if (req.method === "GET" && url.pathname === "/health") {
-      json(res, 200, { status: "ok", version: "3.0.0", mode: access.mode });
+      json(res, 200, { status: "ok", version: require("../package.json").version, mode: access.mode });
       return;
     }
     // The dashboard asks who is signed in. On your own computer there is no
@@ -187,6 +188,22 @@ function start(options = {}) {
   };
   return { server, close, access };
 }
+/**
+ * Started by the desktop app on macOS or Linux: if that app disappears without
+ * saying goodbye (a crash, Force Quit), stop too, with everything started here.
+ */
+function watchParent(everyMs = 2000) {
+  const parent = process.ppid;
+  const timer = setInterval(() => {
+    if (process.ppid === parent) return;
+    clearInterval(timer);
+    // This process leads the group its browsers and engines belong to.
+    try { process.kill(-process.pid, "SIGTERM"); } catch (_) { /* not a group leader */ }
+    setTimeout(() => process.exit(0), 1500);
+  }, everyMs);
+  timer.unref();
+}
+
 if (require.main === module) {
   const app = start();
   for (const s of ["SIGINT", "SIGTERM"])

@@ -275,6 +275,8 @@ async function scanTarget(browser, target, viewport, cfg, shared) {
   const { checks, out, slowMs, navTimeoutMs } = shared;
   const name = safeName(target.label, viewport.label);
   const startedAt = Date.now();
+  // Checks that could not run on this page: the report must not call them clean.
+  const failedChecks = {};
   const health = {
     pageUrl: target.url,
     pageLabel: target.label,
@@ -437,6 +439,7 @@ async function scanTarget(browser, target, viewport, cfg, shared) {
         writeJson(out.layoutDataDir, name, data);
         health.layoutIssues = (data.summary && data.summary.totalIssues) || 0;
       } catch (e) {
+        failedChecks.layout = String(e.message).split('\n')[0].slice(0, 200);
         log.warn(`Layout inspection failed for ${target.label} (${viewport.label}): ${e.message}`);
       }
     }
@@ -459,6 +462,7 @@ async function scanTarget(browser, target, viewport, cfg, shared) {
         });
         health.a11yViolations = data.violations.length;
       } catch (e) {
+        failedChecks.a11y = String(e.message).split('\n')[0].slice(0, 200);
         log.warn(`Accessibility scan failed for ${target.label} (${viewport.label}): ${e.message}`);
       }
     }
@@ -501,6 +505,7 @@ async function scanTarget(browser, target, viewport, cfg, shared) {
         layout: health.layoutIssues || 0,
         a11y: health.a11yViolations || 0,
       },
+      ...(Object.keys(failedChecks).length ? { failedChecks } : {}),
       status: health.status,
       error: health.navigationError || health.accessDenied || (health.status >= 400 ? `HTTP ${health.status}` : ''),
       ms: Date.now() - startedAt,
