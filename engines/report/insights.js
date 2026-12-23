@@ -462,7 +462,9 @@ function buildFindings(runDir, serveBase) {
 // ── Score ───────────────────────────────────────────────────────────────────
 
 const WEIGHTS = { health: 3, links: 2, console: 2, a11y: 2, audit: 2, visual: 2, images: 1.5, layout: 1 };
-const clamp = (n) => Math.max(0, Math.min(100, Math.round(n)));
+// 100 means nothing was lost. A check that lost anything rounds to 99 at
+// most, so a perfect score never sits beside an open issue.
+const clamp = (n) => (n >= 100 ? 100 : Math.max(0, Math.min(99, Math.round(n))));
 
 function grade(score) {
   if (score == null) return { label: 'No data', tone: 'muted' };

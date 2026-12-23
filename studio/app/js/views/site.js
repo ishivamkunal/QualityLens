@@ -1,7 +1,7 @@
 // Site timeline: quality over every run — score, issues by severity, lab
 // Core Web Vitals — with each run clickable.
 
-import { api, esc, icon, when, ENGINES, ENGINE_ORDER, toast } from '../lib.js';
+import { api, esc, icon, when, ENGINES, ENGINE_ORDER, toast, askConfirm, canEdit } from '../lib.js';
 import { drawLine, enter, token } from '../motion.js';
 
 const W = 960;
@@ -68,7 +68,8 @@ export async function render(root, params, { setCrumbs }) {
       <form class="budget-form" id="bform">${[['minScore', 'Minimum score', '85'], ['maxNewIssues', 'Max new or regressed issues', '0'], ['maxCritical', 'Max critical issues', '0'], ['maxSeriousA11y', 'Max serious accessibility issues', '0'], ['maxLcpMs', 'Max largest paint (ms)', '2500'], ['maxCls', 'Max layout shift', '0.1'], ['maxVisualRegions', 'Max changed visual regions', '0']].map(([k, l, ph]) => `<label class="field"><span>${l}</span><input class="input" type="number" step="any" min="0" name="${k}" placeholder="off (e.g. ${ph})"></label>`).join('')}
         <div class="row" style="align-items:end"><button class="btn primary" type="submit">${icon('check')}Save budgets</button></div></form></section>
     <section class="panel pad" style="margin-top:18px"><div class="panel-head"><h2>${icon('clock')}Runs</h2></div>
-      <div class="run-strip">${[...runs].reverse().map((r) => `<a class="run-pill ${r.outcome}" href="#/findings/${esc(params.slug)}/${esc(r.runId)}"><b>${r.score ?? '—'}</b><span>${esc(when(r.finishedAt))}</span><span class="muted">${r.issues ?? '—'} issues</span></a>`).join('')}</div></section>` : '<section class="panel pad empty"><h3>No runs</h3></section>'}`;
+      <div class="run-strip">${[...runs].reverse().map((r) => `<a class="run-pill ${r.outcome}" href="#/findings/${esc(params.slug)}/${esc(r.runId)}"><b>${r.score ?? '—'}</b><span>${esc(when(r.finishedAt))}</span><span class="muted">${r.issues ?? '—'} issues</span></a>`).join('')}</div></section>
+    ${canEdit() ? `<p class="danger-row"><button class="btn sm ghost danger-text" id="delete-site">${icon('trash')}Delete this website and all its runs</button></p>` : ''}` : '<section class="panel pad empty"><h3>No runs</h3></section>'}`;
 
   // The lines draw themselves once, the first time this history is opened in
   // a session (or after a new run adds a point); afterwards they are simply there.
@@ -83,6 +84,15 @@ export async function render(root, params, { setCrumbs }) {
       });
     }
   }
+
+  root.querySelector('#delete-site')?.addEventListener('click', async () => {
+    if (!await askConfirm('Delete this website?', `All ${runs.length} run${runs.length === 1 ? '' : 's'}, its baseline screenshots, budgets and triage are removed for good.`, 'Delete website', { danger: true })) return;
+    try {
+      await api(`/api/sites/${params.slug}`, { method: 'DELETE' });
+      toast('Website deleted.', 'good');
+      location.hash = '#/';
+    } catch (e) { toast(e.message, 'bad'); }
+  });
 
   const bform = root.querySelector('#bform');
   if (bform) {

@@ -380,6 +380,136 @@ test('the search palette opens at once even while Ask status is slow', async () 
   await o.ctx.close();
 });
 
+test('one address and Enter starts a scan; the whole website is discovered first', async () => {
+  const o = await open('#/');
+  const { page } = o;
+  const sent = [];
+  await page.route('**/api/run', (route) => { sent.push(route.request().postDataJSON()); return route.fulfill({ status: 202, contentType: 'application/json', body: '{"accepted":true}' }); });
+  await page.route('**/api/crawl', (route) => { sent.push({ crawl: route.request().postDataJSON() }); return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, urls: ['https://shop.test/', 'https://shop.test/a', 'https://shop.test/b'], limitsHit: [], failed: 0, durationMs: 900 }) }); });
+
+  // Not an address: said in place, nothing starts.
+  await page.locator('#quick-url').fill('hello world');
+  await page.keyboard.press('Enter');
+  assert.match(await page.locator('#quick-note').innerText(), /isn't a web address/);
+  await page.locator('#quick-url').fill('');
+  await page.keyboard.press('Enter');
+  assert.match(await page.locator('#quick-note').innerText(), /Type the address/);
+  assert.equal(sent.length, 0);
+
+  // One page.
+  await page.locator('#quick-url').fill('shop.test');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => location.hash === '#/live');
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].urlsRaw, 'https://shop.test');
+  assert.deepEqual([sent[0].checkHealth, sent[0].checkLinks, sent[0].checkImages, sent[0].checkConsole, sent[0].checkA11y, sent[0].checkLayout, sent[0].runAudit, sent[0].checkVisual], [true, true, true, true, true, false, false, false]);
+  assert.deepEqual(sent[0].viewportLabels, ['desktop', 'phone']);
+  assert.equal(sent[0].siteGroups.length, 1, 'cookie banners are handled as in the full form');
+
+  // Back does not scan again.
+  await page.goBack();
+  await page.waitForSelector('#launch-form');
+  await sleep(500);
+  assert.equal(sent.length, 1, 'Back shows the form, it does not relaunch');
+
+  // The whole website: pages are found, then all are scanned.
+  await page.goto(`${base}/#/`);
+  await page.locator('#quick-url').fill('shop.test');
+  await page.locator('[data-scope="site"]').click();
+  await page.locator('#quick button[type="submit"]').click();
+  await page.waitForFunction(() => location.hash === '#/live');
+  assert.equal(sent[1].crawl.maxPages, 25);
+  assert.equal(sent[2].urlsRaw.split('\n').length, 3);
+
+  // Discovery fails: nothing is scanned behind the person's back.
+  await page.unroute('**/api/crawl');
+  await page.route('**/api/crawl', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":false,"error":"blocked"}' }));
+  await page.goto(`${base}/#/`);
+  await page.locator('#quick-url').fill('shop.test');
+  await page.locator('[data-scope="site"]').click();
+  await page.locator('#quick button[type="submit"]').click();
+  await page.waitForFunction(() => /could not be found/.test(document.querySelector('#form-error')?.textContent || ''));
+  assert.equal(sent.length, 3);
+  assert.deepEqual(o.errors, []);
+  await o.ctx.close();
+});
+
+test('New scan: one choice of depth sets checks and screens, and shows when they are your own mix', async () => {
+  const o = await open('#/launch', { init: () => localStorage.clear() });
+  const { page } = o;
+  const picked = () => page.locator('[name="depth"]:checked').evaluateAll((els) => els.map((e) => e.value));
+  assert.deepEqual(await picked(), ['standard']);
+  assert.equal(await page.locator('#customise').getAttribute('open'), null, 'the switches start folded');
+  await page.locator('#urlsRaw').fill('example.com');
+  assert.match(await page.locator('[data-time="quick"]').innerText(), /^about \d+ (s|min)$/);
+  await page.locator('[name="depth"][value="full"]').check({ force: true });
+  assert.match(await page.locator('#customise-note').innerText(), /8 checks, 3 screens/);
+  await page.locator('#customise > summary').click();
+  assert.equal(await page.locator('#checkVisual').isChecked(), true);
+  await page.locator('#checkVisual').uncheck({ force: true });
+  assert.deepEqual(await picked(), []);
+  assert.match(await page.locator('#customise-note').innerText(), /Your own mix: 7 checks/);
+  // Everything off is refused, and the folded part it is about opens.
+  await page.locator('#customise > summary').click();
+  await page.evaluate(() => { for (const c of document.querySelectorAll('.check-card input:checked')) c.click(); });
+  await page.locator('#launch-btn').click();
+  assert.match(await page.locator('#form-error').innerText(), /at least one thing/);
+  assert.notEqual(await page.locator('#customise').getAttribute('open'), null);
+  await o.ctx.close();
+});
+
+test('dialogs: Enter in a field confirms, Escape and Cancel do not, danger is never focused', async () => {
+  const o = await open('#/');
+  const { page } = o;
+  const ask = (code) => page.evaluate(async (c) => { const l = await import('/app/js/lib.js'); window.__a = 'open'; (c === 'text' ? l.askText('Name it', 'Name', 'First', 'Save') : l.askConfirm('Delete?', 'For good.', 'Delete', { danger: true })).then((v) => { window.__a = v; }); }, code);
+  await ask('text');
+  await page.keyboard.type('Second');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction((v) => window.__a === v, 'Second', { timeout: 2000 });
+  await ask('text');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction((v) => window.__a === v, null, { timeout: 2000 });
+  await ask('confirm');
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Cancel');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction((v) => window.__a === v, false, { timeout: 2000 });
+  await ask('confirm');
+  await page.locator('#ask-ok').click();
+  await page.waitForFunction((v) => window.__a === v, true, { timeout: 2000 });
+  assert.equal(await page.locator('dialog').count(), 0);
+  await o.ctx.close();
+});
+
+test('deleting a run asks first, removes only that run, and every list follows at once', async () => {
+  writeRun(dataDir, 'scrap-site', '20261101-100000', { siteName: 'Scrap site', finishedAt: '2026-11-01T10:00:00.000Z', pageUrl: 'https://scrap.test/', links: [['https://scrap.test/a', 'broken', 404]] });
+  writeRun(dataDir, 'scrap-site', '20261102-100000', { siteName: 'Scrap site', finishedAt: '2026-11-02T10:00:00.000Z', pageUrl: 'https://scrap.test/', links: [['https://scrap.test/a', 'broken', 404]] });
+  const issues = () => fetch(`${base}/api/runs/scrap-site/20261102-100000/issues`).then((r) => r.json());
+  assert.equal((await issues()).issues[0].status, 'ongoing', 'seen in the earlier run');
+  // Triage changes the answer although the run did not change.
+  const fp = (await issues()).issues[0].fingerprint;
+  await fetch(`${base}/api/sites/scrap-site/triage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fingerprint: fp, state: 'ignored' }) });
+  assert.equal((await issues()).issues[0].triage.state, 'ignored', 'remembered answers follow triage');
+
+  const o = await open('#/run/scrap-site/20261101-100000');
+  const { page } = o;
+  await page.locator('#delete-run').click();
+  await page.locator('dialog.ask .btn', { hasText: 'Cancel' }).click();
+  assert.equal(fs.existsSync(path.join(dataDir, 'projects', 'scrap-site', 'runs', '20261101-100000')), true);
+  await page.locator('#delete-run').click();
+  await page.locator('#ask-ok').click();
+  await page.waitForFunction(() => location.hash === '#/runs');
+  assert.equal(fs.existsSync(path.join(dataDir, 'projects', 'scrap-site', 'runs', '20261101-100000')), false);
+  assert.equal(fs.existsSync(path.join(dataDir, 'projects', 'scrap-site', 'runs', '20261102-100000')), true);
+  assert.equal((await issues()).issues[0].status, 'new', 'its history is recomputed without the deleted run');
+  const del = (p) => fetch(base + p, { method: 'DELETE' }).then((r) => r.status);
+  for (const p of ['/api/runs/scrap-site/..', '/api/sites/..%2F..', '/api/sites/nope', '/api/runs/scrap-site/20991231-000000', '/api/sites/.']) assert.equal(await del(p), 404, p);
+  assert.equal(await del('/api/sites/scrap-site'), 200);
+  assert.equal(fs.existsSync(path.join(dataDir, 'projects', 'scrap-site')), false);
+  const names = (await fetch(`${base}/api/sites`).then((r) => r.json())).map((s) => s.slug);
+  assert.ok(!names.includes('scrap-site') && names.includes('busy-site'));
+  await o.ctx.close();
+});
+
 test('pages fade in on a click, not from the keyboard, and not between tabs of one run', async () => {
   const o = await open('#/');
   const { page } = o;
@@ -460,6 +590,7 @@ test('a real scan: named after its site, can be paused, finishes in an accessibl
   const host = siteUrl.replace(/^http:\/\//, '').replace(/\/$/, '');
   await page.locator('#urlsRaw').fill([`${host}/`, `${host}/p1`, `${host}/p2`, `${host}/p3`, `${host}/p4`].join('\n'));
   // Keep it quick: page health and links, desktop only.
+  await page.locator('#customise > summary').click();
   for (const id of ['checkImages', 'checkConsole', 'checkA11y']) { const box = page.locator(`#${id}`); if (await box.isChecked()) await box.uncheck({ force: true }); }
   const phone = page.locator('[data-vp="phone"]');
   if ((await phone.getAttribute('aria-pressed')) === 'true') await phone.click();

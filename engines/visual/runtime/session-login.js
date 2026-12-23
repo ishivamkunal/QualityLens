@@ -88,7 +88,7 @@ async function loginOne(lg, { executablePath, engineArgs, say }) {
     browser = await chromium.launch(browserProfile.launchOptions({
       headless: true,
       executablePath: executablePath || undefined,
-      channel: executablePath ? undefined : 'msedge',
+      // No Chrome installed (most Macs and servers): Playwright's own Chromium.
       args: engineArgs || [],
     }));
     const context = await browser.newContext(browserProfile.contextOptions());

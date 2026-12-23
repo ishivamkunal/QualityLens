@@ -29,6 +29,12 @@ test('addresses are completed the way people type them', async () => {
     ['localhost:3000/admin', 'http://localhost:3000/admin'],
     ['127.0.0.1:8080/x', 'http://127.0.0.1:8080/x'],
     ['[::1]:5173', 'http://[::1]:5173'],
+    ['192.168.0.10:8080/login', 'http://192.168.0.10:8080/login'],
+    ['10.1.2.3', 'http://10.1.2.3'],
+    ['256.1.1.1', '256.1.1.1'],
+    ['1.2.3', '1.2.3'],
+    ['1.2.3.4.5', '1.2.3.4.5'],
+    ['3.1.4', '3.1.4'],
     ['https://example.com', 'https://example.com'],
     ['http://example.com', 'http://example.com'],
     ['HTTPS://Example.com', 'HTTPS://Example.com'],
@@ -68,6 +74,25 @@ test('an unnamed scan is named after its website', async () => {
   assert.equal(siteNameOf('wwwexample.com'), 'wwwexample.com');
   assert.equal(siteNameOf('hello world'), '');
   assert.equal(siteNameOf(''), '');
+});
+
+test('private addresses are recognised, look-alikes are not', async () => {
+  const { isPrivateAddress } = await load('pure.js');
+  for (const a of ['localhost:3000', 'app.localhost', '127.0.0.1', '10.1.2.3', '192.168.0.10:8080', '172.16.0.1', '172.31.9.9', '169.254.169.254', '100.64.0.1', 'http://[::1]/', 'http://[fd12::1]/', 'http://[fe80::1]/']) assert.equal(isPrivateAddress(a), true, a);
+  for (const a of ['example.com', 'fcbarcelona.com', 'fdic.gov', 'fe80.example.com', '172.32.0.1', '11.0.0.1', '10.example.com.evil.com', 'localhostevil.com', '', 'not an address']) assert.equal(isPrivateAddress(a), false, a);
+});
+
+test('a depth is recognised only when it matches exactly', async () => {
+  const { DEPTHS, depthOf, withDepth } = await load('pure.js');
+  for (const d of DEPTHS) assert.equal(depthOf(withDepth({}, d.id)), d.id);
+  const base = withDepth({ siteName: 'x' }, 'standard');
+  assert.equal(base.siteName, 'x', 'the rest of the form is kept');
+  assert.equal(depthOf({ ...base, checkLayout: true }), 'custom');
+  assert.equal(depthOf({ ...base, viewportLabels: ['phone', 'desktop'] }), 'standard', 'order does not matter');
+  assert.equal(depthOf({ ...base, viewportLabels: ['desktop'] }), 'custom');
+  assert.equal(depthOf({ ...base, devicePresets: ['iPhone 13'] }), 'custom');
+  assert.equal(depthOf({}), 'custom');
+  assert.deepEqual(withDepth(base, 'nope'), base);
 });
 
 test('a run with only minor issues reads as calm; anything worse does not', async () => {

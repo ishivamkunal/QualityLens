@@ -1,6 +1,6 @@
 // Live: pipeline, page × screen matrix, counters, console, and the finale.
 
-import { esc, icon, live, subscribe, api, toast, pathOnly, gradeLabel, duration } from '../lib.js';
+import { esc, icon, live, subscribe, api, toast, pathOnly, gradeLabel, duration, place, edition } from '../lib.js';
 import { countUp } from '../fx.js';
 import { enter, tint, token } from '../motion.js';
 
@@ -342,7 +342,7 @@ export async function render(root, _params, { setCrumbs }) {
           <a class="btn" href="#/run/${esc(d.slug)}/${esc(d.runId)}" data-close>Summary</a>
           <button class="btn ghost" data-close>${icon('x')}Close</button>
         </div>
-        <p class="finale-files">Screenshots and reports are saved on this computer. <button type="button" class="link-btn" id="finale-folder">${icon('folder')}Open folder</button></p>
+        <p class="finale-files">Screenshots and reports are saved on ${place()}.${edition.server ? '' : ` <button type="button" class="link-btn" id="finale-folder">${icon('folder')}Open folder</button>`}</p>
       </div>`;
     document.querySelector('.finale')?.remove();
     document.body.append(overlay);
@@ -377,7 +377,7 @@ export async function render(root, _params, { setCrumbs }) {
     closeFinale = close;
     overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
     overlay.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => close(!b.getAttribute('href'))));
-    overlay.querySelector('#finale-folder').addEventListener('click', () => {
+    overlay.querySelector('#finale-folder')?.addEventListener('click', () => {
       api('/api/reveal', { method: 'POST', body: { site: d.slug, run: d.runId } }).then(() => toast('Opened in your file manager')).catch((e) => toast(e.message, 'bad'));
     });
     // The score counts up once, briefly: this dialog is a rare moment. Its

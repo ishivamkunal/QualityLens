@@ -201,6 +201,21 @@ function parseCustomViewports(raw) {
  * TLS errors are tolerated by default for staging certificates; strictTls
  * makes an invalid certificate fail the page instead.
  */
+/**
+ * The browser program a run starts. A request may choose Edge, and where Edge
+ * is installed, but never name any other program: this path is executed. On a
+ * server it cannot be chosen at all.
+ */
+function browserExecutable(formData, env = process.env) {
+  if (env.QL_SERVER === '1') return null; // Playwright's own pinned Chromium
+  if (formData && formData.browser === 'edge') {
+    const fallback = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+    const asked = String(formData.edgePath || '');
+    return /(^|[\\/])(msedge(\.exe)?|microsoft-edge(-stable)?|Microsoft Edge)$/i.test(asked) ? asked : fallback;
+  }
+  return firstExistingPath(CHROME_CANDIDATES);
+}
+
 function securitySettings(formData) {
   const adv = (formData && formData.advancedSettings) || {};
   return { disableWebSecurity: adv.disableWebSecurity === true, strictTls: adv.strictTls === true };
@@ -621,9 +636,7 @@ function generateRuntimeConfigs(formData, projectRoot, options = {}) {
   const auditFormFactor = formData.auditFormFactor === 'mobile' ? 'mobile' : 'desktop';
   const auditUrls = [...new Set(scanPages.map(p => p.url))];
 
-  const chromeExecutable = formData.browser === 'edge'
-    ? (formData.edgePath || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe')
-    : firstExistingPath(CHROME_CANDIDATES);
+  const chromeExecutable = browserExecutable(formData);
 
   // ── Build runtime-config.json ────────────────────────────────────────────────
   const runtimeConfig = {
@@ -717,15 +730,9 @@ function generateRuntimeConfigs(formData, projectRoot, options = {}) {
   // ── Build runtime-backstop.json ─────────────────────────────────────────────
   const security = securitySettings(formData);
   const engineOptions = { args: [...ENGINE_ARGS, ...(security.disableWebSecurity ? ['--disable-web-security'] : [])], ignoreHTTPSErrors: !security.strictTls };
-  if (formData.browser === 'edge') {
-    const edgePath = formData.edgePath || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-    engineOptions.executablePath = edgePath;
-  } else {
-    const chromePath = firstExistingPath(CHROME_CANDIDATES);
-    if (chromePath) {
-      engineOptions.executablePath = chromePath;
-    }
-  }
+  if (chromeExecutable) engineOptions.executablePath = chromeExecutable;
+  // On a server: the egress proxy and Chromium's sandbox, as in every engine.
+  Object.assign(engineOptions, browserProfile.underServerPolicy(engineOptions));
 
   // Compute backstop output paths
   const backstopPaths = runId && outPaths.bitmapsReference ? {
@@ -910,6 +917,7 @@ module.exports = {
   buildGateSteps,
   presetToComponents,
   ENGINE_ARGS,
+  browserExecutable,
   securitySettings,
   visualComparison,
   VISUAL_SENSITIVITY,

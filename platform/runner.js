@@ -8,8 +8,10 @@ const browserProfile = require('../utils/browser-profile');
 const assertPageAccess = require('backstopjs/core/qualitylens/page-access');
 const stabilizePage = require('backstopjs/core/qualitylens/stabilize');
 const launchSettings = name => name === 'chromium'
-  ? browserProfile.launchOptions({channel:'chromium'})
-  : {headless:true};
+  // No channel: 'chromium' would need the full build, and installed copies
+  // carry only the headless shell every other engine uses.
+  ? browserProfile.launchOptions({})
+  : browserProfile.underServerPolicy({headless:true});
 const hash = (value) =>
   crypto
     .createHash("sha256")

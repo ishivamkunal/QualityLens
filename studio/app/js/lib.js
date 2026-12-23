@@ -14,14 +14,98 @@ export function safeUrl(value) {
   return /^https?:\/\//i.test(text) || /^\/(?!\/)/.test(text) ? text : '';
 }
 
+// Screens ask for the same run several times while they open (the header, the
+// tab, the chip). Answers to those reads are shared for a moment; anything
+// that writes, and the end of a scan, forgets them. Callers get their own
+// copy, so changing one screen's data never leaks into another.
+const SHARED_MS = 4000;
+const shared = new Map(); // path -> { at, text: Promise<string> }
+const SHAREABLE = /^\/api\/(runs|sites)(\/|$)(?!.*\/evidence$)/;
+export function forgetReads() { shared.clear(); }
+async function readShared(path) {
+  const now = Date.now();
+  let hit = shared.get(path);
+  if (!hit || now - hit.at > SHARED_MS) {
+    const text = fetch(path).then(async (res) => {
+      const body = await res.text();
+      if (!res.ok) { let m = ''; try { m = JSON.parse(body).error; } catch (_) { /* not JSON */ } throw Object.assign(new Error(m || `Request failed (${res.status})`), { status: res.status }); }
+      return body;
+    });
+    hit = { at: now, text };
+    shared.set(path, hit);
+    text.catch(() => { if (shared.get(path) === hit) shared.delete(path); });
+  }
+  return JSON.parse(await hit.text);
+}
+
 export async function api(path, options = {}) {
+  const method = (options.method || 'GET').toUpperCase();
+  if (method === 'GET' && !options.headers && !options.signal && SHAREABLE.test(path)) return readShared(path);
+  if (method !== 'GET') forgetReads();
   const init = { ...options, headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(options.headers || {}) } };
   if (init.body && typeof init.body !== 'string') init.body = JSON.stringify(init.body);
   const res = await fetch(path, init);
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  if (res.status === 401 && edition.server) location.replace('/signin'); // the session ended
+  if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { status: res.status });
+  if (method !== 'GET') forgetReads();
   return data;
 }
+
+// ── Platform ─────────────────────────────────────────────────────────────
+export const isMac = /mac|iphone|ipad/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '');
+/** A shortcut as this computer writes it: keys('K') is "Ctrl K" or "⌘K". */
+export const keys = (key) => (isMac ? `⌘${key === 'Enter' ? '↩' : key}` : `Ctrl ${key}`);
+
+// ── Where the app is running ─────────────────────────────────────────────
+// On your own computer (the desktop app or `node cli.js studio`) or on a
+// QualityLens server that people sign in to. loadEdition() runs before the
+// first screen; edition.server is null on your own computer.
+export const edition = { server: null };
+export async function loadEdition() {
+  try {
+    const res = await fetch('/api/server/session');
+    if (res.status === 401) { location.replace('/signin'); return new Promise(() => {}); }
+    if (res.status === 200) edition.server = await res.json();
+  } catch (_) { /* own computer, or offline */ }
+  document.documentElement.dataset.edition = edition.server ? 'server' : 'local';
+}
+/** May this person change things? Always yes on your own computer. */
+export const canEdit = () => !edition.server || edition.server.role !== 'viewer';
+/** "this computer" or "your QualityLens server", for sentences about where things are. */
+export const place = () => (edition.server ? 'your QualityLens server' : 'this computer');
+
+// ── Dialogs ──────────────────────────────────────────────────────────────
+// In-app, not window.confirm/prompt: those are missing or bare in some
+// desktop webviews, and cannot say what a button does.
+function dialog({ title, body = '', field = null, action, danger = false }) {
+  return new Promise((resolve) => {
+    const el = document.createElement('dialog');
+    el.className = 'ask';
+    el.setAttribute('aria-labelledby', 'ask-title');
+    el.innerHTML = `<form method="dialog">
+      <h2 id="ask-title">${esc(title)}</h2>
+      ${body ? `<p>${esc(body)}</p>` : ''}
+      ${field ? `<label class="field"><span>${esc(field.label)}</span><input class="input" id="ask-field" value="${esc(field.value || '')}" maxlength="120" autocomplete="off"></label>` : ''}
+      <div class="row ask-actions"><button class="btn" value="" type="submit" formnovalidate>Cancel</button><button class="btn ${danger ? 'danger' : 'primary'}" value="ok" type="submit" id="ask-ok">${esc(action)}</button></div>
+    </form>`;
+    const input = el.querySelector('#ask-field');
+    // Enter in the field means the action, not the first button (Cancel).
+    input?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); el.close('ok'); } });
+    el.addEventListener('close', () => {
+      const ok = el.returnValue === 'ok';
+      el.remove();
+      resolve(field ? (ok ? input.value.trim() : null) : ok);
+    });
+    el.addEventListener('click', (e) => { if (e.target === el) el.close(''); });
+    document.body.append(el);
+    el.showModal();
+    // A dangerous action is never one stray Enter away.
+    if (input) { input.focus(); input.select(); } else el.querySelector(danger ? '.btn' : '#ask-ok').focus();
+  });
+}
+export const askConfirm = (title, body, action, { danger = false } = {}) => dialog({ title, body, action, danger });
+export const askText = (title, label, value, action) => dialog({ title, field: { label, value }, action });
 
 // ── Motion preference ────────────────────────────────────────────────────
 // "system" (default) follows the OS reduce-motion switch; "reduced" and
@@ -115,6 +199,7 @@ const P = {
   stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
   play: '<path d="M7 4l13 8-13 8z"/>',
   pause: '<path d="M8 5v14M16 5v14"/>',
+  people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.900 1.900 6.500 5.500M16 4.800a3.500 3.500 0 0 1 0 6.400M18 14.800c2 .7 3.200 2.500 3.500 5.200"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
   external: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
@@ -148,6 +233,8 @@ const P = {
  * with bindFolder(root) after the markup is in the page.
  */
 export function folderRow(site, run, label = 'Saved in') {
+  // On a server the folder is not on the reader's computer: nothing to open.
+  if (edition.server) return '';
   return `<div class="folder-row" data-folder-site="${esc(site || '')}" data-folder-run="${esc(run || '')}">
     <span class="folder-label">${icon('folder')}${esc(label)}</span>
     <code class="folder-path" title="Folder on this computer">…</code>
@@ -384,12 +471,14 @@ export function connectLive() {
     live.score = d.score || null;
     live.pct = 100;
     live.last = { slug: d.slug, runId: d.runId };
+    forgetReads(); // a new run exists: lists and histories read before it are out of date
     emit('complete', d);
   });
   source.addEventListener('stopped', (e) => {
     const d = JSON.parse(e.data);
     live.state = 'idle';
     live.reports = d.reports || live.reports;
+    forgetReads();
     emit('stopped', d);
   });
   source.addEventListener('error', (e) => {

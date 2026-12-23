@@ -110,6 +110,34 @@ async function main() {
       break;
     }
 
+    // ── serve: QualityLens in a browser for a team (see deploy/README.md) ───
+    case "serve": {
+      const sub = process.argv[3];
+      if (!sub) {
+        const app = require("./server/gateway").createGateway();
+        await app.start();
+        for (const s of ["SIGINT", "SIGTERM"]) process.on(s, () => app.close().then(() => process.exit(0), () => process.exit(1)));
+        return;
+      }
+      const opt = (name) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : undefined; };
+      const dir = path.resolve(process.env.QL_SERVER_DATA || path.join(__dirname, "server-data"));
+      const accounts = require("./server/accounts").createAccounts(dir);
+      const email = process.argv[4];
+      try {
+        if (sub === "add-user") {
+          const made = await accounts.add({ email, role: opt("role") || "member", workspace: opt("workspace") || "main", workspaceName: opt("workspace-name") });
+          console.log(`${made.email} can sign in with this one-time password:\n\n  ${made.password}\n`);
+        } else if (sub === "reset-password") {
+          const made = await accounts.resetPassword(email);
+          console.log(`New one-time password for ${made.email}:\n\n  ${made.password}\n`);
+        } else {
+          console.log("node cli.js serve                                  start the server\nnode cli.js serve add-user <email> [--role admin|member|viewer] [--workspace name]\nnode cli.js serve reset-password <email>");
+          process.exit(sub === "help" || sub === "--help" ? 0 : 1);
+        }
+      } catch (e) { log.error(e.message); process.exit(1); }
+      break;
+    }
+
     // ── engine (engine studio only, isolated legacy runner) ────────────────
     case "engine": {
       const { start } = require("./studio/server");

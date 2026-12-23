@@ -1,6 +1,6 @@
 // Runs: the history list, and a run's detail page.
 
-import { api, esc, icon, safeUrl, tone, gradeLabel, when, duration, pathOnly, folderRow, bindFolder } from '../lib.js';
+import { api, esc, icon, safeUrl, tone, gradeLabel, when, duration, pathOnly, folderRow, bindFolder, place, edition, askConfirm, toast, canEdit } from '../lib.js';
 import { runsTable, bindRows, engineLedger } from './command.js';
 
 const REPORT_NAMES = { comparison: 'Visual comparison', link: 'Links', image: 'Images', console: 'Browser errors', consoleExcel: 'Errors (Excel)', layout: 'Layout', health: 'Health', audit: 'Lighthouse', a11y: 'Accessibility' };
@@ -90,7 +90,7 @@ async function renderDetail(root, params, { setCrumbs }) {
 
     <section class="run-section" id="files">
       <div class="section-head"><h2>Files and sharing</h2></div>
-      <p class="section-lede">Everything this run produced is saved on this computer. Nothing is uploaded.</p>
+      <p class="section-lede">Everything this run produced is saved on ${place()}.${edition.server ? '' : ' Nothing is uploaded.'}</p>
       ${folderRow(run.slug, run.runId)}
       <div class="share-grid">
         <div class="share-item">
@@ -100,7 +100,7 @@ async function renderDetail(root, params, { setCrumbs }) {
         </div>
         <div class="share-item">
           <strong>Report for each check</strong>
-          <p>The full detail from each check, as separate pages in the folder above. Use these when a developer needs every link or error, not only the issues.</p>
+          <p>The full detail from each check, as separate pages. Use these when a developer needs every link or error, not only the issues.</p>
           <div class="report-links">${reports.length ? reports.map(([k, url]) => `<a class="btn sm" href="${esc(safeUrl(url))}" target="_blank" rel="noopener">${esc(REPORT_NAMES[k] || k)} ${icon('external')}</a>`).join('') : '<span class="muted">This run produced no reports.</span>'}</div>
         </div>
       </div>
@@ -109,7 +109,8 @@ async function renderDetail(root, params, { setCrumbs }) {
     <section class="run-section evidence" id="evidence" aria-live="polite">
       <div class="section-head"><h2>Proof nothing was changed</h2><button class="btn sm" id="ev-verify">${icon('shield')}Check again</button></div>
       <div id="ev-body"><span class="muted">Checking every file against the run's seal…</span></div>
-    </section>`;
+    </section>
+    ${canEdit() ? `<p class="danger-row"><button class="btn sm ghost danger-text" id="delete-run">${icon('trash')}Delete this run</button></p>` : ''}`;
   const paintEvidence = async () => {
     const body = root.querySelector('#ev-body');
     if (!body) return;
@@ -132,6 +133,14 @@ async function renderDetail(root, params, { setCrumbs }) {
   };
   root.querySelector('#ev-verify')?.addEventListener('click', paintEvidence);
   bindFolder(root);
+  root.querySelector('#delete-run')?.addEventListener('click', async () => {
+    if (!await askConfirm('Delete this run?', `The results, screenshots and reports of ${run.siteName} from ${when(run.finishedAt)} are removed for good. Other runs, the baseline and your triage stay.`, 'Delete run', { danger: true })) return;
+    try {
+      await api(`/api/runs/${params.slug}/${params.runId}`, { method: 'DELETE' });
+      toast('Run deleted.', 'good');
+      location.hash = '#/runs';
+    } catch (e) { toast(e.message, 'bad'); }
+  });
   // Page × screen heatmap.
   api(`/api/runs/${params.slug}/${params.runId}/issues`).then((d) => {
     // Where each check lost: its most frequent problems, most severe first.

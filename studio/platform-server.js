@@ -3,7 +3,7 @@ require("dotenv").config();
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
-const { createAccessControl } = require("./access-control");
+const { createAccessControl, sameSecret } = require("./access-control");
 const { createPlatform } = require("../platform");
 
 function clearStaleSessionCookies() {
@@ -25,6 +25,11 @@ const ENGINE_CSP =
 function start(options = {}) {
   const env = options.env || process.env;
   const access = createAccessControl(env);
+  // Behind a QualityLens server (server/engines.js) this port answers only the
+  // gateway. The key leaves the environment at once, so no browser or child
+  // process this engine starts ever holds it.
+  const gatewayKey = env.QL_GATEWAY_KEY || "";
+  delete process.env.QL_GATEWAY_KEY;
   const port = Number(options.port ?? env.STUDIO_PORT ?? 7891);
   const dataRoot = path.resolve(
     options.dataRoot ||
@@ -71,8 +76,19 @@ function start(options = {}) {
     res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()");
     res.setHeader("Content-Security-Policy", STRICT_CSP);
     const url = new URL(req.url, `http://127.0.0.1:${port}`);
+    if (gatewayKey && !sameSecret(req.headers["x-ql-gateway-key"] || "", gatewayKey)) {
+      json(res, 403, { error: "Open QualityLens at its own address." });
+      return;
+    }
     if (req.method === "GET" && url.pathname === "/health") {
       json(res, 200, { status: "ok", version: "3.0.0", mode: access.mode });
+      return;
+    }
+    // The dashboard asks who is signed in. On your own computer there is no
+    // sign-in; on a server the gateway (server/gateway.js) answers this.
+    if (req.method === "GET" && url.pathname === "/api/server/session" && !access.hosted) {
+      res.writeHead(204, { "Cache-Control": "no-store" });
+      res.end();
       return;
     }
     const result = await access.handle(req, res, url);
@@ -156,7 +172,10 @@ function start(options = {}) {
     process.env.STUDIO_PORT = String(server.address().port);
     // A run that ended abnormally (crash, window closed, power loss) never
     // reached the end-of-run cleanup: never leave its session cookies at rest.
-    if (!access.hosted) clearStaleSessionCookies();
+    if (!access.hosted) {
+      clearStaleSessionCookies();
+      if (options.prewarm !== false) setTimeout(() => { try { engine().prewarm(); } catch (_) { /* an optimisation only */ } }, 200).unref();
+    }
     console.log(
       `QualityLens · http://${host}:${server.address().port} · ${access.mode} mode · engine studio at /engines`,
     );

@@ -2,7 +2,7 @@
 // still open, fixed), triage that follows an issue across runs, and the
 // evidence of each occurrence.
 
-import { api, esc, icon, safeUrl, ENGINES, ENGINE_ORDER, pathOnly, when, toast, ticketMarkdown, ticketUrl, shortSelector, reducedMotion } from '../lib.js';
+import { api, esc, icon, safeUrl, ENGINES, ENGINE_ORDER, pathOnly, when, toast, ticketMarkdown, ticketUrl, shortSelector, reducedMotion, askConfirm } from '../lib.js';
 import { adviceFor } from '../advice.js';
 import { exit, flip, tint } from '../motion.js';
 
@@ -270,8 +270,8 @@ export async function render(root, params, { setCrumbs }) {
     if (f.approveFile && approved.includes(f.approveFile)) host.querySelector('.approve-box').innerHTML = doneHtml;
     host.querySelector('#approve-one')?.addEventListener('click', () => approve([f.approveFile]));
     host.querySelector('#approve-group')?.addEventListener('click', () => approve(group.map((x) => x.approveFile)));
-    host.querySelector('#approve-all')?.addEventListener('click', () => {
-      if (!confirm(`Approve all ${approvableCount} changed screenshots as the new baseline?\n\nEach current baseline is kept as a version on disk.`)) return;
+    host.querySelector('#approve-all')?.addEventListener('click', async () => {
+      if (!await askConfirm(`Approve all ${approvableCount} changed screenshots?`, 'They become the new baseline. Each current baseline is kept as a version you can restore.', 'Approve all')) return;
       approve(data.findings.filter((x) => x.approveFile).map((x) => x.approveFile));
     });
   };
@@ -368,7 +368,7 @@ export async function render(root, params, { setCrumbs }) {
   // and a failure puts everything back. An issue that leaves the list hands
   // focus to the next one straight away; its row fades out, the rest close
   // the gap. From the keyboard there is no animation at all (it is done tens
-  // of times in a row), and Undo is in the toast and on Ctrl+Z.
+  // of times in a row), and Undo is in the toast and on Ctrl+Z (⌘Z).
   let undoLast = null;
   let undoToast = null;
   let disposed = false; // set when the page is left: late async work then stays quiet

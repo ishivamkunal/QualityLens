@@ -9,13 +9,43 @@ export function withScheme(line) {
   const t = String(line ?? '').trim();
   if (!t || /^[a-z][a-z0-9+.-]*:\/\//i.test(t)) return t;
   if (t.startsWith('//')) return 'https:' + t;
-  if (/^(localhost|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|\[::1\])(:\d{1,5})?([/?#]|$)/i.test(t)) return 'http://' + t;
+  // A dev server or a box on the network, by name or by number, speaks http.
+  if (/^(localhost|(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?!:|\/|$)|(?=[:/?#]|$))){4}|\[[0-9a-f:]+\])(:\d{1,5})?([/?#]|$)/i.test(t)) return 'http://' + t;
   return /^[^\s/:@]+\.[a-z]{2,}\.?(:\d{1,5})?([/?#]\S*)?$/i.test(t) ? 'https://' + t : t;
 }
 
 /** withScheme on every line of a pasted list; blank lines are kept, runs of them collapse. */
 export function withSchemes(raw) {
   return String(raw ?? '').split('\n').map((l) => (l.trim() ? withScheme(l) : '')).join('\n').replace(/\n{3,}/g, '\n\n');
+}
+
+/** An address on this computer or a private network (staging, a dev server). */
+export function isPrivateAddress(address) {
+  let host;
+  try { host = new URL(withScheme(address)).hostname.toLowerCase().replace(/^\[|\]$/g, ''); } catch (_) { return false; }
+  return /^(localhost$|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[0-1]\d|12[0-7])\.|::1$|(?:fc|fd|fe[89ab])[0-9a-f]*:)/.test(host) || host.endsWith('.localhost');
+}
+
+// How thorough a scan is. One choice instead of eleven switches; the switches
+// are still there under "Customise".
+const EVERY_CHECK = ['checkHealth', 'checkLinks', 'checkImages', 'checkConsole', 'checkA11y', 'checkLayout', 'runAudit', 'checkVisual'];
+export const DEPTHS = [
+  { id: 'quick', name: 'Quick', about: 'Is anything broken? Page health, links, images and browser errors.', checks: EVERY_CHECK.slice(0, 4), screens: ['desktop'] },
+  { id: 'standard', name: 'Standard', about: 'Quick, plus accessibility, on desktop and phone.', checks: EVERY_CHECK.slice(0, 5), screens: ['desktop', 'phone'] },
+  { id: 'full', name: 'Full', about: 'Everything: adds layout, Lighthouse and screenshot comparison, on three screens.', checks: EVERY_CHECK, screens: ['desktop', 'iPad', 'phone'] },
+];
+/** The depth a form matches exactly, or 'custom'. */
+export function depthOf(form) {
+  const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+  const on = EVERY_CHECK.filter((k) => form[k]);
+  const hit = DEPTHS.find((d) => same(on, d.checks) && same(form.viewportLabels || [], d.screens) && !(form.devicePresets || []).length);
+  return hit ? hit.id : 'custom';
+}
+/** The form with a depth's checks and screens. */
+export function withDepth(form, id) {
+  const d = DEPTHS.find((x) => x.id === id);
+  if (!d) return form;
+  return { ...form, ...Object.fromEntries(EVERY_CHECK.map((k) => [k, d.checks.includes(k)])), viewportLabels: [...d.screens], devicePresets: [] };
 }
 
 /** "https://www.shop.example.com/a" -> "shop.example.com"; '' when it is not an address. */

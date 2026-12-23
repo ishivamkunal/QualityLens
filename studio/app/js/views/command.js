@@ -1,6 +1,7 @@
 // Overview: every website, worst first, and the most recent runs.
 
-import { api, esc, icon, tone, when, duration, ENGINES, ENGINE_ORDER, live, subscribe, outcomeLabel } from '../lib.js';
+import { api, esc, icon, tone, when, duration, ENGINES, ENGINE_ORDER, live, subscribe, outcomeLabel, place, canEdit } from '../lib.js';
+import { quickStart, bindQuickStart } from '../quick.js';
 
 
 /** counts (optional): "slug/runId" -> { critical, major, minor } for runs whose issues are known. */
@@ -82,11 +83,17 @@ export async function render(root, _params, { setCrumbs }) {
 
   if (!runs.length) {
     root.innerHTML = `
-      <div class="page-head"><div><h1>Nothing checked yet</h1><p>Your websites and their results will be listed here.</p></div></div>
-      <section class="empty" style="text-align:left;padding:0">
-        <p style="margin:0 0 20px">QualityLens opens each page in a real browser and checks links, images, browser errors, layout, accessibility, performance and visual changes. Everything runs on this computer, and the results are saved here too, in a folder you can open from any run.</p>
-        <div class="row wrap"><a class="btn primary" href="#/launch">${icon('rocket')}Check a website</a><a class="btn ghost" href="#/help">${icon('help')}How it works</a></div>
+      <section class="first-run">
+        <h1>Check a website</h1>
+        ${canEdit() ? quickStart({ hero: true }) : '<p>Nothing has been checked in this workspace yet.</p>'}
+        <ol class="first-steps">
+          <li><b>Type an address.</b> QualityLens opens it in a real browser, the way a visitor would.</li>
+          <li><b>Watch it work.</b> Most pages take well under a minute.</li>
+          <li><b>Get a short list.</b> What is wrong, how serious it is, and what to do about it.</li>
+        </ol>
+        <p class="first-foot">Everything runs and is saved on ${place()}. <a href="#/launch">More options</a> · <a href="#/help">How it works</a></p>
       </section>`;
+    bindQuickStart(root);
     return null;
   }
 
@@ -130,6 +137,7 @@ export async function render(root, _params, { setCrumbs }) {
         ${reviewTarget && reviewTarget.latest.outcome !== 'failed' ? `<a class="btn ${first ? 'primary' : ''}" href="#/findings/${esc(reviewTarget.latest.slug)}/${esc(reviewTarget.latest.runId)}">${icon('list')}${first ? 'Review its issues' : 'See the minor issues'}</a>` : ''}
       </div>
       <div id="live-mini"></div>
+      ${canEdit() ? quickStart() : ''}
       <table class="runs-table sites-table">
         <thead><tr><th>Website</th><th>Score</th><th>Open issues</th><th>Last result</th>${showTrend ? '<th>Trend</th>' : ''}<th>Last run</th></tr></thead>
         <tbody>${rows.map(({ site, latest, delta, open, critical, trend }) => {
@@ -150,6 +158,7 @@ export async function render(root, _params, { setCrumbs }) {
         <div class="panel">${runsTable(runs.slice(0, 8), Object.fromEntries(sites.filter((s) => s.issues && s.latest).map((s) => [`${s.slug}/${s.latest.runId}`, s.issues])))}</div>
       </section>`;
     bindRows(root);
+    bindQuickStart(root);
     paintLive();
   };
 

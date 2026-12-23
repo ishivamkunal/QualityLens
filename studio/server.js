@@ -15,6 +15,7 @@ const {
   detectReferenceConfigId,
   sanitizeFormDataUrls,
   ENGINE_ARGS,
+  browserExecutable,
   CHROME_CANDIDATES,
   firstExistingPath,
 } = require("./config-generator");
@@ -245,6 +246,11 @@ const { readBudgets, writeBudgets, evaluateBudgets, unevaluatedVerdict } = requi
 const { createMonitors } = require("./monitors");
 const { evidencePack } = require("../engines/report/evidence-pack");
 
+// Finished runs never change: remember what was computed from them.
+const { createRunCache, runSignature, historySignature, stamp } = require("./run-cache");
+const runCache = createRunCache();
+const runSummaries = new Map(); // runDir -> { signature, entry }
+
 // Older runs predate the stored score; compute it once and remember it.
 const scoreCache = new Map();
 function runScore(runDir, summary) {
@@ -272,6 +278,9 @@ function listRuns() {
     for (const run of fs.readdirSync(runsDir, { withFileTypes: true })) {
       if (!run.isDirectory()) continue;
       const runDir = path.join(runsDir, run.name);
+      const signature = stamp(path.join(runDir, "run-summary.json"));
+      const known = runSummaries.get(runDir);
+      if (known && known.signature === signature) { runs.push(known.entry); continue; }
       const summary = readJsonSafe(path.join(runDir, "run-summary.json"));
       if (!summary || !summary.finishedAt) continue;
       const quality = runScore(runDir, summary);
@@ -282,7 +291,7 @@ function listRuns() {
           summary.viewports = plan.viewports.map((v) => v.label);
         } catch (_) {}
       }
-      runs.push({
+      const entry = {
         slug: project.name,
         runId: summary.runId || run.name,
         siteName: summary.siteName || project.name,
@@ -299,7 +308,9 @@ function listRuns() {
         score: quality.score,
         engineScores: quality.engines,
         reports: summary.reports || {},
-      });
+      };
+      runSummaries.set(runDir, { signature, entry });
+      runs.push(entry);
     }
   }
   return runs.sort((a, b) => String(b.finishedAt).localeCompare(String(a.finishedAt)));
@@ -331,6 +342,9 @@ function validateRun(formData) {
 function startRun(formData) {
   const error = validateRun(formData);
   if (error) return error;
+  // On a shared server a request is not trusted the way your own is.
+  const refused = process.env.QL_SERVER === "1" ? serverRunPolicy(formData) : null;
+  if (refused) return refused;
   runState.state = "running"; // Reserve before yielding to another request.
   runState.findings = {};
   setImmediate(() => runPipeline(formData));
@@ -350,6 +364,30 @@ const monitors = createMonitors({
   onAlert: (alert) => sseSend("monitor-alert", alert),
   log: logger,
 });
+
+/**
+ * Reads each website's latest run right after start, one at a time and only
+ * while nothing else is waiting, so the first Overview is already warm.
+ */
+function prewarm() {
+  let latest = [];
+  try {
+    const seen = new Set();
+    latest = listRuns().filter((r) => !seen.has(r.slug) && seen.add(r.slug)).slice(0, 40);
+  } catch (_) { return; }
+  const next = () => {
+    const r = latest.shift();
+    if (!r) return;
+    try { issuesJson(path.join(PROJECTS_DIR, r.slug, "runs", r.runId)); } catch (_) { /* unreadable run: the screen will say so */ }
+    setTimeout(next, 25).unref();
+  };
+  setTimeout(next, 25).unref();
+}
+
+/** A run's issues with their history, serialised. */
+function issuesJson(runDir) {
+  return runCache.json("issues", runDir, historySignature(runDir), () => buildIssues(runDir, toServeUrl(runDir)));
+}
 
 function runDetail(slug, runId, runDir, serveBase) {
   const summary = readJsonSafe(path.join(runDir, "run-summary.json")) || {};
@@ -1434,7 +1472,7 @@ async function establishLoginSessions(formData) {
   sseSend("log", {
     line: `[QA] Inner login: establishing a session for ${logins.length} origin(s) before capture — logs in ONCE, then every gated page is captured with that session...`,
   });
-  const executablePath = firstExistingPath(CHROME_CANDIDATES);
+  const executablePath = browserExecutable({});
   try {
     const { results, cookieCount } = await establishSessions({
       logins,
@@ -2170,7 +2208,11 @@ function listConfigs() {
 }
 
 function sendJson(res, status, obj) {
-  const body = JSON.stringify(obj);
+  sendJsonText(res, status, JSON.stringify(obj));
+}
+
+/** Sends JSON that is already serialised (see run-cache.js). */
+function sendJsonText(res, status, body) {
   res.writeHead(status, {
     "Content-Type": "application/json",
     "Content-Length": Buffer.byteLength(body),
@@ -2259,6 +2301,22 @@ function openFolder(target) {
 
 // The folder for the whole results area, one site, or one run. Site and run
 // come from the dashboard, so only plain names are accepted.
+/**
+ * Limits for a run on a QualityLens server. Returns why it is refused, or
+ * null after taking out what only makes sense on your own computer. Reaching
+ * private addresses is stopped by the egress proxy, not here.
+ */
+function serverRunPolicy(formData, env = process.env) {
+  const max = Math.max(1, Number(env.QL_MAX_PAGES) || 200);
+  const pages = parseUrls(formData.urlsRaw || "").length;
+  if (pages > max) return `This server checks at most ${max} pages in one scan. You listed ${pages}.`;
+  delete formData.browser;
+  delete formData.edgePath;
+  formData.concurrency = Math.min(3, Math.max(1, Number(formData.concurrency) || 3));
+  if (formData.advancedSettings) formData.advancedSettings = { ...formData.advancedSettings, disableWebSecurity: false, auditRuns: Math.min(3, Number(formData.advancedSettings.auditRuns) || 1) };
+  return null;
+}
+
 function resultsFolder(site, run) {
   const plain = (v) => typeof v === "string" && /^[A-Za-z0-9._-]{1,120}$/.test(v) && !/^\.+$/.test(v);
   if (site == null || site === "") return { path: PROJECTS_DIR, exists: fs.existsSync(PROJECTS_DIR) };
@@ -2474,22 +2532,25 @@ async function handleRequest(req, res) {
     } catch (e) {
       error = e.message;
     }
-    let version = null;
-    if (bin) {
+    // Asked once per binary: starting it and hashing it on every visit made
+    // Settings wait. A replaced binary has a new stamp and is asked again.
+    const about = bin ? runCache.get("engine " + bin, `${stamp(bin)}|${stamp(`${bin}.sha256`)}`, () => {
+      const found = { version: null, checksum: null };
       try {
-        version = require("child_process").execFileSync(bin, ["--version"], { encoding: "utf8", windowsHide: true, timeout: 5000 }).trim();
+        found.version = require("child_process").execFileSync(bin, ["--version"], { encoding: "utf8", windowsHide: true, timeout: 5000 }).trim();
       } catch (_) {}
-    }
-    // An installed binary (npm run native:install) carries a recorded checksum.
-    let checksum = null;
-    if (bin && fs.existsSync(`${bin}.sha256`)) {
-      try {
-        const expected = fs.readFileSync(`${bin}.sha256`, "utf8").split(/\s+/)[0];
-        const actual = require("crypto").createHash("sha256").update(fs.readFileSync(bin)).digest("hex");
-        checksum = expected === actual ? "verified" : "mismatch";
-        if (checksum === "mismatch") error = "The installed native binary does not match its recorded checksum. Reinstall it with npm run native:install.";
-      } catch (_) {}
-    }
+      // An installed binary (npm run native:install) carries a recorded checksum.
+      if (fs.existsSync(`${bin}.sha256`)) {
+        try {
+          const expected = fs.readFileSync(`${bin}.sha256`, "utf8").split(/\s+/)[0];
+          const actual = require("crypto").createHash("sha256").update(fs.readFileSync(bin)).digest("hex");
+          found.checksum = expected === actual ? "verified" : "mismatch";
+        } catch (_) {}
+      }
+      return found;
+    }) : { version: null, checksum: null };
+    const { version, checksum } = about;
+    if (checksum === "mismatch") error = "The installed native binary does not match its recorded checksum. Reinstall it with npm run native:install.";
     sendJson(res, 200, {
       native: { available: !!bin, version, mode: (process.env.QL_NATIVE || "auto").toLowerCase(), error, checksum, path: bin ? path.relative(PROJECT_ROOT, bin) : null },
       engines: {
@@ -2520,6 +2581,8 @@ async function handleRequest(req, res) {
       sendJson(res, 400, { ok: false, error: "Enter a full website address starting with https://." });
       return;
     }
+    // On a server the egress proxy decides what is reachable, per connection.
+    if (process.env.QL_SERVER === "1") { body.allowPrivate = true; delete body.ignoreRobots; }
     if (body.allowPrivate !== true && (await resolvesPrivate(start.hostname))) {
       sendJson(res, 400, {
         ok: false,
@@ -2638,11 +2701,13 @@ async function handleRequest(req, res) {
       try {
         const runDir = path.join(PROJECTS_DIR, s.slug, "runs", s.latest.runId);
         if (!runDir.startsWith(PROJECTS_DIR + path.sep) || !fs.existsSync(runDir)) return null;
-        // Open as counts.active defines it: untriaged, ticketed or being fixed.
-        const open = buildIssues(runDir, toServeUrl(runDir)).issues.filter((i) => !i.triage || i.triage.state === "fixing" || i.triage.state === "ticketed");
-        const by = { critical: 0, major: 0, minor: 0 };
-        for (const i of open) if (i.severity in by) by[i.severity] += 1;
-        return { open: open.length, ...by };
+        return runCache.get("open " + runDir, historySignature(runDir), () => {
+          // Open as counts.active defines it: untriaged, ticketed or being fixed.
+          const open = JSON.parse(issuesJson(runDir)).issues.filter((i) => !i.triage || i.triage.state === "fixing" || i.triage.state === "ticketed");
+          const by = { critical: 0, major: 0, minor: 0 };
+          for (const i of open) if (i.severity in by) by[i.severity] += 1;
+          return { open: open.length, ...by };
+        });
       } catch (_) { return null; }
     };
     sendJson(
@@ -2829,19 +2894,49 @@ async function handleRequest(req, res) {
       }
       const serveBase = toServeUrl(runDir);
       try {
-        if (m[3] === "findings") sendJson(res, 200, buildFindings(runDir, serveBase));
-        else if (m[3] === "graph") sendJson(res, 200, buildGraph(runDir, serveBase));
+        const own = (kind, compute) => sendJsonText(res, 200, runCache.json(kind, runDir, runSignature(runDir), compute));
+        if (m[3] === "findings") own("findings", () => buildFindings(runDir, serveBase));
+        else if (m[3] === "graph") own("graph", () => buildGraph(runDir, serveBase));
+        // Never remembered: this is the check that nothing changed on disk.
         else if (m[3] === "evidence") sendJson(res, 200, await verifyRun(runDir));
-        else if (m[3] === "issues") sendJson(res, 200, buildIssues(runDir, serveBase));
+        else if (m[3] === "issues") sendJsonText(res, 200, issuesJson(runDir));
         else if (m[3] === "overlays") {
           const dir = path.join(runDir, "a11y-data");
           const list = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => readJsonSafe(path.join(dir, f))).filter((d) => d && d.overlay) : [];
           sendJson(res, 200, list.map((d) => ({ pageUrl: d.pageUrl, pageLabel: d.pageLabel, viewport: d.viewport, violations: (d.violations || []).length, overlay: { ...d.overlay, shot: d.overlay.shot ? `${serveBase}/${d.overlay.shot}` : null } })));
         }
         else if (m[3] === "page") sendJson(res, 200, pageReplay(runDir, serveBase, new URL(req.url, "http://x").searchParams.get("url") || ""));
-        else sendJson(res, 200, runDetail(m[1], m[2], runDir, serveBase));
+        else own("detail", () => runDetail(m[1], m[2], runDir, serveBase));
       } catch (e) {
         sendJson(res, 500, { error: `Could not read this run: ${e.message}` });
+      }
+      return;
+    }
+  }
+
+  // Delete one run, or a website with everything it has. Never while a scan
+  // is writing, and only by exact name inside the projects folder.
+  {
+    const m = pathname.match(/^\/api\/(?:runs\/([a-z0-9_-]{1,120})\/([0-9]{8}-[0-9]{6})|sites\/([a-z0-9_-]{1,120}))$/i);
+    if (req.method === "DELETE" && m) {
+      const slug = m[1] || m[3];
+      const siteDir = path.join(PROJECTS_DIR, slug);
+      const target = m[2] ? path.join(siteDir, "runs", m[2]) : siteDir;
+      if (!target.startsWith(PROJECTS_DIR + path.sep) || !fs.existsSync(target)) {
+        sendJson(res, 404, { error: m[2] ? "Run not found" : "Site not found" });
+        return;
+      }
+      if (runState.state === "running") {
+        sendJson(res, 409, { error: "Wait for the current scan to finish before deleting results." });
+        return;
+      }
+      try {
+        fs.rmSync(target, { recursive: true, force: true, maxRetries: 3, retryDelay: 150 });
+        if (m[2]) fs.rmSync(path.join(siteDir, "issue-index", `${m[2]}.json`), { force: true });
+        for (const dir of runSummaries.keys()) if (dir === target || dir.startsWith(target + path.sep)) runSummaries.delete(dir);
+        sendJson(res, 200, { deleted: true });
+      } catch (e) {
+        sendJson(res, 500, { error: `Could not delete everything: ${e.message}. Close any report that is open and try again.` });
       }
       return;
     }
@@ -3093,4 +3188,4 @@ function start() {
   });
 }
 
-module.exports = { start, handleRequest, approveBaseline, toServeUrl };
+module.exports = { start, handleRequest, prewarm, approveBaseline, toServeUrl, serverRunPolicy };

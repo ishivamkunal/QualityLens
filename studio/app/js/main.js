@@ -1,6 +1,6 @@
 // App shell: one sidebar for everything, routing, live status.
 
-import { $, esc, icon, live, connectLive, subscribe, refreshStatus, api, toast, when, duration, tone, outcomeLabel } from './lib.js';
+import { $, esc, icon, live, connectLive, subscribe, refreshStatus, api, toast, when, duration, tone, outcomeLabel, keys, loadEdition, edition } from './lib.js';
 import * as command from './views/command.js';
 import * as launch from './views/launch.js';
 import * as liveView from './views/live.js';
@@ -16,6 +16,7 @@ import * as siteView from './views/site.js';
 import * as monitorsView from './views/monitors.js';
 import { installPalette, openPalette, askStatus } from './palette.js';
 import { enter } from './motion.js';
+import { people, activity } from './views/people.js';
 
 // The menu holds places, not tools: results live inside a run, reached from
 // Overview or Runs. Order follows the job: look, start a scan, look back.
@@ -63,6 +64,8 @@ const ROUTES = [
   ['^/api$', 'api', apiTests],
   ['^/settings$', 'settings', settings],
   ['^/help$', 'help', help],
+  ['^/people$', 'people', (...a) => (edition.server ? people(...a) : settings(...a))],
+  ['^/activity$', 'activity', (...a) => (edition.server ? activity(...a) : settings(...a))],
 ];
 
 // Addresses that moved. Old links in PR comments, monitor alerts and
@@ -258,7 +261,7 @@ function updateChip() {
 
 $('#logo').innerHTML = `<span class="logo-mark">${icon('logo')}</span><span class="logo-word">QualityLens</span>`;
 $('#top-launch').innerHTML = `${icon('rocket')}<span>New scan</span>`;
-$('#top-search').innerHTML = `${icon('search')}<span>Search</span><kbd>Ctrl K</kbd>`;
+$('#top-search').innerHTML = `${icon('search')}<span>Search</span><kbd>${keys('K')}</kbd>`;
 askStatus().then((on) => { if (on) $('#top-search span').textContent = 'Search or ask'; });
 $('#top-search').addEventListener('click', () => openPalette());
 installPalette();
@@ -296,6 +299,26 @@ document.addEventListener('keydown', (e) => {
 // Choosing a destination closes the drawer, so the page it opens is usable.
 $('#nav-links').addEventListener('click', (e) => { if (e.target.closest('a')) setNav(false); });
 setNav(false);
+
+// Signed in to a server: who you are, and the way out.
+await loadEdition();
+if (edition.server) {
+  const me = edition.server;
+  if (me.role === 'admin') NAV.push({ group: 'Workspace' }, { id: 'people', href: '#/people', label: 'People', icon: 'people' }, { id: 'activity', href: '#/activity', label: 'Activity', icon: 'list' });
+  if (me.role === 'viewer') $('#top-launch').hidden = true;
+  const box = document.createElement('details');
+  box.className = 'account';
+  box.innerHTML = `<summary aria-label="Your account: ${esc(me.email)}">${esc(me.email.slice(0, 1).toUpperCase())}</summary>
+    <div class="account-menu"><strong>${esc(me.email)}</strong><span class="muted">${esc({ admin: 'Administrator', member: 'Member', viewer: 'Viewer' }[me.role] || me.role)} · ${esc(me.workspaceName || me.workspace)}</span>
+    <button class="btn sm" id="sign-out">Sign out</button></div>`;
+  $('.topbar').append(box);
+  box.querySelector('#sign-out').addEventListener('click', async () => {
+    try { await fetch('/api/server/session', { method: 'DELETE' }); } catch (_) { /* leaving anyway */ }
+    location.replace('/signin');
+  });
+  document.addEventListener('click', (e) => { if (box.open && !box.contains(e.target)) box.open = false; });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') box.open = false; });
+}
 
 connectLive();
 subscribe((type, data) => {

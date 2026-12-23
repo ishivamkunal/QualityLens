@@ -1,6 +1,6 @@
 // Settings and the in-app guide.
 
-import { api, esc, icon, toast, folderRow, bindFolder, motionPref, setMotionPref } from '../lib.js';
+import { api, esc, icon, toast, folderRow, bindFolder, motionPref, setMotionPref, askConfirm, edition, place, keys } from '../lib.js';
 
 export async function settings(root, _params, { setCrumbs }) {
   setCrumbs(['Settings']);
@@ -26,13 +26,13 @@ export async function settings(root, _params, { setCrumbs }) {
       <section class="panel pad">
         <div class="panel-head"><h2>Instance</h2></div>
         ${row('Version', 'QualityLens', `<span class="badge info">${esc(health.version || '3.x')}</span>`)}
-        ${row('Where checks run', 'On this computer, in real Chromium, Firefox and WebKit browsers. Nothing is uploaded.', `<span class="badge good">${esc(health.mode || 'local')}</span>`)}
-        <div style="padding:14px 0 4px;border-top:1px solid var(--line)"><strong>Where results are kept</strong><div class="muted" style="font-size:13px;max-width:62ch">Each website has its own folder, with one folder per run inside it, holding the screenshots, reports and evidence. Uninstalling or updating QualityLens leaves these folders alone.</div></div>
+        ${row('Where checks run', edition.server ? 'On your QualityLens server, in a real Chromium browser. Only public websites can be reached unless the administrator allows more.' : 'On this computer, in a real Chromium browser (browser journeys can also use Firefox and WebKit). Nothing is uploaded.', `<span class="badge good">${esc(health.mode || 'local')}</span>`)}
+        <div style="padding:14px 0 4px;border-top:1px solid var(--line)"><strong>Where results are kept</strong><div class="muted" style="font-size:13px;max-width:62ch">${edition.server ? 'On the server, in your workspace. Only people in this workspace can open them.' : 'Each website has its own folder, with one folder per run inside it, holding the screenshots, reports and evidence. Uninstalling or updating QualityLens leaves these folders alone.'}</div></div>
         ${folderRow('', '', 'Results')}
         ${row('Motion', 'How much the interface moves. Reduced keeps every change visible but swaps movement for short fades. Follow system uses your computer’s reduce-motion setting.', `<div class="segmented" role="group" aria-label="Motion">${[['system', 'Follow system'], ['reduced', 'Reduced'], ['full', 'Full']].map(([v, l]) => `<button type="button" data-motion-pref="${v}" aria-pressed="${motionPref() === v}">${l}</button>`).join('')}</div>`)}
         ${row('Passwords', 'Site passwords and sign-in details are used for one run and never written to disk.', `<span class="badge good">${icon('shield', 'style="width:12px;height:12px"')}Not stored</span>`)}
         ${row('AI summaries (optional)', esc(ai.message || ai.reason || 'Set QL_AI_ENDPOINT to a local model server to enable summaries. Every check works without it.'), `<span class="badge ${ai.available || ai.connected ? 'good' : 'muted'}">${ai.available || ai.connected ? 'Connected' : 'Off'}</span>`)}
-        ${row('Ask your runs (experimental)', askState.enabled ? 'Questions ending with “?” in the search box (Ctrl K) are answered by your local model from your run results. Answers can be wrong: check the linked issues.' : 'Off by default. To try it, run a local model server (for example Ollama) and start QualityLens with <span class="mono">QL_ASK=1</span>.', `<span class="badge ${askState.enabled ? 'good' : 'muted'}">${askState.enabled ? 'On' : 'Off'}</span>`)}
+        ${row('Ask your runs (experimental)', askState.enabled ? `Questions ending with “?” in the search box (${keys('K')}) are answered by your local model from your run results. Answers can be wrong: check the linked issues.` : 'Off by default. To try it, run a local model server (for example Ollama) and start QualityLens with <span class="mono">QL_ASK=1</span>.', `<span class="badge ${askState.enabled ? 'good' : 'muted'}">${askState.enabled ? 'On' : 'Off'}</span>`)}
       </section>
       <section class="panel pad" style="grid-column:1/-1">
         <div class="panel-head"><h2>Tickets</h2></div>
@@ -68,7 +68,7 @@ qlens verify backstop_data/projects/&lt;site&gt;/runs/&lt;run&gt;   # evidence u
     toast(b.dataset.motionPref === 'reduced' ? 'Motion reduced: changes now fade instead of moving.' : b.dataset.motionPref === 'full' ? 'Full motion on.' : 'Motion follows your system setting.', 'good');
   }));
   root.querySelectorAll('[data-delete]').forEach((b) => b.addEventListener('click', async () => {
-    if (!confirm('Delete this saved setup? Its run history is kept.')) return;
+    if (!await askConfirm('Delete this saved setup?', 'Only the setup is deleted. Its runs and results are kept.', 'Delete setup', { danger: true })) return;
     try { await api(`/api/configs/${encodeURIComponent(b.dataset.delete)}`, { method: 'DELETE' }); b.closest('[data-config]').remove(); toast('Setup deleted.', ''); }
     catch (e) { toast(e.message, 'bad'); }
   }));
@@ -88,7 +88,7 @@ qlens verify backstop_data/projects/&lt;site&gt;/runs/&lt;run&gt;   # evidence u
 const GUIDE = [
   ['rocket', 'New scan', '#/launch', 'Paste the pages to check (example.com is enough), or paste the home page and press Discover to find the rest. Choose the checks and screen sizes, then launch. Cookie banners, confirmation gates and sign-in are set up under Access.'],
   ['pulse', 'Watch it run', '#/live', 'A running scan shows its progress page by page. Open it from the status chip in the top bar or the banner on Overview. Pause updates freezes the screen while you read; the scan keeps going. Stop ends the whole run and keeps what finished.'],
-  ['list', 'Read the results', '#/runs', 'Every run has one page with tabs: Summary (score, checks, screenshots, files), Issues (every problem, worst first, each with what to do about it; Ignore and Accept can be undone with Ctrl Z), Visual changes, Accessibility and Links.'],
+  ['list', 'Read the results', '#/runs', `Every run has one page with tabs: Summary (score, checks, screenshots, files), Issues (every problem, worst first, each with what to do about it; Ignore and Accept can be undone with ${keys('Z')}), Visual changes, Accessibility and Links.`],
   ['radar', 'Overview', '#/', 'Every website you check, the ones that need attention first, with the latest result, score and trend. Click a website to open its latest issues.'],
   ['clock', 'Runs', '#/runs', 'The full history. History on a run page shows that site’s scores over time and its quality budgets.'],
   ['bell', 'Monitors', '#/monitors', 'Run a saved setup on a schedule and get an alert when something breaks.'],
@@ -100,7 +100,7 @@ export async function help(root, _params, { setCrumbs }) {
   setCrumbs(['How it works']);
   root.innerHTML = `
     <div style="margin-bottom:22px"><h1 class="title">How it works</h1>
-      <p class="lede">Most work is three steps: start a <strong>New scan</strong>, watch it run, then read the run's <strong>Issues</strong> tab. Press <kbd>Ctrl</kbd> <kbd>K</kbd> anywhere to jump to a site, run or issue.</p></div>
+      <p class="lede">Most work is three steps: start a <strong>New scan</strong>, watch it run, then read the run's <strong>Issues</strong> tab. Press <kbd>${keys('K')}</kbd> anywhere to jump to a site, run or issue.</p></div>
     <div class="engines" style="grid-template-columns:repeat(auto-fill,minmax(280px,1fr))">
       ${GUIDE.map(([ic, name, href, text], i) => `<a class="engine" href="${href}" style="text-decoration:none">
         <div class="row"><div class="ico" style="color:var(--cyan)">${icon(ic)}</div><div class="name">${i < 3 ? `<span class="mono muted">${i + 1}.</span> ` : ''}${esc(name)}</div></div>
@@ -108,7 +108,7 @@ export async function help(root, _params, { setCrumbs }) {
     </div>
     <section class="panel pad" style="margin-top:22px">
       <div class="panel-head"><h2>Where your results are saved</h2></div>
-      <p class="muted" style="margin:0 0 12px;max-width:72ch">Everything stays on this computer. Each website gets a folder, with one folder per run inside it holding that run's screenshots, reports and proof file. Uninstalling or updating QualityLens leaves them alone.</p>
+      <p class="muted" style="margin:0 0 12px;max-width:72ch">${edition.server ? 'Results are kept on your QualityLens server, in your workspace. Only people in this workspace can open them. To give a result to someone else, send them the evidence pack.' : "Everything stays on this computer. Each website gets a folder, with one folder per run inside it holding that run's screenshots, reports and proof file. Uninstalling or updating QualityLens leaves them alone."}</p>
       ${folderRow('', '', 'Results')}
       <div class="grid cols-2" style="gap:10px 28px;font-size:13.5px;margin-top:14px">
         <div><strong>Evidence pack</strong> <span class="muted">— one HTML file per run with the score, issues and screenshots. Send it to a client or attach it to a ticket; it opens in any browser.</span></div>

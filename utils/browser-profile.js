@@ -45,12 +45,38 @@ const CLIENT_HINTS = {
 // capture outright. Test browsers routinely bypass the page's CSP; the page
 // still renders the same, and nothing here is persisted.
 const contextOptions = (opts = {}) => ({ userAgent: USER_AGENT, locale: 'en-US', extraHTTPHeaders: { ...HEADERS }, ignoreHTTPSErrors: !opts.strictTls, bypassCSP: true });
-const launchOptions = (options = {}) => ({
+const launchOptions = (options = {}) => underServerPolicy({
   ...options,
   headless: true,
   ignoreDefaultArgs: [...new Set([...(options.ignoreDefaultArgs || []), '--headless'])],
   args: [...new Set([...(options.args || []).filter(arg => !arg.startsWith('--headless')), '--headless=new'])],
 });
+
+/**
+ * On a QualityLens server the pages come from anyone and the machine is
+ * shared, so two things a personal computer does without are added:
+ *   QL_EGRESS_PROXY        every connection goes through server/egress-proxy.js,
+ *                          loopback included, and WebRTC may not go around it
+ *   QL_BROWSER_SANDBOX=1   Chromium's own sandbox stays on
+ * Without those variables the options are returned untouched.
+ */
+function underServerPolicy(options, env = process.env) {
+  const egress = env.QL_EGRESS_PROXY;
+  const sandbox = env.QL_BROWSER_SANDBOX === '1';
+  if (!egress && !sandbox) return options;
+  let args = [...(options.args || [])];
+  const out = { ...options };
+  if (sandbox) {
+    args = args.filter((a) => !/^--(no-sandbox|disable-setuid-sandbox)$/.test(a));
+    out.chromiumSandbox = true;
+  }
+  if (egress) {
+    args = args.filter((a) => !/^--(proxy-|no-proxy)/.test(a));
+    args.push('--force-webrtc-ip-handling-policy=disable_non_proxied_udp', '--disable-quic');
+    out.proxy = { server: egress, bypass: '<-loopback>' };
+  }
+  return { ...out, args: [...new Set(args)] };
+}
 
 // ── Site headers ────────────────────────────────────────────────────────────
 // Extra request headers for the site under test only (an allowlist token a
@@ -153,4 +179,4 @@ async function prepareContext(context, opts = {}) {
   return context;
 }
 
-module.exports = { USER_AGENT, HEADERS, CLIENT_HINTS, FULL_VERSION, contextOptions, launchOptions, prepareContext, identify, siteHeaders, siteHeadersFor, alignVersion };
+module.exports = { USER_AGENT, HEADERS, CLIENT_HINTS, FULL_VERSION, contextOptions, launchOptions, underServerPolicy, prepareContext, identify, siteHeaders, siteHeadersFor, alignVersion };

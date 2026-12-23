@@ -2,7 +2,7 @@
 // problems (or on every run with issues). Alerts also reach the desktop app
 // as native notifications.
 
-import { api, esc, icon, when, toast } from '../lib.js';
+import { api, esc, icon, when, toast, askConfirm, edition } from '../lib.js';
 
 const EVERY = [['hourly', 'Every hour'], ['every-6h', 'Every 6 hours'], ['daily', 'Every day at'], ['weekly', 'Every week on'], ['custom', 'Every N minutes']];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -58,7 +58,7 @@ export async function render(root, _params, { setCrumbs }) {
             </div>
             <label class="field"><span>Alert me</span><select class="input" id="m-notify"><option value="new">Only when something is new or regressed</option><option value="any">Whenever issues are open</option></select></label>
             <div class="row" style="gap:8px"><button class="btn primary" type="submit">${icon('check')}Save monitor</button><button class="btn ghost" type="button" id="m-reset" hidden>Cancel edit</button></div>
-            <p class="muted" style="font-size:12px;margin:0">Monitors run while QualityLens is open (the desktop app keeps running in the tray). A due run waits for any run in progress.</p>
+            <p class="muted" style="font-size:12px;margin:0">${edition.server ? 'Monitors run on the server day and night; nobody needs to be signed in.' : 'Monitors run while QualityLens is open (the desktop app keeps running in the background when you close its window).'} A due run waits for any run in progress.</p>
           </form>` : '<p class="muted">Save a setup first: New scan → Save.</p>'}
         </section>
         <section class="panel pad">
@@ -97,7 +97,7 @@ export async function render(root, _params, { setCrumbs }) {
       try { await api('/api/monitors', { method: 'POST', body: { ...m, enabled: e.target.checked } }); render(root, _params, { setCrumbs }); } catch (err) { toast(err.message, 'bad'); }
     });
     card.querySelector('[data-delete]').addEventListener('click', async () => {
-      if (!confirm(`Delete the monitor “${m.name}”? Its past runs stay.`)) return;
+      if (!await askConfirm(`Delete the monitor “${m.name}”?`, 'It stops running. Its past runs stay.', 'Delete monitor', { danger: true })) return;
       await api(`/api/monitors/${m.id}`, { method: 'DELETE' });
       render(root, _params, { setCrumbs });
     });
