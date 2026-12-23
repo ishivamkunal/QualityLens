@@ -72,6 +72,27 @@ workflow's fallback path (repository variable `SIGNING_MODE` = `pfx`) accepts
 `SIGNING_CERTIFICATE_SHA1`; `scripts/sign-pfx.ps1` timestamps with DigiCert's
 RFC 3161 server and the workflow verifies afterwards.
 
+## Mac: Developer ID and notarisation
+
+macOS refuses downloaded apps that are not signed and notarised. You need an
+[Apple Developer Program](https://developer.apple.com/programs/) membership (99
+USD a year). Then, in GitHub → Settings → Secrets and variables → Actions:
+
+| Name | Kind | Value |
+|---|---|---|
+| `APPLE_CERTIFICATE_BASE64` | secret | the *Developer ID Application* certificate, exported as `.p12`, base64 |
+| `APPLE_CERTIFICATE_PASSWORD` | secret | the password of that `.p12` |
+| `APPLE_SIGNING_IDENTITY` | secret | `Developer ID Application: Your Name (TEAMID)` |
+| `APPLE_API_KEY_P8` | secret | an App Store Connect API key with the Developer role |
+| `APPLE_API_KEY_ID`, `APPLE_API_ISSUER` | secret | shown beside that key |
+| `MAC_SIGNING` | variable | `on` |
+
+The mac job then signs every program inside the app first
+(`scripts/mac-sign-stage.sh`), then the app, notarises it and the `.dmg`, and
+runs `scripts/mac-smoke.sh`. With `MAC_SIGNING` unset the job is skipped and the
+release has no Mac download. **This job has never run**: expect to fix small
+things the first time, and try it with an `-rc` tag.
+
 ## Verify manually
 
 ```powershell
@@ -101,4 +122,5 @@ for.
 ## Versioning
 
 Keep `package.json`, `desktop/Cargo.toml`, `native/Cargo.toml` and
-`desktop/tauri.conf.json` on the same version before tagging.
+`desktop/tauri.conf.json` on the same version before tagging. A test fails if
+they differ.

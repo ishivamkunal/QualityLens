@@ -12,11 +12,20 @@ each under its own licence. Nothing here is relicensed.
 | Chromium headless shell (bundled in the Windows installer under `browsers/`; downloaded by Playwright on first use in a source checkout) | browser engine | BSD-3-Clause and others; the full credits ship beside the binary as `LICENSE.headless_shell` |
 | Lighthouse | performance, SEO and best-practice audits | Apache-2.0 |
 | axe-core | WCAG accessibility rules | MPL-2.0 — unmodified; source at https://github.com/dequelabs/axe-core |
+| pngjs, pixelmatch | reading and comparing screenshots | MIT, ISC |
 | ExcelJS | spreadsheet export | MIT |
 | Geist and Geist Mono (bundled in `studio/app/fonts`, `desktop/splash/fonts`, and embedded in generated reports) | interface and report typefaces | SIL Open Font License 1.1 — licence text in `studio/app/fonts/OFL.txt` |
 | chalk | terminal colour | MIT |
 | dotenv | `.env` loading | BSD-2-Clause |
 | Node.js (bundled runtime in the desktop installer) | JavaScript runtime | MIT and others, see https://github.com/nodejs/node/blob/main/LICENSE |
+
+## Server edition (`deploy/`)
+
+| Component | Use | Licence |
+|---|---|---|
+| `seccomp-chromium.json`, from Playwright | the system calls Chromium's sandbox needs | Apache-2.0, unmodified |
+| Caddy (pulled as its official image, not redistributed) | HTTPS and certificates | Apache-2.0 |
+| Node.js official image, Debian based (base of the image you build) | runtime | MIT and others |
 
 The full licence text of each npm package ships in its folder under
 `node_modules/`. `sbom/installer-npm.cdx.json` lists all 401 npm packages

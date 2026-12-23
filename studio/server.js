@@ -2357,7 +2357,7 @@ async function egressRefusal(formData, env = process.env) {
   const refused = (await Promise.all([...targets].slice(0, 20).map(ask))).find(Boolean);
   if (!refused) return null;
   if (/resolve/.test(refused.reason)) return `${refused.host} could not be found. Check the address for typing mistakes.`;
-  return `This server cannot open ${refused.host}: ${refused.reason}. It checks public websites; an administrator can allow a private network (QL_ALLOW_NETWORKS) or port (QL_EGRESS_PORTS).`;
+  return `This server cannot open ${refused.host}: ${refused.reason}. It checks public websites; an administrator can allow a private network (ALLOW_NETWORKS) or port (EGRESS_PORTS).`;
 }
 
 function serverRunPolicy(formData, env = process.env) {

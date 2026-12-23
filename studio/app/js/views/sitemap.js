@@ -62,12 +62,12 @@ export async function render(root, params, { setCrumbs }) {
         <button class="btn sm" id="t-fit">${icon('refresh')}Re-center</button>
       </div>
     </div>
+    <div class="legend">
+        ${['ok', 'redirect', 'external', 'broken', 'env-leak', 'blocked'].map((k) => `<span><i style="background:${STATUS[k].color}"></i>${STATUS[k].label}</span>`).join('')}
+        <span><i style="background:transparent;border:2px solid var(--good)"></i>Scanned page, ringed by its health</span>
+      </div>
     <section class="panel map-stage">
       <canvas id="map" role="img" aria-label="Graph of ${graph.nodes.length} pages and their links. Use the list in the side panel for details."></canvas>
-      <div class="map-overlay"><div class="panel legend">
-        ${['ok', 'redirect', 'external', 'broken', 'env-leak', 'blocked'].map((k) => `<span><i style="background:${STATUS[k].color}"></i>${STATUS[k].label}</span>`).join('')}
-        <span><i style="background:transparent;border:2px solid #1F6B3A"></i>Scanned page, ringed by its health</span>
-      </div></div>
       <div class="map-tip" id="tip" hidden></div>
       <aside class="panel map-side" id="side"></aside>
     </section>`;

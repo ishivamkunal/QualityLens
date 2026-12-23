@@ -1,13 +1,13 @@
 # QualityLens
 
-**Website quality assurance that runs on your own machine.** One dashboard
+**Website quality assurance that runs on your own machine, or on your own
+server.** One dashboard
 checks any website for visual regressions, broken links and images, browser
 errors, layout problems, page health, WCAG accessibility and Lighthouse
 performance, then seals every result so you can prove it was not changed
 afterwards.
 
-No hosted service, no per-seat subscription, no screenshots leaving your
-computer.
+No per-seat subscription, and no screenshots leaving a machine you control.
 
 | | |
 |---|---|
@@ -18,8 +18,9 @@ computer.
 | **Visual root cause** | Not just "pixels changed": "`.price` text $29 → $35", "`div.banner` inserted — everything below moved 67 px down". A change repeated across pages is one decision. Moving parts (clocks, carousels) are caught by a re-capture and named for masking; drag on a screenshot to mask them. |
 | **Always on** | Monitors run a saved setup on a schedule and alert only when something is new or worse — in the app and as a Windows notification. Quality budgets (score, new issues, LCP, CLS…) fail a run. |
 | **Proof you can hand over** | Every finished run is sealed: each file hashed (SHA-256) and chained to the previous run, optionally signed. One click exports a self-contained evidence pack. |
-| **Desktop app** | A Windows installer with its own window and a tray icon; nothing to set up, and nothing left running when you quit. |
-| **CI-ready** | Every check is a CLI command that exits 1 on problems; `gate` enforces budgets and `pr-comment` writes the pull-request summary. |
+| **Desktop app** | An installer with its own window and a tray icon; nothing to set up, and nothing left running when you quit. Windows today; the Mac app builds in CI and is not released yet. |
+| **In the browser, for a team** | The same app on your own domain, with sign-in, roles, workspaces and an activity log ([deploy/README.md](deploy/README.md)). |
+| **CI-ready** | Every check is a CLI command that exits 1 on problems; `gate` enforces budgets, `pr-comment` writes the pull-request summary, and `export` writes JUnit, SARIF or CSV. |
 
 ---
 
@@ -37,6 +38,19 @@ SmartScreen will warn on first run.
 
 Build it yourself with `npm run desktop:build` (needs Rust and the Playwright
 headless shell; the result is in `desktop/target/release/bundle/nsis/`).
+
+### Desktop app (Mac)
+
+The Mac app (macOS 13.5 or later, Apple silicon; no Intel build) has its own code,
+packaging and CI job, but it has not yet been run on a real Mac by a person and
+is not published. On a Mac, `npm run desktop:build` makes the `.app` and
+`.dmg`; `RELEASE.md` explains signing and notarisation. Until then, use it from
+source.
+
+### On your own domain
+
+For a team that should only need a browser: a Linux server with Docker, a
+domain and about ten minutes. See [deploy/README.md](deploy/README.md).
 
 ### From source
 
@@ -75,7 +89,7 @@ switch to other runs of the site, its **History**) and these tabs:
 | **Issues** | Issues from every check, marked New / Regressed / Still open, with what was fixed since the last run. Triage with `i` ignore, `a` accept, `t` ticket. Visual changes: slider, onion skin, blink, side by side or difference; each region boxed and explained; `n`/`p` steps through them; approve one page or the same change on all pages |
 | **Visual changes** | Every changed region as before/after tiles, with changes that repeat across pages grouped for one-click approval |
 | **Accessibility** | WCAG issues grouped by rule with suggested fixes (including the nearest passing colours), the checks a person must do, and an overlay that outlines failing elements and draws the keyboard focus order |
-| **Links** | The pages and links of the run as a graph clustered by section, with broken and non-production targets marked |
+| **Links** | What to fix first (broken links and links to test sites, with the pages they are on), then a map of how the pages connect |
 
 A page's own view (**Page replay**: screenshots per screen, load timeline,
 issues, console, and with Lighthouse the filmstrip and request waterfall)
@@ -117,7 +131,13 @@ node cli.js audit      # Lighthouse
 qlens verify backstop_data/projects/<site>/runs/<run>   # evidence untouched
 node cli.js gate <run folder>         # exit 1 when the run broke its quality budgets
 node cli.js pr-comment <run folder> --out comment.md   # then: gh pr comment --body-file comment.md
+node cli.js export <run folder> --format junit --out results.xml     # test reports in any CI
+node cli.js export <run folder> --format sarif --out results.sarif   # GitHub code scanning
+node cli.js export <run folder> --format csv --out issues.csv        # spreadsheets
 ```
+
+The same three files can be downloaded from the Summary tab of any run. In
+JUnit, a check that could not run is an error, never a pass.
 
 `.github/workflows/qualitylens.yml` builds the native engine on Windows, Linux
 and macOS and runs the test suite. Pushing a `v*` tag runs
@@ -183,7 +203,8 @@ Copy `.env.example` to `.env`.
   other's settings.
 * Capture browsers keep same-origin protection on. Turning it off, or making
   certificate errors fatal, is a per-run choice under *Fine-tuning*.
-* The dashboard listens on 127.0.0.1 and rejects cross-site requests.
+* The dashboard listens on 127.0.0.1 and rejects cross-site requests. The
+  server edition is a separate, sealed setup: see `SECURITY.md`.
 
 ## Project layout
 
@@ -192,7 +213,9 @@ cli.js                 entry point (dashboard and CI commands)
 studio/                server (platform-server.js, server.js) and the dashboard (app/)
 engines/               scan runner, visual, link, image, console, layout, health, a11y, audit, report
 native/                Rust engine (qlens)
-desktop/               Windows desktop app (Tauri)
+desktop/               desktop app for Windows and Mac (Tauri)
+server/                server edition: sign-in, roles, workspaces, egress filter
+deploy/                Docker setup to run it on your own domain
 forks/backstopjs/      vendored BackstopJS fork (MIT), see its QUALITYLENS.md
 platform/              backend for Browser journeys and API tests (/api/v3)
 tests/, bench/         test suite and benchmarks

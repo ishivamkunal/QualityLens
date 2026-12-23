@@ -11,7 +11,7 @@ const http = require('node:http');
 function post(port, body) {
   return new Promise((resolve, reject) => {
     const data = JSON.stringify(body);
-    const req = http.request({host: '127.0.0.1', port, method: 'POST', path: '/api/crawl',
+    const req = http.request({host: '127.0.0.1', port, method: 'POST', path: '/api/crawl', agent: false, // a kept-alive socket can be closed between slow calls
       headers: {Host: `127.0.0.1:${port}`, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data)}}, (res) => {
       let buf = '';
       res.on('data', (d) => (buf += d));

@@ -6,6 +6,10 @@ QualityLens runs on your computer. There is no account, no telemetry, no
 analytics and no crash-report upload. We do not receive your URLs, screenshots,
 findings, credentials or site headers.
 
+If your organisation runs the server edition, setups and results are kept on
+that server instead, and the people who run it can read them. We still receive
+nothing.
+
 ## What is stored locally
 
 - **Saved setups** — the scan form, with passwords and site headers removed.
@@ -15,6 +19,8 @@ findings, credentials or site headers.
   Windows: `%APPDATA%\com.qualitylens.desktop\backstop_data`. Uninstalling the
   app does not delete this folder; remove it yourself if you want the data
   gone.
+- On a Mac both are under
+  `~/Library/Application Support/com.qualitylens.desktop/`.
 - **Workspace records** (optional v3 preview) — under `qualitylens-data/`.
 
 ## Network traffic
@@ -41,4 +47,7 @@ anything is written. See `SECURITY.md` for the exact rules and opt-in flags.
 ## Removing your data
 
 Uninstall the app, then delete the `%APPDATA%\com.qualitylens.desktop` folder
-if you no longer want your setups or results. No server-side copy exists.
+(on a Mac, `~/Library/Application Support/com.qualitylens.desktop`) if you no
+longer want your setups or results. No server-side copy exists. On the server
+edition, ask whoever runs it; it also stores your email address, a password
+hash and an activity log of who did what.

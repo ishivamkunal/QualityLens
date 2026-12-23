@@ -52,7 +52,7 @@ test('a refused website is explained before the scan starts', async () => {
   const proxy = createEgressProxy({ policy: createPolicy({ lookup }) });
   const env = { QL_EGRESS_PROXY: `http://127.0.0.1:${await listen(proxy)}` };
   try {
-    assert.match(await egressRefusal({ urlsRaw: 'https://inside.test/a' }, env), /cannot open inside\.test: private or reserved address.*QL_ALLOW_NETWORKS/);
+    assert.match(await egressRefusal({ urlsRaw: 'https://inside.test/a' }, env), /cannot open inside\.test: private or reserved address.*ALLOW_NETWORKS/);
     assert.match(await egressRefusal({ urlsRaw: 'http://127.0.0.1:8080/' }, env), /cannot open 127\.0\.0\.1:8080/);
     assert.match(await egressRefusal({ urlsRaw: 'https://ok.test:9999/' }, env), /port 9999 is not allowed/);
     assert.match(await egressRefusal({ urlsRaw: 'https://nowhere.test/' }, env), /could not be found/);

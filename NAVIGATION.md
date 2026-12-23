@@ -34,11 +34,11 @@ On the right: a menu to **switch to another run** of the same website, and
 
 | Tab | Use it to… |
 |---|---|
-| **Summary** | See the score per check, budgets, which page on which screen has problems (click a cell for that page's replay), Core Web Vitals, screenshots, the full reports, and whether the run's evidence is intact. Download the evidence pack here. |
+| **Summary** | See the score per check, budgets, which page on which screen has problems (click a cell for that page's replay), Core Web Vitals, screenshots, the full reports, and whether the run's evidence is intact. Download the evidence pack here, or the results as JUnit, SARIF or CSV for other tools. |
 | **Issues** | Work through problems, worst first. Filter on the left, read and act on the right: compare screenshots, mask an area, approve a visual change, ignore, accept or open a ticket. Keys: `j`/`k` move, `[`/`]` page, `i` ignore, `a` accept, `t` ticket, `u` undo, `m` compare mode. |
 | **Visual changes** | Scan every changed region at once; approve a change that repeats on many pages in one click. |
 | **Accessibility** | WCAG 2.2 A/AA failures by rule with fixes, the checks a person must do, and an overlay on the screenshot. |
-| **Links** | How pages link together; broken links and links to non-production hosts are marked. |
+| **Links** | See which links to fix and on which pages, then a map of how the pages connect. |
 
 ## Moving fast
 

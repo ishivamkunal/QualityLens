@@ -1,8 +1,8 @@
-# Security notes (3.0.x)
+# Security notes (3.1.x)
 
 ## Supported versions
 
-Only the latest 3.0.x release receives security fixes. Older builds should be
+Only the latest 3.1.x release receives security fixes. Older builds should be
 upgraded, not patched in place.
 
 ## Reporting a vulnerability
@@ -20,8 +20,33 @@ public issue with exploit details. Include the version (shown under
   traversal attempts are refused.
 - All HTML reports are self-contained and make no network requests.
 - `QUALITYLENS_MODE=hosted` is a control-plane preview only: it refuses to
-  execute target scans or models from public requests. There is no hosted
-  execution service in this product.
+  execute target scans or models from public requests. Running scans for a
+  team over the internet is the job of the server edition below.
+
+## The server edition (`server/`, `deploy/`)
+
+For one organisation, or customers you know. `deploy/README.md` has the setup.
+
+- Only the gateway is reachable. It handles sign-in, sessions and roles; each
+  workspace has its own engine process on the loopback interface, which answers
+  only requests that carry a random key made at start.
+- Passwords are stored as salted scrypt hashes, session cookies as SHA-256
+  hashes. After 10 tries on one account, or 30 from one address, sign-in waits
+  15 minutes.
+- Outgoing traffic can only leave through the egress filter. It resolves each
+  name itself, refuses private, loopback, link-local and cloud-metadata
+  addresses, and connects to the address it checked, so a name cannot change
+  between the check and the connection. The app container has no other route.
+- The browser runs in Chromium's own sandbox, as an unprivileged user, in a
+  read-only container without capabilities it can use.
+- Reports quote text from the websites tested, so they open in a sandboxed
+  origin and cannot act as the person reading them.
+- `node server/selfcheck.js` in the app container tests these promises and
+  fails if one is broken. Run it after every update.
+
+Limits: all workspaces share one container and one kernel, so this is not a
+safe way to sell scans to strangers. There is no single sign-on or automatic
+provisioning yet. Someone who administers the server can read all results.
 
 ## Credentials and secrets
 
@@ -63,9 +88,11 @@ All are off by default and should be treated as a change in trust boundary:
 
 ## Known limits
 
+- A check that could not run on a page is reported as such and the run says so.
+  It is not counted as clean.
 - Automated accessibility checks cover a subset of WCAG. A clean axe or
   Lighthouse result is evidence, not a declaration of conformance.
-- Anyone with local access to your Windows account can read files in the app
+- Anyone with local access to your computer account can read files in the app
   data folder. Use OS-level account separation for sensitive engagements.
 - A prompt-injection payload in scanned page content could influence the
   optional local-model feature. Always verify claims against the linked

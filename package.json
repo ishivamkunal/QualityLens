@@ -1,6 +1,6 @@
 {
   "name": "qualitylens",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "license": "MIT",
   "description": "QualityLens — a local website quality suite for visual regression, links, console errors, images, layout, and Lighthouse audits",
   "private": false,

@@ -6,7 +6,7 @@
 
 web
 
-The dashboard is a web app served by a local Node server on `127.0.0.1` and shown inside a Tauri desktop window on Windows; it also runs in any browser from a source checkout. It must work fully offline.
+The dashboard is a web app served by a local Node server on `127.0.0.1` and shown inside a Tauri desktop window on Windows (and macOS, not released yet); it also runs in any browser from a source checkout. It must work fully offline. A server edition (`server/`, `deploy/`) puts the same screens on an organisation's own domain with sign-in, People and Activity.
 
 ## Users
 
@@ -25,7 +25,7 @@ QualityLens checks a website the way a careful tester would, on the user's own m
 
 ## Positioning
 
-- **Local-first and private.** Scans, credentials and results never leave the machine; no account, no telemetry.
+- **Local-first and private.** Scans, credentials and results never leave a machine the customer controls; no telemetry. The desktop app has no account; only the server edition has sign-in.
 - **Evidence, not claims.** Every finding links to what was observed; every run is sealed in a SHA-256 chain (`qlens verify`). A page that could not be tested is reported as **not tested**, never as passing or broken. The tool does not evade bot protection.
 - **One tool instead of many.** Visual, links, accessibility, health and Lighthouse in one run and one issue list.
 
@@ -62,7 +62,7 @@ QualityLens checks a website the way a careful tester would, on the user's own m
 1. **Verdict first, evidence one step away.** Every screen answers "is it OK and what do I do next" before showing detail.
 2. **Honest states.** Not tested, needs review, unstable and failed are distinct and never dressed as success.
 3. **Calm under volume.** Hundreds of findings must read as a short, ordered list, not a wall of colour.
-4. **Local and private by construction.** Nothing in the UI implies a cloud, an account or data leaving the machine.
+4. **Local and private by construction.** Nothing in the desktop UI implies a cloud, an account or data leaving the machine; the server edition says plainly where results are kept.
 5. **One system everywhere.** Dashboard, HTML reports, evidence pack and desktop splash look like one product.
 
 ## Accessibility & Inclusion

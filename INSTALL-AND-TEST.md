@@ -5,7 +5,7 @@ source checkout when you also want to change code.
 
 ## A. Installer (Windows)
 
-1. Copy `desktop/target/release/bundle/nsis/QualityLens_3.0.0_x64-setup.exe`
+1. Copy `desktop/target/release/bundle/nsis/QualityLens_3.1.0_x64-setup.exe`
    to the laptop (USB, cloud drive). About 146 MB. It contains everything:
    Node, the Rust engine `qlens.exe`, the dashboard and a headless Chromium.
 2. Run it. A local build is unsigned and Windows shows "Windows protected
@@ -30,7 +30,7 @@ Uninstall from **Settings → Apps → Installed apps → QualityLens**.
 
 ## B. From source (Windows, macOS or Linux)
 
-Needs Node 20+ and Git. Rust is optional (without it the JavaScript engines are used).
+Needs Node 22.19+ and Git. Rust is optional (without it the JavaScript engines are used).
 
 ```powershell
 git clone <your repository> QualityLens
@@ -53,8 +53,8 @@ Do these in order on a fresh install. Each line says what you should see.
 | 2 | New scan → `https://books.toscrape.com/` → all checks → Launch | Live progress; finishes in 1–3 minutes. |
 | 3 | Open the run → **Summary** | A score, a result badge, timings. |
 | 4 | **Issues** tab | Findings grouped by check, each with a severity and the page it is on. |
-| 5 | **Links** tab | Hundreds of links, nearly all OK. |
-| 6 | **Accessibility** tab | axe results; the overlay draws boxes on the screenshot. |
+| 5 | **Links** tab | "Nothing to fix" or a short list to fix, then a map of the pages. |
+| 6 | **Accessibility** tab | axe results; the overlay draws boxes on the screenshot. On **Summary** the Accessibility row has a score, not "Could not run". |
 | 7 | Run the same scan again (visual on) | **Visual changes**: no changes (the site did not change). Any change here is a false alarm: note it. |
 | 8 | Theme button (top right) | Light, dark, system; text stays readable. |
 | 9 | Ctrl K | Command palette opens; type "runs", Enter. |
