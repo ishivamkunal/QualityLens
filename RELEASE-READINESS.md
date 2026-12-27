@@ -1,4 +1,7 @@
-# QualityLens 3.0.0 — release readiness
+# QualityLens 3.1.0 — release readiness
+
+> The verdict and the owner actions below still hold for 3.1.0. What changed since
+> is in [Round 3](#round-3-december-2026-310-mac-server-edition-honest-checks).
 
 Date: 2026-12-04. Scope: the deep release check requested in
 `CLAUDE-RELEASE-READINESS-PROMPT.md`, run against the uncommitted working
@@ -92,6 +95,38 @@ QL-11 had no test and now has one (RR-08). I did not re-derive each fix by hand.
 - **Checks after round 2:** `npm test` 91/91; axe on 6 screens in light and
   dark: 0 violations.
 
+### Round 3 (December 2026, 3.1.0): Mac, server edition, honest checks
+
+**Defects found and fixed**
+
+| ID | Severity | Finding | Fix |
+|---|---|---|---|
+| RR-18 | **Critical** | Installed copies had **no accessibility check**. `axe-core` was only there through a test tool, so the development checkout worked and the installer lacked it. The 3.0.0 installer has this defect. | Declared as a dependency (with `pngjs` and `pixelmatch`). Packaging now resolves every module the shipped code loads and stops if one is missing; a test checks the declarations. |
+| RR-19 | **High** | When accessibility could not run at all, the run still ended normally with a score of 99 and only a line in the log. | No data is a failed check. The run names the check and the reason, the ledger says "Could not run", partial failures are counted, and JUnit reports an error. |
+| RR-20 | Medium | `isPrivateAddress` in the dashboard judged look-alike names by their first characters. | Only whole addresses and `localhost` count; tests added. |
+| RR-21 | Medium | Browser journeys in Firefox or WebKit failed with a raw stack trace when that browser was not installed. | The choice is disabled and says why. |
+| RR-22 | Low | The crawl test could fail under load on a reused connection. | One connection per request. |
+
+**New**
+
+- **Server edition** (`server/`, `deploy/`): the app on your own domain with
+  sign-in, three roles, workspaces and an activity log. See
+  `deploy/README.md` for its limits.
+- **Mac app**: shell, packaging, signing scripts and CI jobs.
+- **Exports**: JUnit, SARIF and CSV.
+- **Screens**: Links leads with what to fix; the page grid lists problems shared
+  by nearly every page once; Settings is one ordered column.
+
+**Not verified**
+
+- The Mac app has never been built or run on a Mac. Its Rust code passes
+  `cargo check` for `aarch64-apple-darwin`; the process clean-up is tested on
+  Linux only.
+- No GitHub Actions job has run, because nothing has been pushed.
+- The server edition ran only on a developer machine under Docker Desktop with a
+  local certificate: not on a public server, and not with a real domain.
+- SBOMs in `sbom/` still describe 3.0.0. Regenerate them for the release.
+
 ## Tests and commands run
 
 Baseline (before changes): 34 modified, 13 untracked, 0 deletions.
@@ -143,8 +178,10 @@ deletions: exactly two, both intentional (RR-01).
 | Owner action | Why it cannot be done here | Exact next step |
 |---|---|---|
 | Code-signing identity | Needs your identity validation and payment | Azure Artifact Signing (orgs: US/CA/EU/UK; individuals: US/CA only) or a CA OV certificate on hardware/cloud HSM. Then set repo secrets `AZURE_ENDPOINT`, `AZURE_SIGNING_ACCOUNT`, `AZURE_CERTIFICATE_PROFILE`, `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, a federated credential for this repo's tag refs, role "Artifact Signing Certificate Profile Signer", and variable `SIGNING_MODE=azure`. See `RELEASE.md`. |
-| First signed tag run | Needs the above | Push `v3.0.0-rc.1`; confirm the three signatures verify in the job log. |
+| First signed tag run | Needs the above | Push `v3.1.0-rc.1`; confirm the three signatures verify in the job log. |
 | Clean-machine acceptance | No clean VM here | Fresh Windows VM, no prior app data: RELEASE.md "Release-candidate acceptance" 1–7, plus: install offline once to prove the bundled browser (RR-02), and upgrade over a 3.0.0 dev build to prove migration (RR-07). |
+| Mac signing identity | Needs an Apple Developer Program membership (99 USD a year) | See "Mac: Developer ID and notarisation" in `RELEASE.md`, then test the `.dmg` on a real Mac. |
+| Server and domain | Needs a purchase and DNS access | Follow `deploy/README.md`; the self-check must pass on that server. |
 | Legal review | Needs counsel | TERMS.md: licence grant scope, redistribution, liability cap, warranty disclaimer, governing law, refunds/support (deliberately blank). PRIVACY.md: "no telemetry" and data-location statements are true for this code; counsel should confirm wording for GDPR/UK GDPR controller status (you are not a processor of scan data). |
 | Vulnerability intake | Repository setting | Enable GitHub private vulnerability reporting (Settings → Code security), which SECURITY.md now points to. |
 | Updater | Needs your signing key and hosting decision | Not implemented. Not launch-blocking for a first release, but without it security fixes reach users only when they reinstall. Add Tauri's updater plugin with a key you generate and keep offline, and publish `latest.json` from the release job. |
