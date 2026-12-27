@@ -117,6 +117,19 @@ QL-11 had no test and now has one (RR-08). I did not re-derive each fix by hand.
 - **Screens**: Links leads with what to fix; the page grid lists problems shared
   by nearly every page once; Settings is one ordered column.
 
+**Checked on 27 December 2026**
+
+- `npm test` parts: 157/157 unit and integration, 18/18 browser, 21/21
+  comparison engine.
+- Installer `QualityLens_3.1.0_x64-setup.exe` (146 MB, unsigned) installed over
+  3.0.0: opens in 1.5 s, one window only, earlier results kept. The installed
+  copy scanned a page with planted faults and found the broken link, broken
+  image, script error and six accessibility problems.
+- Server image, fresh start: self-check 14/14; sign-in, forced password change,
+  people and activity work; private addresses are refused with the reason; a
+  real scan of books.toscrape.com took 22 s with accessibility included; a
+  viewer cannot scan or manage people; axe finds nothing on the pages checked.
+
 **Not verified**
 
 - The Mac app has never been built or run on a Mac. Its Rust code passes
