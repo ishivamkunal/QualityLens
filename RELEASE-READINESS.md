@@ -132,10 +132,17 @@ QL-11 had no test and now has one (RR-08). I did not re-derive each fix by hand.
 
 **Not verified**
 
-- The Mac app has never been built or run on a Mac. Its Rust code passes
-  `cargo check` for `aarch64-apple-darwin`; the process clean-up is tested on
-  Linux only.
-- No GitHub Actions job has run, because nothing has been pushed.
+- **Mac app on Apple silicon:** it builds and signs for testing, but its start
+  and scan check has not run, because GitHub had no machine free (run
+  52143995193). On an Intel Mac the whole check passed in that run: start, a
+  scan that found the planted broken link, quit and force quit with nothing left
+  running.
+- **Mac app for users:** nobody has tried it by hand, and signing with an Apple
+  Developer ID and notarisation have never run. The release job builds for Apple
+  silicon only.
+- **Release workflow:** it has never run, because no version tag was pushed. The
+  checks workflow has run: the test suite, the comparison engine in three
+  browsers, packaging, and the server image with its self-check pass on GitHub.
 - The server edition ran only on a developer machine under Docker Desktop with a
   local certificate: not on a public server, and not with a real domain.
 - SBOMs in `sbom/` still describe 3.0.0. Regenerate them for the release.

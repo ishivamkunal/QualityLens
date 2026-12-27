@@ -41,9 +41,10 @@ headless shell; the result is in `desktop/target/release/bundle/nsis/`).
 
 ### Desktop app (Mac)
 
-The Mac app (macOS 13.5 or later, Apple silicon; no Intel build) has its own code,
-packaging and CI job, but it has not yet been run on a real Mac by a person and
-is not published. On a Mac, `npm run desktop:build` makes the `.app` and
+The Mac app needs macOS 13.5 or later. On every push, GitHub builds it on an
+Intel and an Apple silicon Mac, starts it, runs a scan and quits it. The Intel
+check has passed; the Apple silicon one is still waiting for a machine. The app
+is not signed by Apple, no person has tried it yet, and it is not published. On a Mac, `npm run desktop:build` makes the `.app` and
 `.dmg`; `RELEASE.md` explains signing and notarisation. Until then, use it from
 source.
 
