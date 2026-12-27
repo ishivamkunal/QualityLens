@@ -32,6 +32,9 @@ jobs:
 
   checks:
     needs: native
+    # Needs only the Linux engine. Without this, a Mac machine that GitHub could
+    # not provide would skip the whole test suite.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
